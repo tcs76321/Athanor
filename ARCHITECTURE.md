@@ -428,8 +428,7 @@ recovery_flag: optional string  # "interrupted" after a crash; cleared on resume
 
 > **Implementation note.** The Job record does not use a numeric
 > `recovery_count`: recovery state is the `recovery_flag` annotation plus the
-> job's `attempt` counter. The `limits.max_total_recoveries_per_job` knob is
-> not yet enforced (see the configuration-honesty work in the 0.0.0 plan).
+> job's `attempt` counter. There is no separate total-recoveries knob.
 
 ---
 
@@ -1537,10 +1536,10 @@ backup:
   auto: true
   schedule: "0 3 * * *"
   max_local_backups: 10
-  include_workspace_metadata: true
 ```
 
-Backups include: SQLite database, configuration, prompt templates, feedback records, workspace metadata. May exclude large binary artifacts if configured.
+Backups include the SQLite database. Configuration, prompt templates, feedback
+records, and workspace metadata are not copied yet.
 
 > **Implementation status (M7-T4).** Backups are live
 > ([ADR-0054](docs/adr/0054-backups.md)): `internal/backup` schedules a
@@ -1548,8 +1547,7 @@ Backups include: SQLite database, configuration, prompt templates, feedback reco
 > prunes to `max_local_backups`, and audits a `backup_created` event.
 > `athanor backup` forces one; `athanor restore -from <file> -force` restores
 > offline (daemon stopped). Only the SQLite database is snapshotted today;
-> `include_workspace_metadata` is accepted but the config/workspace-metadata
-> copy is deferred.
+> configuration/workspace metadata is not copied.
 
 > **Retention (ADR-0127).** Events older than `retention.events_days` (default
 > 365) are archived to gzip JSONL under `<state>/archive/events` and then
@@ -1869,7 +1867,6 @@ version: 2
 agent:
   active_hours: "00:00-24:00"
   idle_threshold: 5m
-  max_proactive_tasks_per_day: 10
 
 power:
   require_ac_for_deep_work: true
@@ -1879,7 +1876,6 @@ power:
   pause_on_sleep: true
   resume_on_wake: true
   daydream_on_idle: true
-  daydream_max_concurrent: 2
   daydream_max_wall_time_minutes: 30
 
 inference:
@@ -1928,7 +1924,6 @@ personas:
 context_engine:
   # Floors are role-scoped working-set requirements, not per-task constants (§12.6).
   coding_floor: 32768
-  research_floor: 32768
   document_floor: 16384
   simple_floor: 8192
   compaction_temperature: 0.0
@@ -1991,7 +1986,6 @@ strategy_analysis:
   min_accept_rate_delta: 0.15
   auto_promote: false            # promote conservative insights without HITL
   max_active_insights: 10
-  insight_expiry_days: 90
   strategy_notes_in_prompts: true
   # M8-T28 (ADR-0067): a winning technique (an execution operation) whose
   # grounded evidence clears technique_min_accept_delta auto-activates, bounded
@@ -2001,19 +1995,14 @@ strategy_analysis:
   technique_min_accept_delta: 0.20
 
 limits:
-  # Operator ceiling. 1 is the default; the autonomous profile may use more,
-  # the interactive profile throttles to one job (ADR-0096).
-  max_concurrent_jobs: 1
-  # Keep at 1 on a single-GPU/small-RAM host so one model stays resident.
-  max_concurrent_llm_calls: 1
+  # A ceiling, not a target (ADR-0144). 0 uses the measured capacity plan;
+  # 1..100 is an explicit operator ceiling. Lite/Stopped throttle; Full/Deep
+  # use capacity. Multiple resident models also require the Ollama server's
+  # OLLAMA_MAX_LOADED_MODELS / OLLAMA_NUM_PARALLEL to allow them.
+  max_concurrent_jobs: 0
+  max_concurrent_llm_calls: 0
   max_concurrent_fetches: 5
   max_tasks_per_hour: 20
-  max_total_recoveries_per_job: 8
-
-recovery:
-  max_tool_call_retries: 2
-  max_loop_interventions: 1
-  max_context_compactions: 3
 
 network:
   default_policy: deny
@@ -2021,19 +2010,11 @@ network:
   rate_limit_per_minute: 30
   max_response_bytes: 10485760
   reader_mode_default: true
-  browser_mode_requires_approval: true
-
-security:
-  scan_ingress_files: true
-  scan_egress_files: true
-  prompt_injection_scan: true
-  quarantine_suspicious_files: true
 
 backup:
   auto: true
   schedule: "0 3 * * *"
   max_local_backups: 10
-  include_workspace_metadata: true
 
 logging:
   level: info
@@ -2064,20 +2045,11 @@ hitl:
 > **Implementation status (2026-11-06).** `limits.max_tasks_per_hour` is
 > enforced at the budget admission gate (`internal/engine/horizon.go`): a job
 > that would exceed the hourly cap waits rather than starting. The following
-> fields are parsed and validated but **not yet enforced**:
-> `limits.max_total_recoveries_per_job`, `recovery.max_tool_call_retries`,
-> `recovery.max_loop_interventions`, `recovery.max_context_compactions`,
-> `agent.max_proactive_tasks_per_day`, `power.daydream_max_concurrent`,
-> `context_engine.research_floor`, `strategy_analysis.insight_expiry_days`,
-> `execution.policy.verifier_min_fraction`,
-> `execution.policy.min_anchor_agreement`, the `security.*` scan toggles,
-> `airlock.prompt_injection_scan_long_user_prompts`,
-> `airlock.scanners.*`, `network.browser_mode_requires_approval`, and
-> `backup.include_workspace_metadata`. A non-default value for most of these is
-> rejected at load time; the scanner lists and the cloud backend are accepted
-> with a warning. `inference.default_backend: cloud` is accepted but no cloud
-> client exists. The configuration-honesty pass will either implement each
-> field or keep rejecting it. See `config.example.yaml` for the same note.
+> The remaining declared-but-unwired surface is `airlock.scanners.*` (the
+> resolved scanner registry is authoritative) and the reserved cloud backend
+> (`inference.default_backend: cloud` is accepted with a warning, but no cloud
+> client exists). Removed dead knobs are not accepted as configuration. See
+> `config.example.yaml` for the same note.
 
 ---
 

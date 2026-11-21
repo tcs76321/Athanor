@@ -55,7 +55,6 @@ func applyDefaults(c *Config) {
 	}
 	setStr(&c.Agent.ActiveHours, "00:00-24:00")
 	setDur(&c.Agent.IdleThreshold, Duration(5*minute))
-	setInt(&c.Agent.MaxProactiveTasksPerDay, 10)
 
 	setTrue(&c.Power.RequireACForDeepWork)
 	if c.Power.BatteryPauseThresholdPercent == 0 {
@@ -67,7 +66,6 @@ func applyDefaults(c *Config) {
 	setTrue(&c.Power.PauseOnSleep)
 	setTrue(&c.Power.ResumeOnWake)
 	setTrue(&c.Power.DaydreamOnIdle)
-	setInt(&c.Power.DaydreamMaxConcurrent, 2)
 	setInt(&c.Power.DaydreamMaxWallTimeMinutes, 30)
 
 	// ADR-0091: a 24h window anchored at 18:00 local groups a night and the
@@ -119,7 +117,6 @@ func applyDefaults(c *Config) {
 	defaultPersona(&c.Personas.Alternative, "llama3.1:8b", 32768, 0.8)
 
 	setInt(&c.ContextEngine.CodingFloor, 32768)
-	setInt(&c.ContextEngine.ResearchFloor, 32768)
 	setInt(&c.ContextEngine.DocumentFloor, 16384)
 	setInt(&c.ContextEngine.SimpleFloor, 8192)
 	setTrue(&c.ContextEngine.EnableLosslessSwapping)
@@ -257,14 +254,6 @@ func applyDefaults(c *Config) {
 	// LLM-decided comparison.
 	setStr(&c.Execution.Policy.JudgeMode, JudgeModeVerifier)
 	setInt(&c.Execution.Policy.JudgeCount, 1)
-	if c.Execution.Policy.VerifierMinFraction == nil {
-		v := 0.5
-		c.Execution.Policy.VerifierMinFraction = &v
-	}
-	if c.Execution.Policy.MinAnchorAgreement == nil {
-		v := 0.6
-		c.Execution.Policy.MinAnchorAgreement = &v
-	}
 	if c.Execution.Policy.JaccardFloor == nil {
 		v := 0.30
 		c.Execution.Policy.JaccardFloor = &v
@@ -319,7 +308,6 @@ func applyDefaults(c *Config) {
 		c.StrategyAnalysis.MinAcceptRateDelta = 0.15
 	}
 	setInt(&c.StrategyAnalysis.MaxActiveInsights, 10)
-	setInt(&c.StrategyAnalysis.InsightExpiryDays, 90)
 	setTrue(&c.StrategyAnalysis.StrategyNotesInPrompts)
 	// M8-T28 (ADR-0067): the advisory technique loop. A grounded winning
 	// technique auto-activates above a stricter delta than a proposal;
@@ -335,11 +323,6 @@ func applyDefaults(c *Config) {
 	// no measured plan runs one job until an audit exists.
 	setInt(&c.Limits.MaxConcurrentFetches, 5)
 	setInt(&c.Limits.MaxTasksPerHour, 20)
-	setInt(&c.Limits.MaxTotalRecoveriesPerJob, 8)
-
-	setInt(&c.Recovery.MaxToolCallRetries, 2)
-	setInt(&c.Recovery.MaxLoopInterventions, 1)
-	setInt(&c.Recovery.MaxContextCompactions, 3)
 
 	setStr(&c.Network.DefaultPolicy, "deny")
 	setStr(&c.Network.Profile, "local-only")
@@ -348,7 +331,6 @@ func applyDefaults(c *Config) {
 		c.Network.MaxResponseBytes = 10485760
 	}
 	setTrue(&c.Network.ReaderModeDefault)
-	setTrue(&c.Network.BrowserModeRequiresApproval)
 	// M3-T5/ADR-0011 follow-up: the external API
 	// Host-header allowlist defaults to the §D1
 	// loopback set. Empty entries are rejected by
@@ -362,15 +344,9 @@ func applyDefaults(c *Config) {
 		}
 	}
 
-	setTrue(&c.Security.ScanIngressFiles)
-	setTrue(&c.Security.ScanEgressFiles)
-	setTrue(&c.Security.PromptInjectionScan)
-	setTrue(&c.Security.QuarantineSuspiciousFiles)
-
 	setTrue(&c.Backup.Auto)
 	setStr(&c.Backup.Schedule, "0 3 * * *")
 	setInt(&c.Backup.MaxLocalBackups, 10)
-	setTrue(&c.Backup.IncludeWorkspaceMetadata)
 
 	// M6-T4 (ADR-0035): HITL request lifetime and expiry sweep cadence.
 	setDur(&c.HITL.DefaultTTL, Duration(24*time.Hour))
@@ -447,10 +423,6 @@ func applyDefaults(c *Config) {
 	if c.Airlock.MaxZipEntries == 0 {
 		c.Airlock.MaxZipEntries = 10000
 	}
-	if c.Airlock.PromptInjectionLongUserPromptThresholdBytes == 0 {
-		c.Airlock.PromptInjectionLongUserPromptThresholdBytes = 2048
-	}
-	setTrue(&c.Airlock.PromptInjectionScanLongUserPrompts)
 	// YaraRuleSet is left empty by default; the cmd
 	// layer materializes the in-tree baseline ruleset
 	// (scanner.DefaultYARARules) to <state-dir>/yara/.

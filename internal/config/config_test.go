@@ -89,8 +89,8 @@ func TestLoadValidMinimalAppliesDefaults(t *testing.T) {
 	if len(cfg.Network.ExternalAPIHostAllowlist) != 4 {
 		t.Errorf("ExternalAPIHostAllowlist default = %v, want 4 entries", cfg.Network.ExternalAPIHostAllowlist)
 	}
-	if !Val(cfg.Security.ScanIngressFiles, false) || !Val(cfg.Backup.Auto, false) {
-		t.Error("default-on security/backup flags not applied")
+	if !Val(cfg.Backup.Auto, false) {
+		t.Error("default-on backup flag not applied")
 	}
 	if len(cfg.Logging.Categories) != len(Categories) {
 		t.Errorf("logging categories default = %v", cfg.Logging.Categories)
@@ -347,19 +347,6 @@ func TestExplicitFalseHonoredForDefaultTrueFlags(t *testing.T) {
 	}
 	if Val(cfg.Backup.Auto, true) {
 		t.Error("explicit backup.auto=false was overridden by default")
-	}
-}
-
-// TestDormantSecurityTogglesRejected pins the honesty rule for the security
-// scan toggles: scanning is always on, so a false value fails loudly rather
-// than silently disabling nothing.
-func TestDormantSecurityTogglesRejected(t *testing.T) {
-	_, err := Parse([]byte("version: 2\nsecurity:\n  scan_ingress_files: false\n"))
-	if err == nil {
-		t.Fatal("Parse(scan_ingress_files=false) = nil, want a not-enforced error")
-	}
-	if !strings.Contains(err.Error(), "security") {
-		t.Errorf("error %q does not name the security toggles", err.Error())
 	}
 }
 
@@ -763,12 +750,6 @@ func TestAirlock_DefaultsPerPipeline(t *testing.T) {
 	if def.Airlock.MaxZipEntries != 10000 {
 		t.Errorf("airlock.max_zip_entries default = %d, want 10000", def.Airlock.MaxZipEntries)
 	}
-	if def.Airlock.PromptInjectionLongUserPromptThresholdBytes != 2048 {
-		t.Errorf("airlock.prompt_injection_long_user_prompt_threshold_bytes default = %d, want 2048 (2 KiB)", def.Airlock.PromptInjectionLongUserPromptThresholdBytes)
-	}
-	if !Val(def.Airlock.PromptInjectionScanLongUserPrompts, false) {
-		t.Errorf("airlock.prompt_injection_scan_long_user_prompts default = false, want true (defense-by-default)")
-	}
 	// airlock.yara_rule_set defaults to empty; the cmd
 	// layer materializes the in-tree baseline ruleset
 	// to <state-dir>/yara/injection.yar on boot. An
@@ -825,16 +806,11 @@ func TestCorePodConfigParses(t *testing.T) {
 // negative bound is rejected loudly rather than silently default-filled.
 func TestParseRejectsNegativeNumericBounds(t *testing.T) {
 	bad := []string{
-		"agent:\n  max_proactive_tasks_per_day: -1\n",
 		"limits:\n  max_concurrent_jobs: -3\n",
 		"limits:\n  max_concurrent_llm_calls: -1\n",
-		"recovery:\n  max_tool_call_retries: -1\n",
-		"recovery:\n  max_loop_interventions: -1\n",
 		"backup:\n  max_local_backups: -1\n",
-		"power:\n  daydream_max_concurrent: -1\n",
 		"power:\n  daydream_max_wall_time_minutes: -1\n",
 		"strategy_analysis:\n  min_cohort_size: -1\n",
-		"strategy_analysis:\n  insight_expiry_days: -1\n",
 		"job_pod:\n  pids_limit: -1\n",
 		"job_pod:\n  memory_mb: -1\n",
 		"job_pod:\n  cpus: -0.5\n",
@@ -935,29 +911,6 @@ func TestIndexConfig(t *testing.T) {
 // TestUnenforcedKnobRejected pins the configuration-honesty contract: a
 // field that is parsed but not enforced fails loudly on a non-default value
 // rather than silently doing nothing.
-func TestUnenforcedKnobRejected(t *testing.T) {
-	cases := []struct {
-		yaml string
-		name string
-	}{
-		{"version: 2\nlimits:\n  max_total_recoveries_per_job: 5\n", "limits.max_total_recoveries_per_job"},
-		{"version: 2\nrecovery:\n  max_context_compactions: 9\n", "recovery.max_context_compactions"},
-		{"version: 2\nagent:\n  max_proactive_tasks_per_day: 3\n", "agent.max_proactive_tasks_per_day"},
-		{"version: 2\nnetwork:\n  browser_mode_requires_approval: false\n", "network.browser_mode_requires_approval"},
-		{"version: 2\nbackup:\n  include_workspace_metadata: false\n", "backup.include_workspace_metadata"},
-	}
-	for _, tc := range cases {
-		_, err := Parse([]byte(tc.yaml))
-		if err == nil {
-			t.Errorf("%s: Parse returned nil; want a not-enforced error", tc.name)
-			continue
-		}
-		if !strings.Contains(err.Error(), tc.name) {
-			t.Errorf("%s: error %q does not mention the field", tc.name, err.Error())
-		}
-	}
-}
-
 // TestConcurrentJobsWarning names the serialized-write and inference-queue
 // trade-offs instead of implying that max_concurrent_jobs > 1 makes DB work
 // parallel.

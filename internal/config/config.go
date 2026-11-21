@@ -66,9 +66,7 @@ type Config struct {
 	Execution        Execution        `yaml:"execution"`
 	StrategyAnalysis StrategyAnalysis `yaml:"strategy_analysis"`
 	Limits           Limits           `yaml:"limits"`
-	Recovery         Recovery         `yaml:"recovery"`
 	Network          Network          `yaml:"network"`
-	Security         Security         `yaml:"security"`
 	Backup           Backup           `yaml:"backup"`
 	Logging          Logging          `yaml:"logging"`
 	JobPod           JobPod           `yaml:"job_pod"`
@@ -82,9 +80,8 @@ type Config struct {
 
 // Agent configures autonomous working hours and proactivity.
 type Agent struct {
-	ActiveHours             string   `yaml:"active_hours"`
-	IdleThreshold           Duration `yaml:"idle_threshold"`
-	MaxProactiveTasksPerDay int      `yaml:"max_proactive_tasks_per_day"`
+	ActiveHours   string   `yaml:"active_hours"`
+	IdleThreshold Duration `yaml:"idle_threshold"`
 }
 
 // Power configures endurance/idle policy (§24).
@@ -101,7 +98,6 @@ type Power struct {
 	PauseOnSleep                 *bool    `yaml:"pause_on_sleep"`
 	ResumeOnWake                 *bool    `yaml:"resume_on_wake"`
 	DaydreamOnIdle               *bool    `yaml:"daydream_on_idle"`
-	DaydreamMaxConcurrent        int      `yaml:"daydream_max_concurrent"`
 	DaydreamMaxWallTimeMinutes   int      `yaml:"daydream_max_wall_time_minutes"`
 }
 
@@ -275,7 +271,6 @@ func (p *Personas) Role(name string) (PersonaConfig, bool) {
 // ContextEngine configures MCE floors and thresholds (§10, §12.6).
 type ContextEngine struct {
 	CodingFloor            int     `yaml:"coding_floor"`
-	ResearchFloor          int     `yaml:"research_floor"`
 	DocumentFloor          int     `yaml:"document_floor"`
 	SimpleFloor            int     `yaml:"simple_floor"`
 	CompactionTemperature  float64 `yaml:"compaction_temperature"`
@@ -521,21 +516,6 @@ type PolicyConfig struct {
 	// JudgeCount is the number of independent judge calls for a
 	// high-stakes accept; >1 means quorum (F4-T4). 1 is a single call.
 	JudgeCount int `yaml:"judge_count"`
-	// VerifierMinFraction is the fraction of code accepts that must be
-	// decided by deterministic verifiers when JudgeMode=verifier (F4-T3
-	// acceptance). It is a corpus-level acceptance threshold recorded for
-	// the F4/probe measurements, NOT a per-job runtime gate: the engine
-	// cannot observe a fleet-wide fraction from one comparison, so it does
-	// not read this field.
-	VerifierMinFraction *float64 `yaml:"verifier_min_fraction"`
-	// MinAnchorAgreement is the ranking agreement a judge must reach on
-	// the eval/anchor set before it may decide (F4-T4). It is NOT enforced
-	// by the engine: enforcing it needs a stored per-model calibration
-	// measurement (an anchor run) that the daemon does not yet maintain, so
-	// the field records the F4-T4 target only. F4 closed inconclusive on the
-	// judge arm (ADR-0063); the judge is advisory and verifier-first is the
-	// default.
-	MinAnchorAgreement *float64 `yaml:"min_anchor_agreement"`
 	// JaccardFloor is the minimum mean pairwise Jaccard distance a
 	// divergence set must reach before it is accepted; a below-floor set
 	// is re-rolled at most MaxDiversityRerolls times (F4-T5).
@@ -624,22 +604,6 @@ func (e *Execution) JudgeCountValue() int {
 		return 1
 	}
 	return e.Policy.JudgeCount
-}
-
-// VerifierMinFractionValue resolves verifier_min_fraction (default 0.5).
-func (e *Execution) VerifierMinFractionValue() float64 {
-	if e.Policy.VerifierMinFraction == nil {
-		return 0.5
-	}
-	return *e.Policy.VerifierMinFraction
-}
-
-// MinAnchorAgreementValue resolves min_anchor_agreement (default 0.6).
-func (e *Execution) MinAnchorAgreementValue() float64 {
-	if e.Policy.MinAnchorAgreement == nil {
-		return 0.6
-	}
-	return *e.Policy.MinAnchorAgreement
 }
 
 // JaccardFloorValue resolves jaccard_floor (default 0.30 — the M3-T7-a
@@ -807,7 +771,6 @@ type StrategyAnalysis struct {
 	MinAcceptRateDelta     float64 `yaml:"min_accept_rate_delta"`
 	AutoPromote            bool    `yaml:"auto_promote"`
 	MaxActiveInsights      int     `yaml:"max_active_insights"`
-	InsightExpiryDays      int     `yaml:"insight_expiry_days"`
 	StrategyNotesInPrompts *bool   `yaml:"strategy_notes_in_prompts"`
 	// AutoActivateTechniques enables the M8-T28 advisory technique loop: a
 	// winning technique (an execution operation) whose grounded evidence clears
@@ -828,17 +791,9 @@ type Limits struct {
 	MaxConcurrentJobs int `yaml:"max_concurrent_jobs"`
 	// MaxConcurrentLLMCalls bounds concurrent model calls. Zero means "match
 	// the capacity plan"; 1..100 is an explicit ceiling.
-	MaxConcurrentLLMCalls    int `yaml:"max_concurrent_llm_calls"`
-	MaxConcurrentFetches     int `yaml:"max_concurrent_fetches"`
-	MaxTasksPerHour          int `yaml:"max_tasks_per_hour"`
-	MaxTotalRecoveriesPerJob int `yaml:"max_total_recoveries_per_job"`
-}
-
-// Recovery bounds retry behavior.
-type Recovery struct {
-	MaxToolCallRetries    int `yaml:"max_tool_call_retries"`
-	MaxLoopInterventions  int `yaml:"max_loop_interventions"`
-	MaxContextCompactions int `yaml:"max_context_compactions"`
+	MaxConcurrentLLMCalls int `yaml:"max_concurrent_llm_calls"`
+	MaxConcurrentFetches  int `yaml:"max_concurrent_fetches"`
+	MaxTasksPerHour       int `yaml:"max_tasks_per_hour"`
 }
 
 // Network configures the Internet Gated Reader (§21.5)
@@ -856,11 +811,10 @@ type Network struct {
 	// BlocklistPath is an optional local threat-intel file (host suffixes,
 	// IPs, and CIDRs, one per line). It is read at boot; Athanor never
 	// downloads threat intel.
-	BlocklistPath               string `yaml:"blocklist_path"`
-	RateLimitPerMinute          int    `yaml:"rate_limit_per_minute"`
-	MaxResponseBytes            int64  `yaml:"max_response_bytes"`
-	ReaderModeDefault           *bool  `yaml:"reader_mode_default"`
-	BrowserModeRequiresApproval *bool  `yaml:"browser_mode_requires_approval"`
+	BlocklistPath      string `yaml:"blocklist_path"`
+	RateLimitPerMinute int    `yaml:"rate_limit_per_minute"`
+	MaxResponseBytes   int64  `yaml:"max_response_bytes"`
+	ReaderModeDefault  *bool  `yaml:"reader_mode_default"`
 	// ExternalAPIHostAllowlist is the set of
 	// "host:port" pairs the external API accepts
 	// (ADR-0011 §D1). Requests whose Host header is
@@ -897,20 +851,11 @@ func (n *Network) ReaderMode() bool {
 	return *n.ReaderModeDefault
 }
 
-// Security toggles airlock scanning (§21.3–21.4).
-type Security struct {
-	ScanIngressFiles          *bool `yaml:"scan_ingress_files"`
-	ScanEgressFiles           *bool `yaml:"scan_egress_files"`
-	PromptInjectionScan       *bool `yaml:"prompt_injection_scan"`
-	QuarantineSuspiciousFiles *bool `yaml:"quarantine_suspicious_files"`
-}
-
 // Backup configures automatic backups (§23.4).
 type Backup struct {
-	Auto                     *bool  `yaml:"auto"`
-	Schedule                 string `yaml:"schedule"`
-	MaxLocalBackups          int    `yaml:"max_local_backups"`
-	IncludeWorkspaceMetadata *bool  `yaml:"include_workspace_metadata"`
+	Auto            *bool  `yaml:"auto"`
+	Schedule        string `yaml:"schedule"`
+	MaxLocalBackups int    `yaml:"max_local_backups"`
 }
 
 // Logging configures level and enabled event-log categories (§28).
@@ -1007,14 +952,12 @@ func (c *Config) JobPodResourceLimits() jobpod.Limits {
 // YARA adapter loads rules from. Empty string disables the rule set;
 // the adapter then reports `Available() == false` and degrades.
 type Airlock struct {
-	Enabled                                     *bool           `yaml:"enabled"`
-	Scanners                                    AirlockScanners `yaml:"scanners"`
-	MaxIngressBytes                             int64           `yaml:"max_ingress_bytes"`
-	MaxUncompressedRatio                        int             `yaml:"max_uncompressed_ratio"`
-	MaxZipEntries                               int             `yaml:"max_zip_entries"`
-	PromptInjectionLongUserPromptThresholdBytes int             `yaml:"prompt_injection_long_user_prompt_threshold_bytes"`
-	PromptInjectionScanLongUserPrompts          *bool           `yaml:"prompt_injection_scan_long_user_prompts"`
-	YaraRuleSet                                 string          `yaml:"yara_rule_set"`
+	Enabled              *bool           `yaml:"enabled"`
+	Scanners             AirlockScanners `yaml:"scanners"`
+	MaxIngressBytes      int64           `yaml:"max_ingress_bytes"`
+	MaxUncompressedRatio int             `yaml:"max_uncompressed_ratio"`
+	MaxZipEntries        int             `yaml:"max_zip_entries"`
+	YaraRuleSet          string          `yaml:"yara_rule_set"`
 }
 
 // AirlockScanners is the per-pipeline scanner list. Each entry is a

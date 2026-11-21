@@ -10,6 +10,20 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Legacy config removal (2026-11-20)
+
+- **Dead knobs are gone.** `recovery.*`, the `security.*` scan toggles,
+  `limits.max_total_recoveries_per_job`, `agent.max_proactive_tasks_per_day`,
+  `power.daydream_max_concurrent`, `context_engine.research_floor`,
+  `strategy_analysis.insight_expiry_days`,
+  `execution.policy.verifier_min_fraction`,
+  `execution.policy.min_anchor_agreement`,
+  `airlock.prompt_injection_*`, `network.browser_mode_requires_approval`, and
+  `backup.include_workspace_metadata` were parsed but never enforced. They are
+  removed from the struct, the example, and the validation surface; a config
+  that still carries them is no longer a supported shape. Scanning remains
+  always on, and the backup snapshot remains database-only.
+
 ### Capacity-limited concurrency (2026-11-20)
 
 - **Hardware is the scheduler.** `limits.max_concurrent_jobs` and

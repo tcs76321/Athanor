@@ -36,28 +36,11 @@ func TestConfigFieldsAreConsumed(t *testing.T) {
 	cfg := &Config{}
 	leaves := leafYAMLNames(reflect.TypeOf(cfg).Elem(), nil)
 	unimplemented := map[string]bool{
-		// Rejected by validateUnenforced when set to a non-default value.
-		"MaxTotalRecoveriesPerJob":                    true,
-		"MaxToolCallRetries":                          true,
-		"MaxLoopInterventions":                        true,
-		"MaxContextCompactions":                       true,
-		"MaxProactiveTasksPerDay":                     true,
-		"BrowserModeRequiresApproval":                 true,
-		"IncludeWorkspaceMetadata":                    true,
-		"DaydreamMaxConcurrent":                       true,
-		"ResearchFloor":                               true,
-		"InsightExpiryDays":                           true,
-		"VerifierMinFraction":                         true,
-		"MinAnchorAgreement":                          true,
-		"ScanIngressFiles":                            true,
-		"ScanEgressFiles":                             true,
-		"PromptInjectionScan":                         true,
-		"QuarantineSuspiciousFiles":                   true,
-		"PromptInjectionLongUserPromptThresholdBytes": true,
-		"PromptInjectionScanLongUserPrompts":          true,
-		"Ingress":                                     true,
-		"Egress":                                      true,
-		"UserPrompt":                                  true,
+		// Airlock scanner lists are defaulted here; the pipeline adapters read
+		// the resolved scanner registry rather than the raw YAML names.
+		"Ingress":    true,
+		"Egress":     true,
+		"UserPrompt": true,
 		// Reserved cloud surface: accepted, warned about, not wired to a client.
 		"DefaultBackend":        true,
 		"CloudEnabled":          true,
