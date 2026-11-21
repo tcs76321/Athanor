@@ -146,7 +146,7 @@ func applyDefaults(c *Config) {
 		}
 	}
 	setInt(&c.ContextEngine.SafetyMarginPercent, 15)
-	setInt(&c.ContextEngine.SwarmContextCap, 8192)
+	setInt(&c.ContextEngine.SwarmContextCap, 32768)
 	if c.ContextEngine.KVCacheWarningThresh == 0 {
 		c.ContextEngine.KVCacheWarningThresh = 0.85
 	}

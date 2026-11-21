@@ -135,7 +135,9 @@ context_engine:
   capability_floors: {code: 8192, data: 4096, document: 8192, text: 4096, media: 8192}
   output_reserve: {planning: 2048, diverging: 4096, evaluating: 1024, comparing: 1024, reflecting: 2048, synthesizing: 4096, compaction: 512}
   safety_margin_percent: 15
-  swarm_context_cap: 8192
+  # The largest context a swarm slot may use. This is a ceiling, not a target:
+  # the planner still chooses the bucket that yields the most usable slots.
+  swarm_context_cap: 32768
   compaction_temperature: 0.0   # invariant: always 0.0 (§10.3)
   enable_lossless_swapping: true
   kv_cache_warning_threshold: 0.85

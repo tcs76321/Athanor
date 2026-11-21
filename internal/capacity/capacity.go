@@ -515,7 +515,129 @@ func planSwarm(in Inputs, eligible []ModelFit, fixed int64, class string, perPod
 	}
 	homo := planHomogeneous(in, pool, fixed, class, perPod, hostBudget, vmBudget)
 	hetero := planHeterogeneous(in, pool, fixed, class, perPod, hostBudget, vmBudget)
-	return betterSwarm(homo, hetero), hetero
+	multi := planMultiModel(in, pool, fixed, class, perPod, hostBudget, vmBudget)
+	return betterSwarm(betterSwarm(homo, hetero), multi), betterSwarm(hetero, multi)
+}
+
+// planMultiModel is the hardware-first plan: every eligible model that fits is
+// resident once, then the remaining host/VM budget is distributed across those
+// groups. It is intentionally greedy and deterministic; the plan is a ceiling,
+// not a promise that every group will be busy.
+func planMultiModel(in Inputs, eligible []ModelFit, fixed int64, class string, perPod int64, hostBudget, vmBudget int64) *Swarm {
+	if len(eligible) == 0 {
+		return nil
+	}
+	models := append([]ModelFit(nil), eligible...)
+	sort.SliceStable(models, func(i, j int) bool {
+		if models[i].Score != models[j].Score {
+			return models[i].Score > models[j].Score
+		}
+		if models[i].WeightsBytes != models[j].WeightsBytes {
+			return models[i].WeightsBytes < models[j].WeightsBytes
+		}
+		return models[i].Name < models[j].Name
+	})
+	byName := make(map[string]ModelFit, len(models))
+	maxContext := 0
+	for _, m := range models {
+		byName[m.Name] = m
+		if m.MaxContext > maxContext {
+			maxContext = m.MaxContext
+		}
+	}
+	limit := minInt(maxContext, in.SwarmContextCap)
+	var best *Swarm
+	for _, bucket := range usableBuckets(in.Buckets, limit) {
+		remainingHost := headroom(hostBudget-fixed, in.HeadroomPercent)
+		if remainingHost <= 0 {
+			continue
+		}
+		slotCap := minInt(in.MaxJobs, in.MaxLLMCalls)
+		remainingVM := int64(0)
+		if class == "pods" {
+			if vmBudget <= 0 || perPod <= 0 {
+				continue
+			}
+			remainingVM = headroom(vmBudget-in.CoreReserveBytes, in.HeadroomPercent)
+			slotCap = minInt(slotCap, int(remainingVM/perPod))
+		}
+		slotCap = diskSlots(in, slotCap)
+		if slotCap < 2 {
+			continue
+		}
+
+		groups := make([]Group, 0, len(models))
+		for _, m := range models {
+			perSeq := m.KVPerToken*int64(bucket) + in.PerSlotOverheadBytes
+			if m.WeightsBytes <= 0 || perSeq <= 0 {
+				continue
+			}
+			if m.WeightsBytes+perSeq > remainingHost {
+				continue
+			}
+			if class == "pods" && perPod > remainingVM {
+				continue
+			}
+			groups = append(groups, Group{
+				Model: m.Name, Family: m.Family, Context: bucket, Bucket: bucket,
+				Slots: 1, ResidentBytes: m.WeightsBytes + perSeq, Score: m.Score,
+			})
+			remainingHost -= m.WeightsBytes + perSeq
+			if class == "pods" {
+				remainingVM -= perPod
+			}
+		}
+		if len(groups) < 2 {
+			continue
+		}
+
+		total := len(groups)
+		for total < slotCap {
+			progress := false
+			for i := range groups {
+				m := byName[groups[i].Model]
+				perSeq := m.KVPerToken*int64(bucket) + in.PerSlotOverheadBytes
+				if perSeq <= 0 || perSeq > remainingHost {
+					continue
+				}
+				if class == "pods" && perPod > remainingVM {
+					continue
+				}
+				groups[i].Slots++
+				groups[i].ResidentBytes += perSeq
+				remainingHost -= perSeq
+				if class == "pods" {
+					remainingVM -= perPod
+				}
+				total++
+				progress = true
+				if total >= slotCap {
+					break
+				}
+			}
+			if !progress {
+				break
+			}
+		}
+		maxScore, minScore := groups[0].Score, groups[0].Score
+		for _, g := range groups[1:] {
+			if g.Score > maxScore {
+				maxScore = g.Score
+			}
+			if g.Score < minScore {
+				minScore = g.Score
+			}
+		}
+		cand := &Swarm{
+			Class: class, Slots: total, Context: bucket,
+			Groups:        groups,
+			MaxModelScore: maxScore, MinModelScore: minScore,
+			HeadroomBytes: max64(0, remainingHost),
+			Binding:       fmt.Sprintf("multi-model: %d resident groups, %d slots", len(groups), total),
+		}
+		best = betterSwarm(best, cand)
+	}
+	return best
 }
 
 // planHomogeneous finds the best N-copies-of-one-model plan. Weights are
@@ -628,6 +750,16 @@ func betterSwarm(a, b *Swarm) *Swarm {
 	}
 	if a.Context != b.Context {
 		if a.Context > b.Context {
+			return a
+		}
+		return b
+	}
+	// At equal slots and context, prefer the plan that uses the available
+	// hardware for more distinct resident models. This is what lets several
+	// projects use different models without sacrificing throughput; the
+	// resident cost is still bounded by the same host/VM budget.
+	if len(a.Groups) != len(b.Groups) {
+		if len(a.Groups) > len(b.Groups) {
 			return a
 		}
 		return b
@@ -769,16 +901,18 @@ func normalize(in Inputs) Inputs {
 		in.SwarmTaskRatio = defaultSwarmTaskRatio
 	}
 	if in.SwarmContextCap <= 0 {
-		in.SwarmContextCap = 8192
+		in.SwarmContextCap = 32768
 	}
 	if in.PerSlotOverheadBytes <= 0 {
 		in.PerSlotOverheadBytes = defaultSlotOverhead
 	}
+	// Zero means "not a cap": the hardware and the Ollama limits decide, up to
+	// the same 100-slot hard ceiling the config enforces (ADR-0144).
 	if in.MaxJobs < 1 {
-		in.MaxJobs = 1
+		in.MaxJobs = 100
 	}
 	if in.MaxLLMCalls < 1 {
-		in.MaxLLMCalls = 1
+		in.MaxLLMCalls = 100
 	}
 	if in.MinCapabilityScore <= 0 {
 		in.MinCapabilityScore = defaultMinCapability

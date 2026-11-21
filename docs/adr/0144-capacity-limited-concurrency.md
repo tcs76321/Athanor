@@ -43,11 +43,13 @@ limit should be the measured capacity, not a hard-coded 1 or 2.
    recommends server settings, and never exceeds them. It cannot set a host
    Ollama's environment; that is an operator precondition, not a hidden cap.
 
-5. **Admission is per model group.** The planner already produces groups with a
-   model, context, slot count, and resident bytes. Admission reserves model
-   memory and pod memory per group; a job that cannot acquire a lease queues
-   with a visible reason instead of being silently capped. Solo remains
-   reserved for work that cannot fit a group.
+5. **Admission is per model group.** The planner produces groups with a model,
+   context, slot count, and resident bytes. A multi-model plan is preferred at
+   equal slots and context, so the hardware budget is used for several resident
+   models rather than one homogeneous group; admission reserves model memory
+   and pod memory per group, and a job that cannot acquire a lease queues with a
+   visible reason instead of being silently capped. Solo remains reserved for
+   work that cannot fit a group.
 
 6. **Qualification classifies, it does not hide.** Models are scored per
    capability. A model that passes no measured category is flagged unusable and

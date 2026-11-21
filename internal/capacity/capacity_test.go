@@ -31,7 +31,7 @@ func m2Max() Inputs {
 		PerPodBytes: 2 * gib, PerSlotOverheadBytes: 64 * mib,
 		MaxJobs: 3, MaxLLMCalls: 3,
 		HeadroomPercent: 20, SwarmTaskRatio: 0.5,
-		RepoScratchBytes: 2 * gib,
+		RepoScratchBytes: 2 * gib, SwarmContextCap: 8192,
 	}
 }
 
@@ -47,13 +47,16 @@ func TestM2MaxPlansSoloAndSwarm(t *testing.T) {
 		t.Errorf("solo context = %d, want 32768", rep.Solo.Context)
 	}
 	if rep.SwarmPods == nil {
-		t.Fatal("SwarmPods = nil, want a 3-slot homogeneous swarm")
+		t.Fatal("SwarmPods = nil, want a 3-slot plan")
 	}
 	if rep.SwarmPods.Slots != 3 {
 		t.Errorf("swarm slots = %d, want 3 (VM/operator bound)", rep.SwarmPods.Slots)
 	}
-	if got := rep.SwarmPods.Groups[0].Model; got != "small3b" {
-		t.Errorf("swarm model = %q, want small3b (cheapest adequate)", got)
+	if len(rep.SwarmPods.Groups) < 2 {
+		t.Fatalf("swarm groups = %d, want multiple resident models at equal slots", len(rep.SwarmPods.Groups))
+	}
+	if got := rep.SwarmPods.Groups[0].Model; got == "" {
+		t.Error("first swarm group has no model")
 	}
 	if got := rep.SwarmPods.Context; got != 8192 {
 		t.Errorf("swarm context = %d, want 8192 (3 slots × 8k)", got)

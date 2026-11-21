@@ -16,7 +16,11 @@ New entries are appended at the top. Do not rewrite history.
   `limits.max_concurrent_llm_calls` now accept `0` (use the measured capacity
   plan) or `1..100` (an explicit ceiling). The power profile no longer silently
   throttles interactive work to one job; `Lite` and `Stopped` remain the
-  explicit user modes that do. The benchmark instrument stays v5.
+  explicit user modes that do. The capacity planner now builds a multi-model
+  plan from every eligible model, prefers it over one homogeneous group at
+  equal slots/context, and the zero-value plan ceiling is 100 rather than 1.
+  The swarm context ceiling defaults to 32k instead of an arbitrary 8k. The
+  benchmark instrument stays v5.
   [ADR-0144](docs/adr/0144-capacity-limited-concurrency.md).
 
 ### Operator workbench (2026-11-17)
