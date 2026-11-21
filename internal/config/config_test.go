@@ -962,7 +962,7 @@ func TestUnenforcedKnobRejected(t *testing.T) {
 // trade-offs instead of implying that max_concurrent_jobs > 1 makes DB work
 // parallel.
 func TestConcurrentJobsWarning(t *testing.T) {
-	cfg, err := Parse([]byte("version: 2\nlimits:\n  max_concurrent_jobs: 2\n"))
+	cfg, err := Parse([]byte("version: 2\nlimits:\n  max_concurrent_jobs: 2\n  max_concurrent_llm_calls: 1\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -972,6 +972,32 @@ func TestConcurrentJobsWarning(t *testing.T) {
 	}
 	if !strings.Contains(warns, "max_concurrent_llm_calls") {
 		t.Errorf("warnings = %v, want the inference-queue warning", warns)
+	}
+}
+
+func TestZeroConcurrencyMeansCapacityDerived(t *testing.T) {
+	cfg, err := Parse([]byte("version: 2\nlimits:\n  max_concurrent_jobs: 0\n  max_concurrent_llm_calls: 0\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Limits.MaxConcurrentJobs != 0 || cfg.Limits.MaxConcurrentLLMCalls != 0 {
+		t.Fatalf("limits = %+v, want zero (capacity-derived)", cfg.Limits)
+	}
+	for _, w := range cfg.Warnings() {
+		if strings.Contains(w, "max_concurrent_jobs") || strings.Contains(w, "max_concurrent_llm_calls") {
+			t.Fatalf("zero limits warned: %q", w)
+		}
+	}
+}
+
+func TestConcurrencyCeilingIsBounded(t *testing.T) {
+	for _, y := range []string{
+		"version: 2\nlimits:\n  max_concurrent_jobs: 101\n",
+		"version: 2\nlimits:\n  max_concurrent_llm_calls: 101\n",
+	} {
+		if _, err := Parse([]byte(y)); err == nil {
+			t.Fatalf("parse accepted an unbounded ceiling: %q", y)
+		}
 	}
 }
 

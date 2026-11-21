@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Capacity-limited concurrency (2026-11-20)
+
+- **Hardware is the scheduler.** `limits.max_concurrent_jobs` and
+  `limits.max_concurrent_llm_calls` now accept `0` (use the measured capacity
+  plan) or `1..100` (an explicit ceiling). The power profile no longer silently
+  throttles interactive work to one job; `Lite` and `Stopped` remain the
+  explicit user modes that do. The benchmark instrument stays v5.
+  [ADR-0144](docs/adr/0144-capacity-limited-concurrency.md).
+
 ### Operator workbench (2026-11-17)
 
 - **One daily surface.** `/ui/projects/{id}/workbench` shows the latest accepted

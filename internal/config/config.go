@@ -823,16 +823,15 @@ type StrategyAnalysis struct {
 
 // Limits bounds concurrency and cost.
 type Limits struct {
-	MaxConcurrentJobs        int `yaml:"max_concurrent_jobs"`
+	// MaxConcurrentJobs is a ceiling, not a target. Zero means "use the
+	// measured capacity plan"; 1..100 is an explicit operator ceiling.
+	MaxConcurrentJobs int `yaml:"max_concurrent_jobs"`
+	// MaxConcurrentLLMCalls bounds concurrent model calls. Zero means "match
+	// the capacity plan"; 1..100 is an explicit ceiling.
 	MaxConcurrentLLMCalls    int `yaml:"max_concurrent_llm_calls"`
 	MaxConcurrentFetches     int `yaml:"max_concurrent_fetches"`
 	MaxTasksPerHour          int `yaml:"max_tasks_per_hour"`
 	MaxTotalRecoveriesPerJob int `yaml:"max_total_recoveries_per_job"`
-	// AllowInteractiveConcurrency lets the interactive power profile use the
-	// operator ceiling instead of throttling to one job. It is off by default:
-	// a foreground user should not compete with a swarm. Autonomous work
-	// already uses the ceiling.
-	AllowInteractiveConcurrency bool `yaml:"allow_interactive_concurrency"`
 }
 
 // Recovery bounds retry behavior.

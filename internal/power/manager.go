@@ -220,30 +220,16 @@ func (pm *PowerManager) MaxConcurrentJobs() int {
 	return n
 }
 
-// Ceiling is the engine's capacity-aware job cap. The operator sets a hard
-// ceiling (limits.max_concurrent_jobs); the power profile can reduce it while
-// the machine is interactive, but never raise it. The default ceiling is 1,
-// so the shipped behavior stays single-slot; larger machines can opt in.
+// Ceiling is the engine's capacity-derived job cap. The operator sets a
+// ceiling and the power profile no longer changes it: hardware and the measured
+// capacity plan decide, while Lite/Stopped are explicit user modes enforced by
+// operator.Ceiling. A zero Jobs value means "one job until a plan exists".
 type Ceiling struct {
-	Manager *PowerManager
-	Jobs    int
-	// AllowInteractive lets the interactive profile use Jobs instead of
-	// throttling to one job. Autonomous work already uses Jobs.
-	AllowInteractive bool
+	Jobs int
 }
 
 func (c Ceiling) MaxConcurrentJobs() int {
 	if c.Jobs < 1 {
-		return 1
-	}
-	if c.AllowInteractive {
-		return c.Jobs
-	}
-	// Only the autonomous profile may use the operator's full ceiling;
-	// every other profile (interactive, paused, or an unknown value) is
-	// conservative. Read the profile explicitly rather than an unrelated
-	// knob such as CPU quota so the two concerns stay independent.
-	if c.Manager != nil && c.Manager.CurrentProfile() != ProfileAutonomous {
 		return 1
 	}
 	return c.Jobs

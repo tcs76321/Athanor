@@ -214,10 +214,29 @@ func run(configPath, addr, stateDir string, container bool) error {
 	// assertion while autonomous work runs.
 	osPowerWatcher := newOSWatcher()
 	powerMgr := power.NewPowerManager(osPowerWatcher)
-	// Household mode (Deep/Full/Lite/Stopped). The file presence helper is
-	// optional; without it Auto defaults to Full rather than claiming the user
-	// is away.
-	opCtrl, err := operator.New(st, cfg.Limits.MaxConcurrentJobs,
+	// ADR-0144: concurrency is capacity-derived. A zero config value means
+	// "use the measured plan"; a positive value is an explicit ceiling. With
+	// no measured plan the host runs one job, which is the honest fallback.
+	laneAdm := loadLaneAdmission(configPath)
+	planJobs := 0
+	if laneAdm != nil {
+		planJobs = laneAdm.MaxConcurrentJobs()
+	}
+	jobs := cfg.Limits.MaxConcurrentJobs
+	if jobs < 1 {
+		jobs = planJobs
+	}
+	if jobs < 1 {
+		jobs = 1
+	}
+	llmCalls := cfg.Limits.MaxConcurrentLLMCalls
+	if llmCalls < 1 {
+		llmCalls = jobs
+	}
+	slog.Info("capacity: concurrency resolved", "jobs", jobs, "llm_calls", llmCalls, "plan_slots", planJobs)
+	// Household mode (Deep/Full/Lite/Stopped). Lite and Stopped are the only
+	// modes that throttle; Full/Deep use the capacity ceiling.
+	opCtrl, err := operator.New(st, jobs,
 		operator.FilePresence(os.Getenv("ATHANOR_PRESENCE_FILE")))
 	if err != nil {
 		return fmt.Errorf("loading operator mode: %w", err)
@@ -266,9 +285,9 @@ func run(configPath, addr, stateDir string, container bool) error {
 	// One LLM client shared by the engine and the MCE summarizer, so both
 	// talk to the same Ollama endpoint through the same connection pool.
 	llmClient := llm.NewClient(cfg.Inference.OllamaURL, nil)
-	// Single-slot inference (ADR-0072 §2): bound concurrent model calls so the
+	// Bound concurrent model calls to the resolved capacity ceiling so the
 	// documented limit is enforced, not merely declared.
-	llmClient.SetMaxConcurrent(cfg.Limits.MaxConcurrentLLMCalls)
+	llmClient.SetMaxConcurrent(llmCalls)
 	// M5-T2.7: MCE dormant chunk store + wide-persona summarizer. Built
 	// before the engine (M5-T5.6) because the engine's §10.5 assembling
 	// reads the MCE working set through the ContextProvider adapter.
@@ -304,7 +323,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		Registry:   registry,
 		Freezer:    killSwitch,
 		Cap: operator.Ceiling{Controller: opCtrl,
-			Base: power.Ceiling{Manager: powerMgr, Jobs: cfg.Limits.MaxConcurrentJobs, AllowInteractive: cfg.Limits.AllowInteractiveConcurrency}},
+			Base: power.Ceiling{Jobs: jobs}},
 		// M2-T4: the engine's window onto the internal API. It
 		// authenticates each call with the per-job bearer token retrieved
 		// from the Job Pod manager, so the engine is just another client
@@ -331,9 +350,9 @@ func run(configPath, addr, stateDir string, container bool) error {
 			eng.SetFloorPlanner(fp)
 		}
 	}
-	if adm := loadLaneAdmission(configPath); adm != nil {
-		eng.SetAdmission(adm)
-		slog.Info("capacity: lane admission enabled", "slots", adm.MaxConcurrentJobs())
+	if laneAdm != nil {
+		eng.SetAdmission(laneAdm)
+		slog.Info("capacity: lane admission enabled", "slots", laneAdm.MaxConcurrentJobs())
 	}
 	// M7-T1 (§24): the engine consults the power gate before each phase, so
 	// a battery/sleep pause parks active jobs and ResumePaused re-drives them.

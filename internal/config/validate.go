@@ -316,6 +316,12 @@ func validateRaw(c *Config) error {
 			return fmt.Errorf("%s must be >= 0, got %d", n.name, n.val)
 		}
 	}
+	if c.Limits.MaxConcurrentJobs > 100 {
+		return fmt.Errorf("limits.max_concurrent_jobs must be <= 100, got %d", c.Limits.MaxConcurrentJobs)
+	}
+	if c.Limits.MaxConcurrentLLMCalls > 100 {
+		return fmt.Errorf("limits.max_concurrent_llm_calls must be <= 100, got %d", c.Limits.MaxConcurrentLLMCalls)
+	}
 	if c.JobPod.CPUs < 0 {
 		return fmt.Errorf("job_pod.cpus must be >= 0, got %v", c.JobPod.CPUs)
 	}
@@ -519,9 +525,9 @@ func (c *Config) Warnings() []string {
 		out = append(out, "inference.cloud_enabled=true has no effect in 0.0.0 (no cloud client); the daemon uses Ollama")
 	}
 	if c.Limits.MaxConcurrentJobs > 1 {
-		out = append(out, "limits.max_concurrent_jobs > 1: SQLite writes are serialized and model residency/pod memory bound the real slot count (ADR-0125); the capacity plan is authoritative, not this ceiling")
+		out = append(out, "limits.max_concurrent_jobs > 1: the value is an operator ceiling, not a target; the measured capacity plan remains authoritative (ADR-0144) and SQLite writes are serialized")
 	}
-	if c.Limits.MaxConcurrentJobs > c.Limits.MaxConcurrentLLMCalls {
+	if c.Limits.MaxConcurrentJobs > 0 && c.Limits.MaxConcurrentLLMCalls > 0 && c.Limits.MaxConcurrentJobs > c.Limits.MaxConcurrentLLMCalls {
 		out = append(out, "limits.max_concurrent_jobs exceeds limits.max_concurrent_llm_calls: extra jobs wait for an inference slot, which can consume a phase budget; raise max_concurrent_llm_calls or lower max_concurrent_jobs")
 	}
 	return out
