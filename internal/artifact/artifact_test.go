@@ -25,7 +25,7 @@ func openStore(t *testing.T) (*Store, *store.Store, string) {
 	artDir := filepath.Join(dir, "artifacts")
 	// Parent project row for FK integrity.
 	if _, err := s.DB().Exec(
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','text','write something worth reading')`,
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','demo','write something worth reading')`,
 	); err != nil {
 		t.Fatal(err)
 	}

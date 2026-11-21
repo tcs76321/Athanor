@@ -58,7 +58,7 @@ func seedJob(t *testing.T, st *store.Store, state string) string {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := st.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','proj','code','build things that last')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','proj','build things that last')`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.DB().ExecContext(ctx,
@@ -224,8 +224,8 @@ func (f *fakeDaydreamIndexer) IndexOnce(_ context.Context, projectID, path strin
 func TestDaydreamExploresRepositories(t *testing.T) {
 	st := migratedStore(t)
 	if _, err := st.DB().ExecContext(context.Background(),
-		`INSERT INTO projects (id, name, archetype, goal, repository_path)
-		 VALUES ('p1','proj','code','build things that last','/tmp/repo')`); err != nil {
+		`INSERT INTO projects (id, name, goal, repository_path)
+		 VALUES ('p1','proj','build things that last','/tmp/repo')`); err != nil {
 		t.Fatal(err)
 	}
 	idx := &fakeDaydreamIndexer{res: mce.IndexResult{Indexed: 2, Chunks: 5, Embedded: 5}}
@@ -262,8 +262,8 @@ func TestDaydreamExploresRepositories(t *testing.T) {
 func TestDaydreamSkipsExplorationWithoutIndexer(t *testing.T) {
 	st := migratedStore(t)
 	if _, err := st.DB().ExecContext(context.Background(),
-		`INSERT INTO projects (id, name, archetype, goal, repository_path)
-		 VALUES ('p1','proj','code','build things that last','/tmp/repo')`); err != nil {
+		`INSERT INTO projects (id, name, goal, repository_path)
+		 VALUES ('p1','proj','build things that last','/tmp/repo')`); err != nil {
 		t.Fatal(err)
 	}
 	r := newDaydreamRunner(t, st, &fakeDaydreamCompactor{}, true, false)
@@ -279,7 +279,7 @@ func TestDaydreamSkipsExplorationWithoutIndexer(t *testing.T) {
 func seedProject(t *testing.T, st *store.Store, id string) {
 	t.Helper()
 	if _, err := st.DB().ExecContext(context.Background(),
-		`INSERT INTO projects (id, name, archetype, goal) VALUES (?, ?, 'code', 'build things that last')`,
+		`INSERT INTO projects (id, name, goal) VALUES (?, ?, 'build things that last')`,
 		id, "proj-"+id); err != nil {
 		t.Fatal(err)
 	}
@@ -405,8 +405,8 @@ func TestDaydreamProactiveDocumentation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := st.DB().ExecContext(context.Background(),
-		`INSERT INTO projects (id, name, archetype, goal, repository_path)
-		 VALUES ('p1','proj','code','build things that last',?)`, repoDir); err != nil {
+		`INSERT INTO projects (id, name, goal, repository_path)
+		 VALUES ('p1','proj','build things that last',?)`, repoDir); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
@@ -466,7 +466,7 @@ func TestDaydreamStrategyMining(t *testing.T) {
 	stratRepo := strategy.NewRepo(st)
 	ctx := context.Background()
 	if _, err := st.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','proj','code','build things that last')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','proj','build things that last')`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.DB().ExecContext(ctx,

@@ -32,7 +32,7 @@ func TestBuildAggregatesWindow(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	exec(`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','proj','code','build things that last')`)
+	exec(`INSERT INTO projects (id, name, goal) VALUES ('p1','proj','build things that last')`)
 	exec(`INSERT INTO tasks (id, project_id, title, status) VALUES ('t1','p1','do work','completed')`)
 	exec(`INSERT INTO goals (id, project_id, text, status) VALUES ('g1','p1','a goal long enough to be valid','completed')`)
 	exec(`INSERT INTO jobs (id, task_id, project_id, state) VALUES ('j1','t1','p1','completed')`)

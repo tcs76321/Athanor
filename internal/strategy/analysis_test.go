@@ -28,7 +28,7 @@ func seedCorpus(t *testing.T, s *store.Store, p project.Project, taskID, persona
 			t.Fatal(err)
 		}
 		if _, err := repo.CreateProfile(ctx, Profile{
-			JobID: j.ID, ProjectID: p.ID, Archetype: p.Archetype,
+			JobID: j.ID, ProjectID: p.ID, Archetype: p.PrimaryCapability(),
 			Signature: []SignatureEntry{
 				{Phase: "planning", Persona: "tall", Temperature: 0.2},
 				{Phase: "diverging", Persona: persona, Temperature: 0.8, Candidates: 3},
@@ -154,7 +154,7 @@ func seedTechniqueCorpus(t *testing.T, s *store.Store, p project.Project, taskID
 			t.Fatal(err)
 		}
 		if _, err := repo.CreateProfile(ctx, Profile{
-			JobID: j.ID, ProjectID: p.ID, Archetype: p.Archetype,
+			JobID: j.ID, ProjectID: p.ID, Archetype: p.PrimaryCapability(),
 			Signature: []SignatureEntry{
 				{Phase: "diverging", Persona: "main", Temperature: 0.8, Candidates: 3},
 			},
@@ -221,7 +221,7 @@ func TestMineTechniques(t *testing.T) {
 	if reflect == nil {
 		t.Fatalf("no technique insight for the reflect operation; proposed=%+v", proposed)
 	}
-	if reflect.Pattern.Value != cognitive.OpReflect || reflect.Pattern.Context != "archetype="+p.Archetype {
+	if reflect.Pattern.Value != cognitive.OpReflect || reflect.Pattern.Context != "archetype="+p.PrimaryCapability() {
 		t.Errorf("technique pattern = %+v", reflect.Pattern)
 	}
 	if reflect.Polarity != PolarityLosing {

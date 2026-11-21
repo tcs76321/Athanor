@@ -29,7 +29,7 @@ func seedProjectTask(t *testing.T, s *store.Store) (projectID, taskID string) {
 	t.Helper()
 	db := s.DB()
 	if _, err := db.Exec(
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','text','write something worth reading')`,
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','demo','write something worth reading')`,
 	); err != nil {
 		t.Fatal(err)
 	}

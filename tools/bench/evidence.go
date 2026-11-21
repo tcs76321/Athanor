@@ -58,10 +58,13 @@ func runEvidence(args []string) {
 // no calls is labelled "unknown".
 func evidenceRows(db *sql.DB, stateDir string) ([]jobMetrics, error) {
 	rows, err := db.Query(`
-		SELECT j.id, j.state, j.project_id, p.archetype, t.title
+		SELECT j.id, j.state, j.project_id,
+		       COALESCE(NULLIF(sp.archetype, ''), json_extract(p.capabilities_json, '$[0]'), 'document'),
+		       t.title
 		  FROM jobs j
 		  JOIN projects p ON p.id = j.project_id
 		  JOIN tasks t ON t.id = j.task_id
+		  LEFT JOIN strategy_profiles sp ON sp.job_id = j.id
 		 ORDER BY j.created_at, j.id`)
 	if err != nil {
 		return nil, err

@@ -104,7 +104,7 @@ func TestStoreBeginCompleteSelect(t *testing.T) {
 	}
 	ctx := context.Background()
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','p1','document','a daily news brief')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','p1','a daily news brief')`); err != nil {
 		t.Fatal(err)
 	}
 	ps := NewStore(s)
@@ -149,7 +149,7 @@ func TestStoreFailIsDurable(t *testing.T) {
 	}
 	ctx := context.Background()
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','p1','document','a daily news brief')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','p1','a daily news brief')`); err != nil {
 		t.Fatal(err)
 	}
 	ps := NewStore(s)
@@ -175,7 +175,7 @@ func openPlanStore(t *testing.T) (*store.Store, *Store) {
 		t.Fatal(err)
 	}
 	if _, err := s.DB().ExecContext(context.Background(),
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','p1','document','a daily news brief')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','p1','a daily news brief')`); err != nil {
 		t.Fatal(err)
 	}
 	return s, NewStore(s)

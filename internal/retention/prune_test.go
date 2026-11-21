@@ -15,7 +15,7 @@ func TestPruneAuxRemovesOnlyOldRows(t *testing.T) {
 	old := "2020-01-01T00:00:00.000Z"
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if _, err := st.DB().Exec(`
-		INSERT INTO projects (id,name,archetype,goal) VALUES ('p1','demo','code','do work');
+		INSERT INTO projects (id, name, goal) VALUES ('p1','demo','do work');
 		INSERT INTO tasks (id,project_id,title) VALUES ('t1','p1','task');
 		INSERT INTO jobs (id,task_id,project_id,state) VALUES ('j1','t1','p1','completed');
 		INSERT INTO daydream_logs (id,action,started_at,finished_at) VALUES

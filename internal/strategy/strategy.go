@@ -407,7 +407,7 @@ func (r *Repo) CandidateStats(ctx context.Context, archetype string, limit int) 
 // insert.
 func (r *Repo) Backfill(ctx context.Context) (int, error) {
 	rows, err := r.store.DB().QueryContext(ctx,
-		`SELECT j.id, j.project_id, j.state, p.archetype
+		`SELECT j.id, j.project_id, j.state, COALESCE(json_extract(p.capabilities_json, '$[0]'), 'document')
 		 FROM jobs j JOIN projects p ON p.id = j.project_id
 		 WHERE j.state IN ('completed','failed','cancelled')
 		   AND NOT EXISTS (SELECT 1 FROM strategy_profiles p2 WHERE p2.job_id = j.id)

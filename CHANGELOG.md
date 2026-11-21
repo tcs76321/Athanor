@@ -12,6 +12,12 @@ New entries are appended at the top. Do not rewrite history.
 
 ### Legacy config removal (2026-11-20)
 
+- **The project archetype is gone.** Migration 0054 rebuilds `projects`
+  without the `archetype` column; `project.Project.Archetype` and the API's
+  `archetype` field are removed. Capabilities are the only project shape.
+  Strategy/evidence queries read the primary capability from
+  `capabilities_json` (falling back to the strategy profile's recorded
+  archetype for old rows).
 - **Dead knobs are gone.** `recovery.*`, the `security.*` scan toggles,
   `limits.max_total_recoveries_per_job`, `agent.max_proactive_tasks_per_day`,
   `power.daydream_max_concurrent`, `context_engine.research_floor`,

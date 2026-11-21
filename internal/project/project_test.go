@@ -67,7 +67,7 @@ func TestCreatePersistsProjectGoalTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Name != "demo" || p.Archetype != ArchetypeText || p.Status != "active" {
+	if p.Name != "demo" || p.PrimaryCapability() != CapabilityText || p.Status != "active" {
 		t.Errorf("project = %+v", p)
 	}
 	if p.RepositoryPath != "/tmp/demo-repo" {
@@ -102,7 +102,7 @@ func TestCreateValidation(t *testing.T) {
 		n, a, g   string
 		errSubstr string
 	}{
-		{"bad archetype", "x", "astral", validGoal, "archetype"},
+		{"bad capability", "x", "astral", validGoal, "capability"},
 		{"short goal", "x", "text", "ab", "3"},
 		{"empty goal", "x", "text", "", "3"},
 	}

@@ -19,7 +19,7 @@ func TestRepositoryIndexingMigration(t *testing.T) {
 	ctx := context.Background()
 
 	if _, err := db.ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','code','build things that last')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','demo','build things that last')`); err != nil {
 		t.Fatalf("seed project: %v", err)
 	}
 

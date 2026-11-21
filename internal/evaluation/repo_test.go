@@ -41,7 +41,7 @@ func seedProjectTaskJobArtifact(t *testing.T, s *store.Store) (projectID, taskID
 	jobID = "j-eval-1"
 	artifactID = "a-eval-1"
 	if _, err := s.DB().Exec(
-		`INSERT INTO projects (id, name, archetype, goal) VALUES (?, 'eval test', 'text', 'goal')`,
+		`INSERT INTO projects (id, name, goal) VALUES (?, 'eval test', 'goal')`,
 		projectID,
 	); err != nil {
 		t.Fatalf("insert project: %v", err)

@@ -11,7 +11,7 @@ import (
 func seedProject(t *testing.T, st *store.Store, id string) {
 	t.Helper()
 	if _, err := st.DB().ExecContext(context.Background(),
-		`INSERT INTO projects (id, name, archetype, goal) VALUES (?, ?, 'code', 'build things that last')`,
+		`INSERT INTO projects (id, name, goal) VALUES (?, ?, 'build things that last')`,
 		id, "name-"+id); err != nil {
 		t.Fatalf("seed project %s: %v", id, err)
 	}

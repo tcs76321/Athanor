@@ -256,9 +256,9 @@ task with no detected command records `tests_skipped` and falls through to the
 judge; it does not invent `pytest -q`.
 
 > **Implementation status (ADR-0093).** Migration 0033 adds
-> `projects.capabilities_json` and `tasks.capability`; the legacy
-> `projects.archetype` column is a read/write compatibility shim for one
-> deprecation window. A subset of execution is modeled as
+> `projects.capabilities_json` and `tasks.capability`; migration 0054 removes
+> the legacy `projects.archetype` column and the API no longer emits or accepts
+> an archetype field. A subset of execution is modeled as
 > `projects.execution_json` ([ADR-0031](docs/adr/0031-project-execution-config.md)):
 > `test_command` (advanced override), `build_command`, `linters`,
 > `fixture_path`, `data_schema` (the JSON Schema a `data` candidate is verified

@@ -45,8 +45,8 @@ func TestMigrateAppliesEmbeddedSchema(t *testing.T) {
 	if err := Migrate(db, migrations.FS, t.TempDir()); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	if got := s.Version(); got != 53 {
-		t.Fatalf("version = %d, want 53", got)
+	if got := s.Version(); got != 54 {
+		t.Fatalf("version = %d, want 54", got)
 	}
 
 	wantTables := []string{
@@ -86,7 +86,7 @@ func TestMigrateAppliesEmbeddedSchema(t *testing.T) {
 		t.Fatalf("projects_touch_updated_at trigger missing (err=%v)", err)
 	}
 	if _, err := db.Exec(
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','code','build things')`,
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','demo','build things')`,
 	); err != nil {
 		t.Fatal(err)
 	}

@@ -45,13 +45,13 @@ func defaultToolsJSON(capability string) (string, error) {
 // Create makes a project with its first goal and task, atomically.
 // repositoryPath is the §6.1 repository root the M5-T8 indexer walks
 // (ADR-0028); empty means no repository is configured.
-func (r *Repo) Create(ctx context.Context, name, archetype, goal, repositoryPath string, criteria []string) (Project, Task, error) {
-	if !ValidArchetype(archetype) {
-		return Project{}, Task{}, fmt.Errorf("invalid archetype %q (§6.2: text|code|document|data|media)", archetype)
+func (r *Repo) Create(ctx context.Context, name, capability, goal, repositoryPath string, criteria []string) (Project, Task, error) {
+	if !ValidCapability(capability) {
+		return Project{}, Task{}, fmt.Errorf("invalid capability %q (text|code|document|data|media)", capability)
 	}
-	caps := CapabilitiesFromArchetype(archetype)
-	p, task, err := r.create(ctx, name, archetype, caps, PrimaryCapability(caps), goal, repositoryPath, criteria, PriorityMedium)
-	if err != nil || archetype != ArchetypeCode {
+	caps := NormalizeCapabilities([]string{capability})
+	p, task, err := r.create(ctx, name, caps, PrimaryCapability(caps), goal, repositoryPath, criteria, PriorityMedium)
+	if err != nil || capability != CapabilityCode {
 		return p, task, err
 	}
 	// Compatibility shim for pre-0093 callers/tests that expect the old
@@ -68,10 +68,8 @@ func (r *Repo) Create(ctx context.Context, name, archetype, goal, repositoryPath
 }
 
 // CreateInferred is the product create path (ADR-0093): the project has no
-// operator-chosen archetype, and both the project capability set and the first
-// task's primary capability are inferred from the goal and repository. The
-// legacy archetype column is written with the primary capability only for
-// compatibility.
+// operator-chosen capability, and both the project capability set and the
+// first task's primary capability are inferred from the goal and repository.
 func (r *Repo) CreateInferred(ctx context.Context, name, goal, repositoryPath string, criteria []string) (Project, Task, error) {
 	return r.CreateInferredWithPriority(ctx, name, goal, repositoryPath, criteria, PriorityMedium)
 }
@@ -82,7 +80,7 @@ func (r *Repo) CreateInferred(ctx context.Context, name, goal, repositoryPath st
 func (r *Repo) CreateInferredWithPriority(ctx context.Context, name, goal, repositoryPath string, criteria []string, priority string) (Project, Task, error) {
 	caps := InferCapabilities(goal, repositoryPath)
 	capability := InferTaskCapability(goal, caps, repositoryPath)
-	return r.create(ctx, name, capability, caps, capability, goal, repositoryPath, criteria, priority)
+	return r.create(ctx, name, caps, capability, goal, repositoryPath, criteria, priority)
 }
 
 // Intent is one project's operator-authored intent and optional context. It
@@ -147,10 +145,10 @@ func (r *Repo) CreateGuided(ctx context.Context, in Intent) (Project, error) {
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO projects (id, name, archetype, goal, repository_path, capabilities_json,
+		INSERT INTO projects (id, name, goal, repository_path, capabilities_json,
 		                      priority, boundaries, sources_json, onramp)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		projectID, name, PrimaryCapability(caps), in.Goal, nullIfEmpty(in.RepositoryPath),
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		projectID, name, in.Goal, nullIfEmpty(in.RepositoryPath),
 		string(capsJSON), priority, strings.TrimSpace(in.Boundaries), string(sourcesJSON), onRamp,
 	); err != nil {
 		return Project{}, fmt.Errorf("inserting project: %w", err)
@@ -307,9 +305,8 @@ func (r *Repo) UpdateCapabilities(ctx context.Context, id string, caps []string)
 	return err
 }
 
-// create is the shared insert path. archetype is the legacy column value;
-// primary is the first task's capability.
-func (r *Repo) create(ctx context.Context, name, archetype string, caps []string, primary, goal, repositoryPath string, criteria []string, priority string) (Project, Task, error) {
+// create is the shared insert path. primary is the first task's capability.
+func (r *Repo) create(ctx context.Context, name string, caps []string, primary, goal, repositoryPath string, criteria []string, priority string) (Project, Task, error) {
 	if err := validateGoalText(goal); err != nil {
 		return Project{}, Task{}, err
 	}
@@ -328,9 +325,6 @@ func (r *Repo) create(ctx context.Context, name, archetype string, caps []string
 	caps = NormalizeCapabilities(caps)
 	if !ValidCapability(primary) {
 		primary = PrimaryCapability(caps)
-	}
-	if !ValidCapability(archetype) {
-		archetype = primary
 	}
 	projectID, goalID, taskID := ids.New(), ids.New(), ids.New()
 	criteriaJSON, err := marshalCriteria(criteria)
@@ -360,8 +354,8 @@ func (r *Repo) create(ctx context.Context, name, archetype string, caps []string
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal, repository_path, capabilities_json, priority) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		projectID, name, archetype, goal, nullIfEmpty(repositoryPath), string(capsJSON), priority,
+		`INSERT INTO projects (id, name, goal, repository_path, capabilities_json, priority) VALUES (?, ?, ?, ?, ?, ?)`,
+		projectID, name, goal, nullIfEmpty(repositoryPath), string(capsJSON), priority,
 	); err != nil {
 		return Project{}, Task{}, fmt.Errorf("inserting project: %w", err)
 	}
@@ -445,12 +439,12 @@ func (r *Repo) Get(ctx context.Context, id string) (Project, error) {
 	var p Project
 	var execJSON, capsJSON, sourcesJSON, createdAt string
 	err := r.store.DB().QueryRowContext(ctx,
-		`SELECT id, name, archetype, goal, status, priority, COALESCE(repository_path, ''),
+		`SELECT id, name, goal, status, priority, COALESCE(repository_path, ''),
 		        execution_json, COALESCE(capabilities_json, '[]'), COALESCE(boundaries, ''),
 		        COALESCE(sources_json, '[]'), COALESCE(onramp, ''), COALESCE(approved_plan_id, ''),
 		        created_at
 		 FROM projects WHERE id = ?`, id,
-	).Scan(&p.ID, &p.Name, &p.Archetype, &p.Goal, &p.Status, &p.Priority, &p.RepositoryPath,
+	).Scan(&p.ID, &p.Name, &p.Goal, &p.Status, &p.Priority, &p.RepositoryPath,
 		&execJSON, &capsJSON, &p.Boundaries, &sourcesJSON, &p.OnRamp, &p.ApprovedPlanID, &createdAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, fmt.Errorf("%w: %s", ErrNotFound, id)
@@ -461,7 +455,7 @@ func (r *Repo) Get(ctx context.Context, id string) (Project, error) {
 	if err := decodeExecution(id, execJSON, &p.Execution); err != nil {
 		return Project{}, err
 	}
-	p.Capabilities = decodeCapabilities(capsJSON, p.Archetype)
+	p.Capabilities = decodeCapabilities(capsJSON)
 	if strings.TrimSpace(sourcesJSON) != "" {
 		if err := json.Unmarshal([]byte(sourcesJSON), &p.Sources); err != nil {
 			return Project{}, fmt.Errorf("decoding project sources for %s: %w", id, err)
@@ -474,17 +468,14 @@ func (r *Repo) Get(ctx context.Context, id string) (Project, error) {
 	return p, nil
 }
 
-// decodeCapabilities reads the capability set and falls back to the legacy
-// archetype for rows written before migration 0033.
-func decodeCapabilities(raw, archetype string) []string {
+// decodeCapabilities reads the capability set. An empty or corrupt value is
+// the safe document fallback; migration 0033 backfilled every old row.
+func decodeCapabilities(raw string) []string {
 	var caps []string
 	if raw != "" {
 		if err := json.Unmarshal([]byte(raw), &caps); err != nil {
 			caps = nil
 		}
-	}
-	if len(caps) == 0 {
-		caps = CapabilitiesFromArchetype(archetype)
 	}
 	return NormalizeCapabilities(caps)
 }
@@ -583,7 +574,7 @@ func (r *Repo) SetRepositoryPath(ctx context.Context, id, path string) error {
 // creation. limit ≤ 0 means no limit. It is the M5-T8 idle indexer's work
 // list (ADR-0028 §6).
 func (r *Repo) WithRepository(ctx context.Context, limit int) ([]Project, error) {
-	q := `SELECT id, name, archetype, goal, status, priority, COALESCE(repository_path, ''), execution_json, COALESCE(capabilities_json, '[]'), created_at
+	q := `SELECT id, name, goal, status, priority, COALESCE(repository_path, ''), execution_json, COALESCE(capabilities_json, '[]'), created_at
 	      FROM projects
 	      WHERE repository_path IS NOT NULL AND repository_path <> ''
 	      ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, created_at`
@@ -601,13 +592,13 @@ func (r *Repo) WithRepository(ctx context.Context, limit int) ([]Project, error)
 	for rows.Next() {
 		var p Project
 		var execJSON, capsJSON, createdAt string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Archetype, &p.Goal, &p.Status, &p.Priority, &p.RepositoryPath, &execJSON, &capsJSON, &createdAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Goal, &p.Status, &p.Priority, &p.RepositoryPath, &execJSON, &capsJSON, &createdAt); err != nil {
 			return nil, fmt.Errorf("scanning project: %w", err)
 		}
 		if err := decodeExecution(p.ID, execJSON, &p.Execution); err != nil {
 			return nil, err
 		}
-		p.Capabilities = decodeCapabilities(capsJSON, p.Archetype)
+		p.Capabilities = decodeCapabilities(capsJSON)
 		var perr error
 		if p.CreatedAt, perr = time.Parse(time.RFC3339, createdAt); perr != nil {
 			return nil, fmt.Errorf("parsing project timestamp %q: %w", createdAt, perr)

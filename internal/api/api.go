@@ -364,10 +364,9 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 type projectRequest struct {
-	Name      string `json:"name"`
-	Archetype string `json:"archetype"`
-	Goal      string `json:"goal"`
-	Priority  string `json:"priority,omitempty"`
+	Name     string `json:"name"`
+	Goal     string `json:"goal"`
+	Priority string `json:"priority,omitempty"`
 	// Criteria is used only with start:true. The guided intake has no
 	// project-level criteria; plan tasks carry their own.
 	Criteria []string `json:"acceptance_criteria"`
@@ -411,7 +410,6 @@ type projectResponse struct {
 	ID             string   `json:"id"`
 	Name           string   `json:"name"`
 	Capabilities   []string `json:"capabilities,omitempty"`
-	Archetype      string   `json:"archetype,omitempty"` // legacy alias for the primary capability
 	Goal           string   `json:"goal"`
 	Priority       string   `json:"priority,omitempty"`
 	RepositoryPath string   `json:"repository_path,omitempty"`
@@ -453,10 +451,8 @@ func (a *API) handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 		ex := executionFromRequest(req.Execution)
 		execution = &ex
 	}
-	// req.Archetype is accepted only as a wire-compatibility alias; the
-	// product path always infers capabilities and the test command from the
-	// goal and repository (ADR-0093). Passing it here would route to the
-	// legacy Create path, which invents pytest for a code project.
+	// The product path infers capabilities and the test command from the
+	// goal and repository (ADR-0093); there is no operator-chosen archetype.
 	res, err := firstuse.Create(r.Context(), deps, firstuse.Input{
 		Name: req.Name, Goal: req.Goal,
 		RepositoryPath: req.RepositoryPath, Criteria: req.Criteria,
@@ -482,7 +478,6 @@ func (a *API) handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, projectResponse{
 		ID: res.Project.ID, Name: res.Project.Name,
 		Capabilities: res.Project.Capabilities,
-		Archetype:    res.Project.PrimaryCapability(),
 		Goal:         res.Project.Goal, Priority: res.Project.Priority,
 		RepositoryPath: res.Project.RepositoryPath,
 		Boundaries:     res.Project.Boundaries, Sources: res.Project.Sources,
@@ -558,7 +553,7 @@ func (a *API) handleProjectGet(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, projectResponse{
 		ID: p.ID, Name: p.Name, Capabilities: p.Capabilities,
-		Archetype: p.PrimaryCapability(), Goal: p.Goal,
+		Goal:     p.Goal,
 		Priority: p.Priority, RepositoryPath: p.RepositoryPath,
 		Boundaries: p.Boundaries, Sources: p.Sources,
 		OnRamp: p.OnRamp, ApprovedPlanID: p.ApprovedPlanID,

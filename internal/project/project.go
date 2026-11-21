@@ -85,14 +85,10 @@ type Project struct {
 	ID   string
 	Name string
 	// Capabilities is the inferred set of work kinds this project can produce
-	// (ADR-0093). It replaces the single operator-chosen archetype.
+	// (ADR-0093). There is no operator-chosen archetype.
 	Capabilities []string
-	// Archetype is the deprecated legacy alias for the primary capability.
-	// It is kept for one migration window so old rows/clients keep working;
-	// no new product surface reads or writes it.
-	Archetype string
-	Goal      string
-	Status    string
+	Goal         string
+	Status       string
 	// Priority is the operator-set scheduling priority: critical, high,
 	// medium, or low. At most one project is critical at a time (migration
 	// 0037's partial unique index). The zero value on an old row means
@@ -366,7 +362,7 @@ func (p Project) PrimaryCapability() string {
 	if len(p.Capabilities) > 0 {
 		return PrimaryCapability(p.Capabilities)
 	}
-	return PrimaryCapability(CapabilitiesFromArchetype(p.Archetype))
+	return CapabilityDocument
 }
 
 // TestCommand resolves the command the evaluation phase runs in a Job Pod

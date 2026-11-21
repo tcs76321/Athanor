@@ -20,7 +20,7 @@ func testRepo(t *testing.T) (*Repo, *store.Store) {
 		t.Fatal(err)
 	}
 	if _, err := st.DB().Exec(`
-		INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','code','build a thing');
+		INSERT INTO projects (id, name, goal) VALUES ('p1','demo','build a thing');
 		INSERT INTO artifacts (id, project_id, kind, status) VALUES
 			('a1','p1','code','accepted'),
 			('a2','p1','code','accepted');

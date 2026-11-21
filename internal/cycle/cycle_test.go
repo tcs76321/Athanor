@@ -21,7 +21,7 @@ func openStore(t *testing.T) (*store.Store, *Repo) {
 		t.Fatal(err)
 	}
 	if _, err := s.DB().Exec(
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','document','Write a daily brief.')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','demo','Write a daily brief.')`); err != nil {
 		t.Fatal(err)
 	}
 	return s, NewRepo(s)

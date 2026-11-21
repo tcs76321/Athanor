@@ -22,7 +22,7 @@ func TestEvidenceRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := st.DB().Exec(`
-		INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','code','do work');
+		INSERT INTO projects (id, name, goal) VALUES ('p1','demo','do work');
 		INSERT INTO tasks (id, project_id, title) VALUES ('t1','p1','fix the parser');
 		INSERT INTO jobs (id, task_id, project_id, state) VALUES ('j1','t1','p1','completed');
 		INSERT INTO strategy_profiles (id, job_id, project_id, archetype) VALUES ('sp1','j1','p1','code');

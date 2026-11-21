@@ -128,7 +128,7 @@ func TestStoreRoundTripAndSelect(t *testing.T) {
 	ctx := context.Background()
 	// A project is required by the foreign key.
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','p1','document','a daily news brief')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','p1','a daily news brief')`); err != nil {
 		t.Fatal(err)
 	}
 	ds := NewStore(s)
@@ -169,7 +169,7 @@ func TestResetRemovesSessionsAndOptionsForProject(t *testing.T) {
 	}
 	ctx := context.Background()
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','p1','document','daily news')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','p1','daily news')`); err != nil {
 		t.Fatal(err)
 	}
 	ds := NewStore(s)
@@ -203,7 +203,7 @@ func TestBeginAndFailAreDurable(t *testing.T) {
 	}
 	ctx := context.Background()
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','p1','document','a daily news brief')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','p1','a daily news brief')`); err != nil {
 		t.Fatal(err)
 	}
 	ds := NewStore(s)
@@ -306,7 +306,7 @@ func TestGenerateRepairsARejectedPortfolioOnce(t *testing.T) {
 	}
 	ctx := context.Background()
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p3','p3','document','a daily news brief')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p3','p3','a daily news brief')`); err != nil {
 		t.Fatal(err)
 	}
 	broken := sampleOptions()[:4]
@@ -345,7 +345,7 @@ func TestGenerateReportsDurableProgress(t *testing.T) {
 	}
 	ctx := context.Background()
 	if _, err := s.DB().ExecContext(ctx,
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p2','p2','document','a daily news brief')`); err != nil {
+		`INSERT INTO projects (id, name, goal) VALUES ('p2','p2','a daily news brief')`); err != nil {
 		t.Fatal(err)
 	}
 	opts := sampleOptions()

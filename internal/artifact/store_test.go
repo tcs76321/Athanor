@@ -119,7 +119,7 @@ func TestListIsolatedPerProject(t *testing.T) {
 	a, s, _ := openStore(t)
 	ctx := context.Background()
 	if _, err := s.DB().Exec(
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p2','other','code','build things')`,
+		`INSERT INTO projects (id, name, goal) VALUES ('p2','other','build things')`,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestContentSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.DB().Exec(
-		`INSERT INTO projects (id, name, archetype, goal) VALUES ('p1','demo','text','write something worth reading')`,
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','demo','write something worth reading')`,
 	); err != nil {
 		t.Fatal(err)
 	}

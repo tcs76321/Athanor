@@ -25,7 +25,7 @@ func TestPlanFor_UsesPolicySeam(t *testing.T) {
 		Candidates: 1, MaxReflectionLoops: 0, JudgeMode: policy.JudgeVerifier, JudgeCount: 3,
 	}}
 	e := &Engine{policy: stub}
-	got := e.planFor(context.Background(), job.Job{}, project.Project{Archetype: "code"}, project.Task{})
+	got := e.planFor(context.Background(), job.Job{}, project.Project{Capabilities: []string{"code"}}, project.Task{})
 	if got.Candidates != 1 || got.MaxReflectionLoops != 0 ||
 		got.JudgeMode != policy.JudgeVerifier || got.JudgeCount != 3 {
 		t.Fatalf("planFor = %+v, want the stub's plan", got)
@@ -37,7 +37,7 @@ func TestPlanFor_UsesPolicySeam(t *testing.T) {
 
 func TestPlanFor_NilPolicyUsesDefault(t *testing.T) {
 	e := &Engine{}
-	got := e.planFor(context.Background(), job.Job{}, project.Project{Archetype: "text"}, project.Task{})
+	got := e.planFor(context.Background(), job.Job{}, project.Project{Capabilities: []string{"text"}}, project.Task{})
 	if got.Candidates != 1 {
 		t.Errorf("Candidates = %d, want 1 (default floors at one)", got.Candidates)
 	}
