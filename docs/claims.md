@@ -103,6 +103,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | Repo code uses the shared pod lane when its plan holds the coding floor | ADR-0144 | `engine.laneFor`; `TestRepoCodeUsesPodsWhenThePlanHoldsTheCodingFloor` | **proven** |
 | Concurrent calls are bounded per resident model group; an unnamed model gets one slot | ADR-0144 | `capacity.Admission.AcquireModel`; `TestAdmissionBoundsConcurrentCallsPerModel`; `engine.call` lease | **proven** |
 | Selection prefers an already-resident model on a near-tie | ADR-0144 | `Pool.SetResident`; `TestResidentModelWinsANearTie`; `llm.Client.Resident` | **proven** |
+| Waiting jobs share slots across projects instead of one project taking the whole queue | ADR-0144 | `priorityQueue.allows`; `TestPriorityQueueSharesSlotsAcrossProjects` | **proven** |
 | Doctor reports a host GPU and does not claim one from inside the Core Pod | ADR-0096, `docs/linux-gpu.md` | `TestRunReportsGPU`, `TestRunReportsGPUNotVisibleFromCore`, `TestRunReportsNoGPU` | **proven with fake probes; host `nvidia-smi` is the live check** |
 | Discovery is a portfolio, not a single-winner loop | ADR-0094 | `internal/discovery` (no engine comparison); `TestDedupeAndValidate`, `TestValidateTruncatesAndPreservesOrder` | **proven by structure** |
 | A direction or plan carries no synthetic cost, calendar, confidence, or score | 2026-11-08 project-init cleanup | `internal/discovery.BuildPrompt`, `internal/planning.BuildPrompt`; `TestBuildPromptDoesNotForceBusinessFraming`, `TestBuildPromptOmitsHumanCostAndUngroundedSignals` | **proven** |

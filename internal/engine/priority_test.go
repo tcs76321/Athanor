@@ -26,9 +26,9 @@ func TestPriorityRankFollowsProjectTiers(t *testing.T) {
 func TestPriorityQueueAdmitsTheBestWaiter(t *testing.T) {
 	q := newPriorityQueue()
 	now := time.Now()
-	q.add("low", 3, now)
-	q.add("high", 1, now)
-	q.add("medium", 2, now)
+	q.add("low", "p1", 3, now)
+	q.add("high", "p1", 1, now)
+	q.add("medium", "p1", 2, now)
 
 	if q.allows("low", 1, now, PriorityAging) {
 		t.Fatal("low-priority job was admitted ahead of high and medium")
@@ -49,10 +49,32 @@ func TestPriorityQueueAdmitsTheBestWaiter(t *testing.T) {
 	}
 }
 
+func TestPriorityQueueSharesSlotsAcrossProjects(t *testing.T) {
+	q := newPriorityQueue()
+	now := time.Now()
+	// Project A has three high-priority waiters; project B has one low.
+	q.add("a1", "project-a", 1, now)
+	q.add("a2", "project-a", 1, now.Add(time.Millisecond))
+	q.add("a3", "project-a", 1, now.Add(2*time.Millisecond))
+	q.add("b1", "project-b", 3, now.Add(3*time.Millisecond))
+
+	// With four slots and two projects each gets a fair share of two, so
+	// project A can advance two waiters and B is not starved by the third.
+	if !q.allows("a1", 4, now, PriorityAging) || !q.allows("a2", 4, now, PriorityAging) {
+		t.Fatal("project A's first two waiters should be admitted")
+	}
+	if q.allows("a3", 4, now, PriorityAging) {
+		t.Fatal("project A's third waiter exceeded its fair share")
+	}
+	if !q.allows("b1", 4, now, PriorityAging) {
+		t.Fatal("project B was starved by project A")
+	}
+}
+
 func TestPriorityAgingNeverPromotesToCritical(t *testing.T) {
 	q := newPriorityQueue()
 	now := time.Now()
-	q.add("low", priorityRank(project.PriorityLow), now)
+	q.add("low", "p1", priorityRank(project.PriorityLow), now)
 	// Two full aging intervals promote low -> medium -> high.
 	if q.allows("low", 1, now.Add(2*PriorityAging), PriorityAging) != true {
 		t.Fatal("sole waiter should be admitted")

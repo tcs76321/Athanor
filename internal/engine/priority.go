@@ -29,10 +29,11 @@ func priorityRank(p string) int {
 }
 
 type priorityWaiter struct {
-	jobID string
-	rank  int
-	seq   uint64
-	at    time.Time
+	jobID   string
+	project string
+	rank    int
+	seq     uint64
+	at      time.Time
 }
 
 // priorityQueue is the engine's fairness gate. Every job waiting for a slot
@@ -49,7 +50,7 @@ func newPriorityQueue() *priorityQueue {
 	return &priorityQueue{waiters: map[string]*priorityWaiter{}}
 }
 
-func (q *priorityQueue) add(jobID string, rank int, now time.Time) {
+func (q *priorityQueue) add(jobID, projectID string, rank int, now time.Time) {
 	if q == nil {
 		return
 	}
@@ -59,7 +60,7 @@ func (q *priorityQueue) add(jobID string, rank int, now time.Time) {
 		return
 	}
 	q.seq++
-	q.waiters[jobID] = &priorityWaiter{jobID: jobID, rank: rank, seq: q.seq, at: now}
+	q.waiters[jobID] = &priorityWaiter{jobID: jobID, project: projectID, rank: rank, seq: q.seq, at: now}
 }
 
 func (q *priorityQueue) remove(jobID string) {
@@ -87,16 +88,40 @@ func (q *priorityQueue) allows(jobID string, slots int, now time.Time, aging tim
 	}
 	selfRank := agedRank(self, now, aging)
 	better := 0
+	projects := map[string]bool{}
+	sameProjectBetter := 0
 	for id, w := range q.waiters {
+		if w.project != "" {
+			projects[w.project] = true
+		}
 		if id == jobID {
 			continue
 		}
 		r := agedRank(w, now, aging)
 		if r < selfRank || (r == selfRank && w.seq < self.seq) {
 			better++
+			if self.project != "" && w.project == self.project {
+				sameProjectBetter++
+			}
 		}
 	}
-	return better < slots
+	if better >= slots {
+		return false
+	}
+	// Weighted fairness: with several projects waiting, no single project
+	// may consume every slot. Its fair share is at least one; a solo project
+	// still gets the whole machine. This is a waiter-side guard; active jobs
+	// already have their slots.
+	if len(projects) > 1 && self.project != "" {
+		fair := slots / len(projects)
+		if fair < 1 {
+			fair = 1
+		}
+		if sameProjectBetter >= fair {
+			return false
+		}
+	}
+	return true
 }
 
 func agedRank(w *priorityWaiter, now time.Time, aging time.Duration) int {

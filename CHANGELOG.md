@@ -46,6 +46,9 @@ New entries are appended at the top. Do not rewrite history.
   lease bounds concurrent calls per resident model group, and an unnamed model
   gets one conservative slot. Selection polls Ollama `/api/ps` and prefers a
   resident model on a near-tie.
+- **Fair queueing across projects.** With several projects waiting, a project
+  gets at most its share of the available slots; priority still orders within
+  that share, and aging prevents indefinite starvation.
 
 ### Operator workbench (2026-11-17)
 

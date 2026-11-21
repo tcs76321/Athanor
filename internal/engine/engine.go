@@ -1098,7 +1098,8 @@ func (e *Engine) EnqueueContext(ctx context.Context, jobID string) {
 		// The job is ready for a slot: register its project priority before
 		// competing. The gate only orders waiters; it never blocks a job that
 		// is not registered.
-		e.priority.add(jobID, e.jobPriority(jobCtx, jobID), time.Now())
+		rank, projectID := e.jobPriority(jobCtx, jobID)
+		e.priority.add(jobID, projectID, rank, time.Now())
 		defer e.priority.remove(jobID)
 		// ADR-0125: when a lane admission is wired, it owns the slot. A
 		// policy refusal falls back to the aggregate cap rather than
@@ -1181,16 +1182,16 @@ func (e *Engine) EnqueueContext(ctx context.Context, jobID string) {
 
 // jobPriority reads the project priority for a queued job. The queue uses it
 // only for ordering; a lookup failure falls back to medium.
-func (e *Engine) jobPriority(ctx context.Context, jobID string) int {
+func (e *Engine) jobPriority(ctx context.Context, jobID string) (int, string) {
 	j, err := e.jobs.Get(ctx, jobID)
 	if err != nil {
-		return priorityRank(project.PriorityMedium)
+		return priorityRank(project.PriorityMedium), ""
 	}
 	p, err := e.projects.Get(ctx, j.ProjectID)
 	if err != nil {
-		return priorityRank(project.PriorityMedium)
+		return priorityRank(project.PriorityMedium), j.ProjectID
 	}
-	return priorityRank(p.Priority)
+	return priorityRank(p.Priority), p.ID
 }
 
 // finishQueuedCancel commits `cancelled` for a job that was cancelled while it
