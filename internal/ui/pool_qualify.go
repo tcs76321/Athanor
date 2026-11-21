@@ -838,6 +838,23 @@ func (u *UI) recordPoolQualification(ctx context.Context, models []string, ladde
 		for capability, t := range byCapability {
 			p.SetMeasured(model, capability, t.successes, t.trials)
 		}
+		// A model that completed qualification but passed no case in any
+		// measured category is unusable: it stays visible with the reason, but
+		// it is not cast. One success anywhere keeps it eligible; selection
+		// still routes by measured capability.
+		totalSuccesses, totalTrials := 0, 0
+		for _, t := range byCapability {
+			totalSuccesses += t.successes
+			totalTrials += t.trials
+		}
+		if totalTrials == 0 {
+			totalSuccesses, totalTrials = gen.successes+judge.successes, gen.trials+judge.trials
+		}
+		if totalTrials > 0 && totalSuccesses == 0 {
+			p.MarkUnusable(model, fmt.Sprintf("failed all %d qualification cases; removed from the pool", totalTrials))
+		} else {
+			p.ClearUnusable(model)
+		}
 		speedSum := 0.0
 		speedN := 0
 		for _, rec := range state.Details {

@@ -24,6 +24,47 @@ func waitQualification(t *testing.T, u *UI) {
 	t.Fatal("qualification did not finish")
 }
 
+func TestUnusableQualificationIsFlaggedAndNotCast(t *testing.T) {
+	u := newEmptyUI(t)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/chat" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"message":       map[string]string{"content": "this answer is wrong"},
+				"done":          true,
+				"eval_count":    5,
+				"eval_duration": int64(time.Second),
+			})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer ts.Close()
+	cfg, err := config.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Inference.OllamaURL = ts.URL
+	u.deps.Config = cfg
+	u.deps.Pool.Upsert(composition.ModelInfo{
+		Name: "weak:latest", Family: "weak", SizeBytes: 1,
+		MaxContext: 8192, ContextTarget: 8192,
+	})
+	if _, ok, err := u.startPoolQualification(context.Background(), false, qualTierMinimal); err != nil || !ok {
+		t.Fatalf("start qualification: ok=%v err=%v", ok, err)
+	}
+	waitQualification(t, u)
+	prof, ok := u.pool().Profile("weak:latest")
+	if !ok {
+		t.Fatal("model disappeared from the pool instead of being flagged")
+	}
+	if !prof.Unusable || prof.UnusableReason == "" {
+		t.Fatalf("profile = %+v, want unusable with a reason", prof)
+	}
+	if _, ok := u.pool().Choose(composition.Request{Capability: composition.CapabilityCode}); ok {
+		t.Fatal("unusable model was still cast")
+	}
+}
+
 func TestPoolQualificationDepthsComplete(t *testing.T) {
 	u := newEmptyUI(t)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

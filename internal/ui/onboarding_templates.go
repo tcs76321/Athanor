@@ -229,7 +229,7 @@ const welcomeBody = `
         <td>{{gib .SizeBytes}}{{if .ResidentBytes}}<div class="muted small">{{gib .ResidentBytes}} resident</div>{{end}}</td>
         <td>{{if .Family}}{{.Family}}{{else}}—{{end}}</td>
         <td>{{if .ContextTarget}}{{.ContextTarget}}{{else}}—{{end}}{{if .MaxContext}} / {{.MaxContext}}{{end}}</td>
-        <td>{{if .TooLarge}}<span class="pill bad">does not fit at 8,192+ tokens</span>{{else if .InPool}}<span class="pill ok">{{if .Qualified}}qualified {{printf "%.0f%%" (mul .Score 100)}}{{else if .MaxContext}}fits at {{.MaxContext}} tokens{{else}}in pool{{end}}</span>{{else}}<span class="pill">removed</span>{{end}}</td>
+        <td>{{if .TooLarge}}<span class="pill bad">does not fit at 8,192+ tokens</span>{{else if .Unusable}}<span class="pill bad" title="{{.UnusableReason}}">unusable</span>{{else if .InPool}}<span class="pill ok">{{if .Qualified}}qualified {{printf "%.0f%%" (mul .Score 100)}}{{else if .MaxContext}}fits at {{.MaxContext}} tokens{{else}}in pool{{end}}</span>{{else}}<span class="pill">removed</span>{{end}}</td>
         <td>
           {{if .InPool}}
           <form method="post" action="/ui/welcome" class="inline-form">

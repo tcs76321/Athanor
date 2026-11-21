@@ -121,6 +121,11 @@ type Profile struct {
 	// machine's inference budget. It stays visible in the pool but is never
 	// cast.
 	TooLarge bool `json:"too_large,omitempty"`
+	// Unusable marks a model that failed every measured qualification
+	// category. It stays visible (with a reason) so the operator can see why
+	// it left the pool, but it is never cast.
+	Unusable       bool   `json:"unusable,omitempty"`
+	UnusableReason string `json:"unusable_reason,omitempty"`
 }
 
 // Machine is the measured host capability profile. It conditions every cast:
@@ -366,6 +371,38 @@ func (p *Pool) Exclude(name string) {
 	p.mu.Unlock()
 }
 
+// MarkUnusable flags a model that failed every measured qualification category.
+// The profile stays in the pool so the operator can see the reason, but it is
+// not eligible for casting until a later measurement records a success.
+func (p *Pool) MarkUnusable(name, reason string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	prof, ok := p.Models[name]
+	if !ok {
+		return
+	}
+	prof.Unusable = true
+	prof.UnusableReason = reason
+	prof.UpdatedAt = time.Now().UTC()
+}
+
+// ClearUnusable removes the flag after a measurement records at least one
+// success. It is a no-op for a model that is not in the pool.
+func (p *Pool) ClearUnusable(name string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	prof, ok := p.Models[name]
+	if !ok {
+		return
+	}
+	if !prof.Unusable {
+		return
+	}
+	prof.Unusable = false
+	prof.UnusableReason = ""
+	prof.UpdatedAt = time.Now().UTC()
+}
+
 // Sync reconciles the pool with the installed catalog. New installed models
 // join unless the user excluded them; models no longer installed leave.
 func (p *Pool) Sync(infos []ModelInfo) int {
@@ -554,7 +591,7 @@ func (p *Pool) EligibleNames() []string {
 	defer p.mu.RUnlock()
 	out := make([]string, 0, len(p.Models))
 	for name, prof := range p.Models {
-		if prof.TooLarge {
+		if prof.TooLarge || prof.Unusable {
 			continue
 		}
 		out = append(out, name)
@@ -664,6 +701,10 @@ func (p *Pool) SetMeasured(name, key string, successes, trials int) {
 		prof.Scores = map[string]Score{}
 	}
 	prof.Scores[key] = Score{Successes: successes, Trials: trials, UpdatedAt: time.Now().UTC()}
+	if successes > 0 {
+		prof.Unusable = false
+		prof.UnusableReason = ""
+	}
 	prof.QualifiedAt = time.Now().UTC()
 	prof.UpdatedAt = time.Now().UTC()
 }
@@ -707,7 +748,7 @@ func (p *Pool) candidates(req Request) []candidate {
 	defer p.mu.RUnlock()
 	out := make([]candidate, 0, len(p.Models))
 	for _, prof := range p.Models {
-		if prof.TooLarge {
+		if prof.TooLarge || prof.Unusable {
 			continue
 		}
 		if req.MinContext > 0 && prof.ContextTarget > 0 && prof.ContextTarget < req.MinContext {

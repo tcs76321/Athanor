@@ -274,3 +274,41 @@ func TestRemoveDropsModelAndMeasurements(t *testing.T) {
 		t.Fatalf("count = %d", p.Count())
 	}
 }
+
+func TestUnusableModelIsVisibleButNeverCast(t *testing.T) {
+	p := New(nil)
+	p.Upsert(ModelInfo{Name: "weak", ContextTarget: 32768})
+	p.Upsert(ModelInfo{Name: "ok", ContextTarget: 32768})
+	p.SetMeasured("weak", "code", 0, 5)
+	p.SetMeasured("ok", "code", 3, 5)
+	p.MarkUnusable("weak", "failed every case")
+
+	prof, ok := p.Profile("weak")
+	if !ok || !prof.Unusable || prof.UnusableReason == "" {
+		t.Fatalf("weak = %+v ok=%v, want a flagged profile", prof, ok)
+	}
+	if got := p.EligibleNames(); len(got) != 1 || got[0] != "ok" {
+		t.Fatalf("eligible = %v, want only ok", got)
+	}
+	if got, ok := p.Choose(Request{Capability: CapabilityCode}); !ok || got.Model != "ok" {
+		t.Fatalf("choose = %+v ok=%v, want ok", got, ok)
+	}
+
+	// A later measurement with a success redeems the model.
+	p.SetMeasured("weak", "code", 1, 5)
+	p.ClearUnusable("weak")
+	if got := p.EligibleNames(); len(got) != 2 {
+		t.Fatalf("eligible after redemption = %v, want both models", got)
+	}
+}
+
+func TestSetMeasuredWithSuccessClearsUnusable(t *testing.T) {
+	p := New(nil)
+	p.Upsert(ModelInfo{Name: "weak", ContextTarget: 32768})
+	p.MarkUnusable("weak", "failed every case")
+	p.SetMeasured("weak", "text", 1, 4)
+	prof, _ := p.Profile("weak")
+	if prof.Unusable {
+		t.Fatalf("profile = %+v, want unusable cleared after a success", prof)
+	}
+}

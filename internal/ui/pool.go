@@ -17,34 +17,36 @@ const poolMin = 4
 
 // poolRow is one model on the pool step: installed, included, and measured.
 type poolRow struct {
-	Name          string
-	Family        string
-	SizeBytes     int64
-	ResidentBytes int64
-	InPool        bool
-	Installed     bool
-	Excluded      bool
-	ContextTarget int
-	MaxContext    int
-	Score         float64
-	Samples       int
-	Speed         float64
-	SpeedSamples  int
-	Qualified     bool
-	TooLarge      bool
-	Code          float64
-	Data          float64
-	Document      float64
-	Text          float64
-	Judgment      float64
-	Summarize     float64
-	Security      float64
-	Agentry       float64
-	Repair        float64
-	LongContext   float64
-	Operation     float64
-	Planning      float64
-	Calibration   float64
+	Name           string
+	Family         string
+	SizeBytes      int64
+	ResidentBytes  int64
+	InPool         bool
+	Installed      bool
+	Excluded       bool
+	ContextTarget  int
+	MaxContext     int
+	Score          float64
+	Samples        int
+	Speed          float64
+	SpeedSamples   int
+	Qualified      bool
+	TooLarge       bool
+	Unusable       bool
+	UnusableReason string
+	Code           float64
+	Data           float64
+	Document       float64
+	Text           float64
+	Judgment       float64
+	Summarize      float64
+	Security       float64
+	Agentry        float64
+	Repair         float64
+	LongContext    float64
+	Operation      float64
+	Planning       float64
+	Calibration    float64
 }
 
 // poolView is the first-use pool and ranking snapshot.
@@ -245,6 +247,8 @@ func (u *UI) welcomePool(models []setupModel) poolView {
 			row.Family = onboard.InferFamily(firstNonEmpty(prof.Family, m.Family), m.Name)
 			row.ResidentBytes = prof.ResidentBytes
 			row.TooLarge = prof.TooLarge
+			row.Unusable = prof.Unusable
+			row.UnusableReason = prof.UnusableReason
 			row.Score, row.Samples, row.Qualified = overallScore(prof)
 			row.Speed, row.SpeedSamples = prof.TokensPerSecond, prof.SpeedSamples
 			row.Code = scoreValue(prof, string(composition.CapabilityCode))
@@ -271,7 +275,7 @@ func (u *UI) welcomePool(models []setupModel) poolView {
 		if seen[name] {
 			continue
 		}
-		row := poolRow{Name: name, Family: onboard.InferFamily(prof.Family, prof.Name), InPool: true, ContextTarget: prof.ContextTarget, MaxContext: prof.MaxContext, TooLarge: prof.TooLarge, ResidentBytes: prof.ResidentBytes}
+		row := poolRow{Name: name, Family: onboard.InferFamily(prof.Family, prof.Name), InPool: true, ContextTarget: prof.ContextTarget, MaxContext: prof.MaxContext, TooLarge: prof.TooLarge, Unusable: prof.Unusable, UnusableReason: prof.UnusableReason, ResidentBytes: prof.ResidentBytes}
 		row.Score, row.Samples, row.Qualified = overallScore(prof)
 		row.Speed, row.SpeedSamples = prof.TokensPerSecond, prof.SpeedSamples
 		row.Code = scoreValue(prof, string(composition.CapabilityCode))
@@ -303,7 +307,7 @@ func (u *UI) welcomePool(models []setupModel) poolView {
 		return a.Name < b.Name
 	})
 	for _, row := range view.Rows {
-		if row.InPool && !row.TooLarge {
+		if row.InPool && !row.TooLarge && !row.Unusable {
 			view.Count++
 			if row.Qualified {
 				view.QualifiedCount++
