@@ -86,3 +86,23 @@ func TestAdmissionNoLane(t *testing.T) {
 		t.Fatalf("err = %v, want ErrNoLane", err)
 	}
 }
+
+func TestAdmissionPrefersTheWiderHeterogeneousPlan(t *testing.T) {
+	a := NewAdmission(Report{
+		Solo:             &Slot{Model: "solo", Context: 32768},
+		SwarmPods:        &Swarm{Class: "pods", Slots: 2, Context: 8192},
+		SwarmHeteroPods:  &Swarm{Class: "pods", Slots: 4, Context: 8192},
+		SwarmLight:       &Swarm{Class: "light", Slots: 3, Context: 8192},
+		SwarmHeteroLight: &Swarm{Class: "light", Slots: 3, Context: 8192},
+	})
+	if got := a.MaxConcurrentJobs(); got != 4 {
+		t.Fatalf("MaxConcurrentJobs = %d, want the wider hetero plan (4)", got)
+	}
+	pods, light := a.Plans()
+	if pods == nil || pods.Slots != 4 {
+		t.Fatalf("pods plan = %+v, want 4 slots", pods)
+	}
+	if light == nil || light.Slots != 3 {
+		t.Fatalf("light plan = %+v, want the homogeneous tie (3 slots)", light)
+	}
+}

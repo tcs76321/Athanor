@@ -29,21 +29,36 @@ type Admission struct {
 	pods  int
 	light int
 	used  map[string]int
+	// Plans are kept so the UI and future model-affinity admission can see
+	// which groups the slot counts came from.
+	podsPlan  *Swarm
+	lightPlan *Swarm
 }
 
-// NewAdmission builds lanes from a machine report.
+// NewAdmission builds lanes from a machine report. The heterogeneous plan wins
+// when it offers more slots than the homogeneous one; a tie keeps the
+// homogeneous plan because it is the cheaper resident set.
 func NewAdmission(rep Report) *Admission {
 	a := &Admission{used: map[string]int{}}
 	if rep.Solo != nil {
 		a.solo = 1
 	}
-	if rep.SwarmPods != nil {
-		a.pods = rep.SwarmPods.Slots
+	a.podsPlan = betterSwarm(rep.SwarmPods, rep.SwarmHeteroPods)
+	a.lightPlan = betterSwarm(rep.SwarmLight, rep.SwarmHeteroLight)
+	if a.podsPlan != nil {
+		a.pods = a.podsPlan.Slots
 	}
-	if rep.SwarmLight != nil {
-		a.light = rep.SwarmLight.Slots
+	if a.lightPlan != nil {
+		a.light = a.lightPlan.Slots
 	}
 	return a
+}
+
+// Plans returns the admitted pod and light plans. Either may be nil.
+func (a *Admission) Plans() (pods, light *Swarm) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.podsPlan, a.lightPlan
 }
 
 // MaxConcurrentJobs is the aggregate ceiling the engine can report. It is the
