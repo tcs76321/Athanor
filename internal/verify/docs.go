@@ -31,7 +31,7 @@ import (
 // code change. See ADR-0058.
 type docsVerifier struct{}
 
-func (docsVerifier) Capabilities() []string { return []string{project.ArchetypeCode} }
+func (docsVerifier) Capabilities() []string { return []string{project.CapabilityCode} }
 func (docsVerifier) Name() string           { return "docs" }
 
 func (docsVerifier) Verify(in Input) Verdict {

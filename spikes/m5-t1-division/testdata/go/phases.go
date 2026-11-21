@@ -159,11 +159,11 @@ func (e *Engine) call(ctx context.Context, j job.Job, p project.Project, t proje
 // output takes (§6.2 → §9.1).
 func finalKindFor(archetype string) artifact.Kind {
 	switch archetype {
-	case project.ArchetypeCode:
+	case project.CapabilityCode:
 		return artifact.KindCode
-	case project.ArchetypeData:
+	case project.CapabilityData:
 		return artifact.KindDataset
-	case project.ArchetypeMedia:
+	case project.CapabilityMedia:
 		return artifact.KindMedia
 	default: // text, document
 		return artifact.KindDocument

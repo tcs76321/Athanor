@@ -14,7 +14,7 @@ func TestDataSchemaIsPinnedAndRendered(t *testing.T) {
 	schema := `{"type":"array","items":{"type":"object","required":["id"]}}`
 	res, err := Assemble(Input{
 		Phase:   llm.PhaseDiverging,
-		Project: Project{Name: "data-demo", Archetype: "data", Goal: "normalize events"},
+		Project: Project{Name: "data-demo", Capability: "data", Goal: "normalize events"},
 		Task:    Task{Title: "normalize"},
 		Criteria: []string{
 			"output validates against the schema",

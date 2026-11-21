@@ -25,7 +25,7 @@ import (
 type checksVerifier struct{}
 
 func (checksVerifier) Capabilities() []string {
-	return []string{project.ArchetypeText, project.ArchetypeDocument, project.ArchetypeData}
+	return []string{project.CapabilityText, project.CapabilityDocument, project.CapabilityData}
 }
 func (checksVerifier) Name() string { return "checks" }
 

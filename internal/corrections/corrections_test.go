@@ -148,11 +148,11 @@ func TestRelevantOrdersSeverityThenScopeAndScopesProject(t *testing.T) {
 	ctx := context.Background()
 
 	projects := project.NewRepo(s)
-	pa, _, err := projects.Create(ctx, "pa", project.ArchetypeText, "Write a short essay about local-first software.", "", nil)
+	pa, _, err := projects.Create(ctx, "pa", project.CapabilityText, "Write a short essay about local-first software.", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pb, _, err := projects.Create(ctx, "pb", project.ArchetypeText, "Write a different essay about local-first software.", "", nil)
+	pb, _, err := projects.Create(ctx, "pb", project.CapabilityText, "Write a different essay about local-first software.", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

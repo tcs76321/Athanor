@@ -6,29 +6,29 @@ import (
 	"github.com/tcs76321/athanor/internal/config"
 )
 
-// Archetype names (§6.2). The set is closed per the projects table CHECK.
+// Capability names (§6.2). The set is closed per the tasks table CHECK.
 const (
-	ArchetypeText     = "text"
-	ArchetypeCode     = "code"
-	ArchetypeDocument = "document"
-	ArchetypeData     = "data"
-	ArchetypeMedia    = "media"
+	CapabilityText     = "text"
+	CapabilityCode     = "code"
+	CapabilityDocument = "document"
+	CapabilityData     = "data"
+	CapabilityMedia    = "media"
 )
 
-// FloorFor maps a project archetype to its context floor (§12.6).
+// FloorFor maps a project capability to its context floor (§12.6).
 //
 // M1 mapping (documented simplification): code → coding_floor, document →
 // document_floor, and text/data/media → simple_floor. research_floor
-// belongs to the research *workflow* (M4) rather than an archetype and is
+// belongs to the research *workflow* (M4) rather than an capability and is
 // consulted once that workflow exists. Data/media depth is deliberately
 // deferred (ROADMAP backlog).
-func FloorFor(archetype string, ce config.ContextEngine) (int, bool) {
-	switch archetype {
-	case ArchetypeCode:
+func FloorFor(capability string, ce config.ContextEngine) (int, bool) {
+	switch capability {
+	case CapabilityCode:
 		return ce.CodingFloor, true
-	case ArchetypeDocument:
+	case CapabilityDocument:
 		return ce.DocumentFloor, true
-	case ArchetypeText, ArchetypeData, ArchetypeMedia:
+	case CapabilityText, CapabilityData, CapabilityMedia:
 		return ce.SimpleFloor, true
 	default:
 		return 0, false
@@ -71,21 +71,21 @@ type Verdict struct {
 }
 
 // Check computes context feasibility for one (persona, phase) pair under
-// a project archetype. Pure function: pausing the job and logging the
+// a project capability. Pure function: pausing the job and logging the
 // recommendation is the executor's job, so the escalation path stays
 // testable without a running daemon.
 //
-// unknown archetype → infeasible with an explicit recommendation (fail
+// unknown capability → infeasible with an explicit recommendation (fail
 // closed rather than pretend a floor of 0 is fine).
-func Check(p Persona, phase, archetype string, available int, ce config.ContextEngine) Verdict {
+func Check(p Persona, phase, capability string, available int, ce config.ContextEngine) Verdict {
 	v := Verdict{Available: available, Required: p.ContextTarget}
-	if floor, ok := FloorFor(archetype, ce); ok && floorApplies(p.Role, phase) {
+	if floor, ok := FloorFor(capability, ce); ok && floorApplies(p.Role, phase) {
 		if floor > v.Required {
 			v.Required = floor
 		}
 	} else if !ok {
 		v.Recommendation = fmt.Sprintf(
-			"unknown archetype %q: no context floor defined (ARCHITECTURE §6.2)", archetype)
+			"unknown capability %q: no context floor defined (ARCHITECTURE §6.2)", capability)
 		return v
 	}
 	if available >= v.Required {
@@ -94,7 +94,7 @@ func Check(p Persona, phase, archetype string, available int, ce config.ContextE
 	}
 	v.Recommendation = fmt.Sprintf(
 		"context floor violated for persona %q in phase %q: %d available < %d required "+
-			"(persona target %d, archetype floor applies: %t). Per §12.3: try another persona, "+
+			"(persona target %d, capability floor applies: %t). Per §12.3: try another persona, "+
 			"a smaller model with larger context, or reduce task scope explicitly; escalate to HITL "+
 			"if quality may be compromised. Athanor never silently truncates context.",
 		p.Role, phase, available, v.Required, p.ContextTarget, floorApplies(p.Role, phase))

@@ -156,7 +156,7 @@ func (d *Deps) phaseDivergeN(ctx context.Context, j job.Job) error {
 			// produce different outputs at the same temperature.
 			candRole := roles[i%len(roles)]
 			seed := fmt.Sprintf("CANDIDATE %d of %d. Produce a solution that differs from any other candidate you might generate for this task.", i+1, n)
-			if capability == project.ArchetypeCode {
+			if capability == project.CapabilityCode {
 				seed += "\n" + codeInstruction(language)
 			}
 			// ADR-0065: a task with a fixture shows its starter/source tree to
@@ -194,7 +194,7 @@ func (d *Deps) phaseDivergeN(ctx context.Context, j job.Job) error {
 			// the stored artifact, the eval/compare prompt, and the eventual
 			// git commit are all importable source.
 			content := resp.Content
-			if capability == project.ArchetypeCode {
+			if capability == project.CapabilityCode {
 				content = normalizeCode(content)
 			}
 			art, err := d.Artifacts.CreateDraftFor(ctx, p.ID, t.ID, j.ID,

@@ -14,7 +14,7 @@ func TestTaskContextShowsVerificationCommand(t *testing.T) {
 	const cmd = `python -c "from migrator import apply, rollback"`
 	res, err := Assemble(Input{
 		Phase:   llm.PhaseDiverging,
-		Project: Project{Name: "migration", Archetype: "code", Goal: "implement a migration runner"},
+		Project: Project{Name: "migration", Capability: "code", Goal: "implement a migration runner"},
 		Task:    Task{Title: "implement the runner", TestCommand: cmd},
 	})
 	if err != nil {

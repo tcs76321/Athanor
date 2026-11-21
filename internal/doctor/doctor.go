@@ -560,7 +560,7 @@ func (r *Report) checkJobPodImage(cfg *config.Config) {
 // the engine enforces it at runtime and an operator may intentionally
 // under-provision non-code work.
 func (r *Report) checkContext(cfg *config.Config) {
-	floor, ok := llm.FloorFor(llm.ArchetypeCode, cfg.ContextEngine)
+	floor, ok := llm.FloorFor(llm.CapabilityCode, cfg.ContextEngine)
 	if !ok {
 		r.add(Check{Name: "context", Status: StatusWarn, Detail: "no code-archetype context floor defined"})
 		return

@@ -44,7 +44,7 @@ func harnessWith(t *testing.T, specs []project.TaskSpec) (*Scheduler, *project.R
 	projects := project.NewRepo(s)
 	jobs := job.NewRepository(s)
 	const goal = "Build a small REST endpoint with tests and documentation."
-	p, _, err := projects.Create(context.Background(), "demo", project.ArchetypeCode, goal, "", nil)
+	p, _, err := projects.Create(context.Background(), "demo", project.CapabilityCode, goal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

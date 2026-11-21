@@ -710,11 +710,11 @@ func queryLimit(r *http.Request, def int) int {
 // finalKind maps archetype → §9.1 kind, mirroring engine.finalKindFor.
 func finalKind(archetype string) artifact.Kind {
 	switch archetype {
-	case project.ArchetypeCode:
+	case project.CapabilityCode:
 		return artifact.KindCode
-	case project.ArchetypeData:
+	case project.CapabilityData:
 		return artifact.KindDataset
-	case project.ArchetypeMedia:
+	case project.CapabilityMedia:
 		return artifact.KindMedia
 	default:
 		return artifact.KindDocument

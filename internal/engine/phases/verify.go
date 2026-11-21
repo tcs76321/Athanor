@@ -29,7 +29,6 @@ func (d *Deps) verifyCandidate(ctx context.Context, j job.Job, p project.Project
 	capability := project.CapabilityFor(p, t)
 	in := verify.Input{
 		Capability: capability,
-		Archetype:  capability,
 		Content:    content,
 		Criteria:   t.Criteria,
 		DataSchema: p.Execution.DataSchema,

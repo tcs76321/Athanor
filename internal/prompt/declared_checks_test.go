@@ -11,7 +11,7 @@ import (
 func TestDeclaredChecksArePinned(t *testing.T) {
 	in := Input{
 		Phase:    "synthesizing",
-		Project:  Project{Name: "demo", Archetype: "document", Goal: "write a brief"},
+		Project:  Project{Name: "demo", Capability: "document", Goal: "write a brief"},
 		Task:     Task{Title: "brief"},
 		Criteria: []string{"under 110 words"},
 		Checks:   []string{"word count must be at most 110"},
@@ -41,7 +41,7 @@ func TestDeclaredChecksArePinned(t *testing.T) {
 func TestNotebookIsPinnedAndRendered(t *testing.T) {
 	in := Input{
 		Phase:    "diverging",
-		Project:  Project{Name: "demo", Archetype: "text", Goal: "write"},
+		Project:  Project{Name: "demo", Capability: "text", Goal: "write"},
 		Task:     Task{Title: "draft"},
 		Notebook: []string{"[plan/planning] write an outline", "[result/evaluating] candidate 1 failed: too long"},
 		Ceiling:  1,
@@ -70,7 +70,7 @@ func TestNotebookIsPinnedAndRendered(t *testing.T) {
 func TestDeclaredChecksOmittedWhenEmpty(t *testing.T) {
 	in := Input{
 		Phase:   "synthesizing",
-		Project: Project{Name: "demo", Archetype: "document", Goal: "write a brief"},
+		Project: Project{Name: "demo", Capability: "document", Goal: "write a brief"},
 		Task:    Task{Title: "brief"},
 	}
 	res, err := Assemble(in)

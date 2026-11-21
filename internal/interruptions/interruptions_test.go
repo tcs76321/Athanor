@@ -22,7 +22,7 @@ func TestQueueAndInject(t *testing.T) {
 		t.Fatal(err)
 	}
 	projects := project.NewRepo(s)
-	p, task, err := projects.Create(ctx, "demo", project.ArchetypeText,
+	p, task, err := projects.Create(ctx, "demo", project.CapabilityText,
 		"Write a short essay about local-first software.", "", nil)
 	if err != nil {
 		t.Fatal(err)

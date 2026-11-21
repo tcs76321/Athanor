@@ -13,12 +13,12 @@ import (
 	"github.com/tcs76321/athanor/internal/toolenvelope"
 )
 
-// CodeArchetypeTools is the default per-task tool set for a `code`
+// CodeCapabilityTools is the default per-task tool set for a `code`
 // project (M9-T4). The daemon-wide default stays `[]` (no tools), so
 // network/context tools remain explicit operator decisions; a code task
 // nevertheless needs the three execution tools or its real test command
 // can never run. A task-level override still wins in EnvelopeFor.
-func CodeArchetypeTools() []string {
+func CodeCapabilityTools() []string {
 	return []string{
 		string(toolenvelope.ToolExecuteCode),
 		string(toolenvelope.ToolRunTests),
@@ -35,7 +35,7 @@ func defaultToolsJSON(capability string) (string, error) {
 	if capability != CapabilityCode {
 		return "[]", nil
 	}
-	b, err := json.Marshal(CodeArchetypeTools())
+	b, err := json.Marshal(CodeCapabilityTools())
 	if err != nil {
 		return "", fmt.Errorf("marshalling code tool defaults: %w", err)
 	}

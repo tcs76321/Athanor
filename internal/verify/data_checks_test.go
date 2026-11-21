@@ -25,7 +25,7 @@ func dataChecks() *project.ExecutionChecks {
 
 func TestDataChecksPassthroughAndFailures(t *testing.T) {
 	r := Default()
-	res := r.Run(Input{Archetype: project.ArchetypeData, Content: dataArray, Checks: dataChecks()})
+	res := r.Run(Input{Capability: project.CapabilityData, Content: dataArray, Checks: dataChecks()})
 	if !res.HardDecisive() || !res.HardPassed {
 		t.Fatalf("valid array rejected: %+v", res)
 	}
@@ -44,7 +44,7 @@ func TestDataChecksPassthroughAndFailures(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := r.Run(Input{Archetype: project.ArchetypeData, Content: tc.content, Checks: dataChecks()})
+			got := r.Run(Input{Capability: project.CapabilityData, Content: tc.content, Checks: dataChecks()})
 			if !got.HardDecisive() || got.HardPassed {
 				t.Fatalf("expected a hard failure: %+v", got)
 			}
@@ -57,7 +57,7 @@ func TestDataChecksPassthroughAndFailures(t *testing.T) {
 
 func TestDataChecksExtractFencedJSON(t *testing.T) {
 	content := "Here is the result:\n```json\n" + dataArray + "\n```\n"
-	res := Default().Run(Input{Archetype: project.ArchetypeData, Content: content, Checks: dataChecks()})
+	res := Default().Run(Input{Capability: project.CapabilityData, Content: content, Checks: dataChecks()})
 	if !res.HardPassed {
 		t.Fatalf("fenced array rejected: %+v", res)
 	}
@@ -66,7 +66,7 @@ func TestDataChecksExtractFencedJSON(t *testing.T) {
 func TestDataChecksAndSchemaBothApply(t *testing.T) {
 	schema := `{"type":"array","items":{"type":"object","required":["id","created_at"]}}`
 	res := Default().Run(Input{
-		Archetype: project.ArchetypeData, Content: dataArray,
+		Capability: project.CapabilityData, Content: dataArray,
 		DataSchema: schema, Checks: dataChecks(),
 	})
 	if !res.HardDecisive() || !res.HardPassed {
@@ -78,7 +78,7 @@ func TestDataChecksAndSchemaBothApply(t *testing.T) {
 }
 
 func TestDataChecksUnappliedWithoutChecks(t *testing.T) {
-	res := Default().Run(Input{Archetype: project.ArchetypeData, Content: dataArray})
+	res := Default().Run(Input{Capability: project.CapabilityData, Content: dataArray})
 	for _, name := range res.Verifiers {
 		if name == "data-checks" {
 			t.Fatalf("data-checks applied without a declared check: %+v", res)
@@ -91,7 +91,7 @@ func TestDataChecksUnappliedWithoutChecks(t *testing.T) {
 
 func TestDataChecksInvalidPatternFailsClosed(t *testing.T) {
 	checks := &project.ExecutionChecks{JSONFieldMatches: map[string]string{"id": "["}}
-	res := Default().Run(Input{Archetype: project.ArchetypeData, Content: dataArray, Checks: checks})
+	res := Default().Run(Input{Capability: project.CapabilityData, Content: dataArray, Checks: checks})
 	if !res.HardDecisive() || res.HardPassed {
 		t.Fatalf("invalid regex accepted: %+v", res)
 	}
@@ -103,7 +103,7 @@ func TestDataChecksInvalidPatternFailsClosed(t *testing.T) {
 func TestDataChecksReasonIsBounded(t *testing.T) {
 	// A huge mismatch must not echo the entire document into the prompt.
 	checks := &project.ExecutionChecks{ArrayLength: 999999}
-	res := Default().Run(Input{Archetype: project.ArchetypeData, Content: dataArray, Checks: checks})
+	res := Default().Run(Input{Capability: project.CapabilityData, Content: dataArray, Checks: checks})
 	if !res.HardDecisive() || res.HardPassed {
 		t.Fatalf("expected failure: %+v", res)
 	}

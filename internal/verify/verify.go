@@ -22,11 +22,8 @@ import (
 
 // Input is everything a verifier may inspect about one candidate.
 type Input struct {
-	// Capability is the task's primary output kind (ADR-0093). Archetype is
-	// the deprecated alias kept for compatibility with pre-0093 callers; when
-	// Capability is empty the registry falls back to Archetype.
+	// Capability is the task's primary output kind (ADR-0093).
 	Capability string
-	Archetype  string
 	// Content is the candidate's bytes.
 	Content string
 	// Criteria are the task's acceptance criteria (free text).
@@ -169,11 +166,7 @@ func (r *Registry) Run(in Input) Result {
 	out.HardPassed = true
 	var sum float64
 	passed := true
-	capability := in.Capability
-	if capability == "" {
-		capability = in.Archetype
-	}
-	for _, v := range r.For(capability) {
+	for _, v := range r.For(in.Capability) {
 		vd := v.Verify(in)
 		if !vd.Applied {
 			continue
@@ -206,7 +199,7 @@ func (r *Registry) Run(in Input) Result {
 type testsVerifier struct{}
 
 func (testsVerifier) Capabilities() []string {
-	return []string{project.ArchetypeCode}
+	return []string{project.CapabilityCode}
 }
 func (testsVerifier) Name() string { return "tests" }
 func (testsVerifier) Verify(in Input) Verdict {
@@ -251,7 +244,7 @@ func shortCommand(cmd string) string {
 type lintVerifier struct{}
 
 func (lintVerifier) Capabilities() []string {
-	return []string{project.ArchetypeCode}
+	return []string{project.CapabilityCode}
 }
 func (lintVerifier) Name() string { return "lint" }
 func (lintVerifier) Verify(in Input) Verdict {

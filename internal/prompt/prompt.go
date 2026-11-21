@@ -79,9 +79,9 @@ const securityAndTools = `CONTAINMENT RULES (non-negotiable):
 
 // Project is the §11.2 section-4 input (project context).
 type Project struct {
-	Name      string
-	Archetype string
-	Goal      string
+	Name       string
+	Capability string
+	Goal       string
 }
 
 // Task is the §11.2 section-5 input (task context).

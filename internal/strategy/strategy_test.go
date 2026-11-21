@@ -30,7 +30,7 @@ func createJob(t *testing.T, s *store.Store) (projectID, jobID string) {
 	t.Helper()
 	ctx := context.Background()
 	projects := project.NewRepo(s)
-	p, task, err := projects.Create(ctx, "demo", project.ArchetypeCode,
+	p, task, err := projects.Create(ctx, "demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "", nil)
 	if err != nil {
 		t.Fatal(err)

@@ -37,7 +37,7 @@ func pushFixture(t *testing.T, repositoryPath string) (*project.Repo, *store.Sto
 		t.Fatal(err)
 	}
 	projects := project.NewRepo(s)
-	p, _, err := projects.Create(context.Background(), "demo", project.ArchetypeCode,
+	p, _, err := projects.Create(context.Background(), "demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", repositoryPath, nil)
 	if err != nil {
 		t.Fatal(err)

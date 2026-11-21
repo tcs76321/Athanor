@@ -15,7 +15,7 @@ func TestRecentStats(t *testing.T) {
 	ctx := context.Background()
 
 	projects := project.NewRepo(s)
-	p, task, err := projects.Create(ctx, "recent-demo", project.ArchetypeCode,
+	p, task, err := projects.Create(ctx, "recent-demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "", nil)
 	if err != nil {
 		t.Fatal(err)

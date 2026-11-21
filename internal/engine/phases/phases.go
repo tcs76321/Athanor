@@ -144,7 +144,7 @@ func (d *Deps) phaseSynthesize(ctx context.Context, j job.Job) error {
 	// F4 follow-up (A1): the synthesized final must also be raw source for a
 	// code archetype, so the accepted artifact and its git commit are clean.
 	content := resp.Content
-	if capability == project.ArchetypeCode {
+	if capability == project.CapabilityCode {
 		content = normalizeCode(content)
 	}
 	// M8-T26b / P0: never discard a verified candidate. If the rewrite fails

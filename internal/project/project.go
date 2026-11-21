@@ -17,26 +17,6 @@ import (
 	"github.com/tcs76321/athanor/internal/store"
 )
 
-// Archetypes are the §6.2 project archetypes; the set is closed per the
-// projects table CHECK.
-const (
-	ArchetypeText     = "text"
-	ArchetypeCode     = "code"
-	ArchetypeDocument = "document"
-	ArchetypeData     = "data"
-	ArchetypeMedia    = "media"
-)
-
-// ValidArchetype reports whether a is one of the §6.2 archetypes.
-func ValidArchetype(a string) bool {
-	switch a {
-	case ArchetypeText, ArchetypeCode, ArchetypeDocument, ArchetypeData, ArchetypeMedia:
-		return true
-	default:
-		return false
-	}
-}
-
 // ErrNotFound reports a missing project or task.
 var ErrNotFound = errors.New("project not found")
 

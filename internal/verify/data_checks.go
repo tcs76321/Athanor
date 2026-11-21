@@ -17,7 +17,7 @@ import (
 // candidate. It is HARD: a declared data check is authoritative.
 type dataChecksVerifier struct{}
 
-func (dataChecksVerifier) Capabilities() []string { return []string{project.ArchetypeData} }
+func (dataChecksVerifier) Capabilities() []string { return []string{project.CapabilityData} }
 func (dataChecksVerifier) Name() string           { return "data-checks" }
 
 func (dataChecksVerifier) Verify(in Input) Verdict {

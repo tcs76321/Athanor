@@ -16,24 +16,24 @@ func testFloors() config.ContextEngine {
 	return cfg.ContextEngine
 }
 
-func TestFloorForArchetypes(t *testing.T) {
+func TestFloorForCapabilities(t *testing.T) {
 	ce := testFloors()
 	cases := []struct {
-		archetype string
-		want      int
-		wantOK    bool
+		capability string
+		want       int
+		wantOK     bool
 	}{
-		{ArchetypeCode, 32768, true},
-		{ArchetypeDocument, 16384, true},
-		{ArchetypeText, 8192, true},
-		{ArchetypeData, 8192, true},
-		{ArchetypeMedia, 8192, true},
+		{CapabilityCode, 32768, true},
+		{CapabilityDocument, 16384, true},
+		{CapabilityText, 8192, true},
+		{CapabilityData, 8192, true},
+		{CapabilityMedia, 8192, true},
 		{"telepathy", 0, false},
 	}
 	for _, tc := range cases {
-		got, ok := FloorFor(tc.archetype, ce)
+		got, ok := FloorFor(tc.capability, ce)
 		if ok != tc.wantOK || got != tc.want {
-			t.Errorf("FloorFor(%q) = (%d, %t), want (%d, %t)", tc.archetype, got, ok, tc.want, tc.wantOK)
+			t.Errorf("FloorFor(%q) = (%d, %t), want (%d, %t)", tc.capability, got, ok, tc.want, tc.wantOK)
 		}
 	}
 }
@@ -43,7 +43,7 @@ func TestCheckFeasibleWhenAvailableMeetsRequirement(t *testing.T) {
 	// main (target 32768) diverging on a code project with full target
 	// available: feasible, required exactly max(32768, 32768).
 	p := Persona{Role: RoleMain, ContextTarget: 32768}
-	v := Check(p, PhaseDiverging, ArchetypeCode, 32768, ce)
+	v := Check(p, PhaseDiverging, CapabilityCode, 32768, ce)
 	if !v.Feasible {
 		t.Fatalf("verdict = %+v, want feasible", v)
 	}
@@ -60,7 +60,7 @@ func TestCheckPersonaTargetAboveFloorWins(t *testing.T) {
 	// wide targets 65536 > coding floor 32768: requirement is the persona
 	// target, and 40k available is still infeasible.
 	p := Persona{Role: RoleWide, ContextTarget: 65536}
-	v := Check(p, PhaseDiverging, ArchetypeCode, 40000, ce)
+	v := Check(p, PhaseDiverging, CapabilityCode, 40000, ce)
 	if v.Feasible {
 		t.Fatal("verdict feasible with 40000 < 65536 required, want infeasible")
 	}
@@ -75,13 +75,13 @@ func TestCheckTallExemptOnlyInPlanning(t *testing.T) {
 
 	// ADR-0002: tall during planning is exempt from the coding floor, so
 	// its 16384 target is enough when 16384 is available.
-	if v := Check(tall, PhasePlanning, ArchetypeCode, 16384, ce); !v.Feasible {
+	if v := Check(tall, PhasePlanning, CapabilityCode, 16384, ce); !v.Feasible {
 		t.Errorf("tall planning verdict = %+v, want feasible (floor exempt)", v)
 	}
 
 	// The same persona in synthesis (a full-fidelity phase) is bound by
 	// the floor: 16384 available < 32768 required → pause + recommend.
-	v := Check(tall, PhaseSynthesizing, ArchetypeCode, 16384, ce)
+	v := Check(tall, PhaseSynthesizing, CapabilityCode, 16384, ce)
 	if v.Feasible {
 		t.Fatal("tall synthesizing verdict feasible, want infeasible (floor applies)")
 	}
@@ -99,7 +99,7 @@ func TestCheckSecurityBoundByFloor(t *testing.T) {
 	// security target (8192) below the coding floor (32768), the check
 	// must fail loudly and recommend — never silently reduce.
 	sec := Persona{Role: RoleSecurity, ContextTarget: 8192}
-	v := Check(sec, PhaseComparing, ArchetypeCode, 8192, ce)
+	v := Check(sec, PhaseComparing, CapabilityCode, 8192, ce)
 	if v.Feasible {
 		t.Fatal("security comparing code verdict feasible at 8192, want infeasible (§12.6 floor)")
 	}
@@ -107,19 +107,19 @@ func TestCheckSecurityBoundByFloor(t *testing.T) {
 		t.Errorf("Required = %d, want 32768", v.Required)
 	}
 	// A text project's simple floor (8192) is within security's target.
-	if v := Check(sec, PhaseComparing, ArchetypeText, 8192, ce); !v.Feasible {
+	if v := Check(sec, PhaseComparing, CapabilityText, 8192, ce); !v.Feasible {
 		t.Errorf("security comparing text verdict = %+v, want feasible", v)
 	}
 }
 
-func TestCheckUnknownArchetypeFailsClosed(t *testing.T) {
+func TestCheckUnknownCapabilityFailsClosed(t *testing.T) {
 	ce := testFloors()
 	p := Persona{Role: RoleMain, ContextTarget: 32768}
 	v := Check(p, PhaseDiverging, "astral", 999999, ce)
 	if v.Feasible {
-		t.Fatal("unknown archetype verdict feasible, want infeasible (fail closed)")
+		t.Fatal("unknown capability verdict feasible, want infeasible (fail closed)")
 	}
-	if !strings.Contains(v.Recommendation, "unknown archetype") {
-		t.Errorf("recommendation = %q, want unknown-archetype explanation", v.Recommendation)
+	if !strings.Contains(v.Recommendation, "unknown capability") {
+		t.Errorf("recommendation = %q, want unknown-capability explanation", v.Recommendation)
 	}
 }

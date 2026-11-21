@@ -300,7 +300,7 @@ func (a *Assembler) Prepare(ctx context.Context, req PrepareRequest) (Prepared, 
 	}
 	res, err := prompt.Assemble(prompt.Input{
 		Phase:                  req.Phase,
-		Project:                prompt.Project{Name: req.Project.Name, Archetype: capability, Goal: req.Project.Goal},
+		Project:                prompt.Project{Name: req.Project.Name, Capability: capability, Goal: req.Project.Goal},
 		Task:                   prompt.Task{Title: task.Title, Description: task.Description, TestCommand: req.Project.TestCommand()},
 		Criteria:               task.Criteria,
 		Checks:                 checks.Describe(),

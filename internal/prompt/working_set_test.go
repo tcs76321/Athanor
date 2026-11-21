@@ -15,7 +15,7 @@ func TestRepositoryWorkingSetIsPinnedAndDeduped(t *testing.T) {
 	other := ChunkText{ID: "c2", RelPath: "util.go", LineStart: 10, LineEnd: 12, Kind: "function", Text: "func B() {}\n"}
 	res, err := Assemble(Input{
 		Phase:       llm.PhaseDiverging,
-		Project:     Project{Name: "repo-demo", Archetype: "code", Goal: "change the code"},
+		Project:     Project{Name: "repo-demo", Capability: "code", Goal: "change the code"},
 		Task:        Task{Title: "change"},
 		ActiveChunk: active,
 		WorkingSet:  []ChunkText{*active, other},
@@ -49,7 +49,7 @@ func TestRepositoryWorkingSetIsPinnedAndDeduped(t *testing.T) {
 	// Same inputs, same bytes.
 	again, err := Assemble(Input{
 		Phase:       llm.PhaseDiverging,
-		Project:     Project{Name: "repo-demo", Archetype: "code", Goal: "change the code"},
+		Project:     Project{Name: "repo-demo", Capability: "code", Goal: "change the code"},
 		Task:        Task{Title: "change"},
 		ActiveChunk: active,
 		WorkingSet:  []ChunkText{*active, other},

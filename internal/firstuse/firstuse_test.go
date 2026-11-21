@@ -53,7 +53,7 @@ func TestCreateRunsPreindexThenStartsTheJob(t *testing.T) {
 	idx := &fakeIndexer{sum: Summary{Indexed: 2, Chunks: 5, Summarized: 2}}
 	deps, eng := newDeps(t, idx, frozen(false))
 	res, err := Create(context.Background(), deps, Input{
-		Name: "demo", Archetype: "code", Goal: "Write a small parser.",
+		Name: "demo", Capability: "code", Goal: "Write a small parser.",
 		RepositoryPath: t.TempDir(), Start: true,
 	})
 	if err != nil {
@@ -102,7 +102,7 @@ func TestCreateMetadataOnlySkipsIndexAndJob(t *testing.T) {
 	idx := &fakeIndexer{}
 	deps, eng := newDeps(t, idx, frozen(false))
 	res, err := Create(context.Background(), deps, Input{
-		Name: "meta", Archetype: "text", Goal: "Write a short note about this project.",
+		Name: "meta", Capability: "text", Goal: "Write a short note about this project.",
 		RepositoryPath: t.TempDir(), Start: false,
 	})
 	if err != nil {
@@ -115,7 +115,7 @@ func TestCreateMetadataOnlySkipsIndexAndJob(t *testing.T) {
 
 func TestCreateRefusesWhenFrozen(t *testing.T) {
 	deps, _ := newDeps(t, nil, frozen(true))
-	_, err := Create(context.Background(), deps, Input{Name: "frozen", Archetype: "text", Goal: "Do work.", Start: true})
+	_, err := Create(context.Background(), deps, Input{Name: "frozen", Capability: "text", Goal: "Do work.", Start: true})
 	if !errors.Is(err, ErrFrozen) {
 		t.Fatalf("err = %v, want ErrFrozen", err)
 	}
@@ -158,7 +158,7 @@ func TestCreateDegradesOnIndexFailure(t *testing.T) {
 	idx := &fakeIndexer{err: errors.New("index unavailable")}
 	deps, eng := newDeps(t, idx, frozen(false))
 	res, err := Create(context.Background(), deps, Input{
-		Name: "degraded", Archetype: "code", Goal: "Write a small parser for this format.",
+		Name: "degraded", Capability: "code", Goal: "Write a small parser for this format.",
 		RepositoryPath: t.TempDir(), Start: true,
 	})
 	if err != nil {
@@ -172,7 +172,7 @@ func TestCreateDegradesOnIndexFailure(t *testing.T) {
 func TestCreateRejectsMissingRepositoryPath(t *testing.T) {
 	deps, _ := newDeps(t, nil, frozen(false))
 	if _, err := Create(context.Background(), deps, Input{
-		Name: "missing", Archetype: "code", Goal: "Write a small parser.",
+		Name: "missing", Capability: "code", Goal: "Write a small parser.",
 		RepositoryPath: filepath.Join(t.TempDir(), "does-not-exist"),
 	}); err == nil {
 		t.Fatal("a nonexistent repository path was accepted")

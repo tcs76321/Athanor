@@ -35,7 +35,7 @@ func (f *fakeLaneAdmission) Context(lane string) int {
 func TestRepoCodeUsesPodsWhenThePlanHoldsTheCodingFloor(t *testing.T) {
 	env := newEnv(t)
 	p, task, err := env.projects.Create(context.Background(),
-		"repo-code", project.ArchetypeCode,
+		"repo-code", project.CapabilityCode,
 		"Implement the repository change with tests and a focused diff.",
 		"/tmp/repo", nil)
 	if err != nil {

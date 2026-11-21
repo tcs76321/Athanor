@@ -62,10 +62,11 @@ type Deps struct {
 // start path; the guided path has no project-level criteria.
 type Input struct {
 	Name string
-	// Archetype is the optional legacy machine override. Product callers
-	// leave it empty so CreateInferred derives capabilities from the goal and
-	// repository (ADR-0093). The frozen benchmark still supplies it per task.
-	Archetype      string
+	// Capability is an optional internal override for a test or benchmark
+	// that must pin the first task's capability. Product callers leave it
+	// empty so CreateInferred derives capabilities from the goal and
+	// repository (ADR-0093).
+	Capability     string
 	Goal           string
 	RepositoryPath string
 	// Boundaries and Sources are the optional project context.
@@ -172,7 +173,7 @@ func Create(ctx context.Context, deps Deps, in Input) (Result, error) {
 	in.RepositoryPath = repo
 	var p project.Project
 	var task project.Task
-	if in.Archetype == "" {
+	if in.Capability == "" {
 		if start {
 			p, task, err = deps.Projects.CreateInferredWithPriority(ctx, in.Name, in.Goal, in.RepositoryPath, in.Criteria, in.Priority)
 			if err == nil && (strings.TrimSpace(in.Boundaries) != "" || len(in.Sources) > 0 || strings.TrimSpace(in.OnRamp) != "") {
@@ -192,7 +193,7 @@ func Create(ctx context.Context, deps Deps, in Input) (Result, error) {
 			})
 		}
 	} else {
-		p, task, err = deps.Projects.Create(ctx, in.Name, in.Archetype, in.Goal, in.RepositoryPath, in.Criteria)
+		p, task, err = deps.Projects.Create(ctx, in.Name, in.Capability, in.Goal, in.RepositoryPath, in.Criteria)
 		if err == nil && strings.TrimSpace(in.Priority) != "" {
 			if perr := deps.Projects.SetPriority(ctx, p.ID, in.Priority); perr != nil {
 				return Result{}, fmt.Errorf("setting project priority: %w", perr)

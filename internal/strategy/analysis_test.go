@@ -59,7 +59,7 @@ func TestMineSyntheticCorpus(t *testing.T) {
 	}
 	ctx := context.Background()
 	projects := project.NewRepo(s)
-	p, task, err := projects.Create(ctx, "demo", project.ArchetypeCode,
+	p, task, err := projects.Create(ctx, "demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestMineRespectsCohortFloor(t *testing.T) {
 	}
 	ctx := context.Background()
 	projects := project.NewRepo(s)
-	p, task, err := projects.Create(ctx, "demo", project.ArchetypeCode,
+	p, task, err := projects.Create(ctx, "demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +184,7 @@ func mineCodeProject(t *testing.T) (*store.Store, project.Project, string) {
 	if err := store.Migrate(s.DB(), migrations.FS, ""); err != nil {
 		t.Fatal(err)
 	}
-	p, task, err := project.NewRepo(s).Create(context.Background(), "demo", project.ArchetypeCode,
+	p, task, err := project.NewRepo(s).Create(context.Background(), "demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "", nil)
 	if err != nil {
 		t.Fatal(err)

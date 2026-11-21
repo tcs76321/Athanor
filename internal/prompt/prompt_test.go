@@ -10,7 +10,7 @@ import (
 func sampleInput() Input {
 	return Input{
 		Phase:   llm.PhasePlanning,
-		Project: Project{Name: "my-rest-api", Archetype: "code", Goal: "Build a small REST API for managing a personal book collection."},
+		Project: Project{Name: "my-rest-api", Capability: "code", Goal: "Build a small REST API for managing a personal book collection."},
 		Task:    Task{Title: "Design the endpoint layout", Description: "Propose endpoints for CRUD on books."},
 		Criteria: []string{
 			"pytest passes with >90% coverage on new endpoints",
@@ -104,7 +104,7 @@ func TestAssembleTokenAccounting(t *testing.T) {
 func TestAssembleOmitsEmptySections(t *testing.T) {
 	in := Input{
 		Phase:   llm.PhaseSynthesizing,
-		Project: Project{Name: "p", Archetype: "text", Goal: "g"},
+		Project: Project{Name: "p", Capability: "text", Goal: "g"},
 		Task:    Task{Title: "t"},
 		// no criteria, no evaluation instructions
 	}
@@ -189,7 +189,7 @@ func TestCriteriaPreservedVerbatim(t *testing.T) {
 	exact := "pytest passes with >90% coverage on new endpoints"
 	res, err := Assemble(Input{
 		Phase:    llm.PhaseComparing,
-		Project:  Project{Name: "p", Archetype: "code", Goal: "g"},
+		Project:  Project{Name: "p", Capability: "code", Goal: "g"},
 		Task:     Task{Title: "t"},
 		Criteria: []string{exact},
 	})

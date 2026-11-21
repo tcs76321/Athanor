@@ -12,7 +12,7 @@ import (
 func tieredInput() Input {
 	return Input{
 		Phase:                  llm.PhaseSynthesizing,
-		Project:                Project{Name: "demo", Archetype: "code", Goal: "ship the widget"},
+		Project:                Project{Name: "demo", Capability: "code", Goal: "ship the widget"},
 		Task:                   Task{Title: "add the widget", Description: "one widget, tested"},
 		Criteria:               []string{"widget builds", "widget tested"},
 		EvaluationInstructions: "Check the criteria strictly.",
@@ -238,7 +238,7 @@ func TestAssembleToolManifestIsHonest(t *testing.T) {
 func TestAssembleUnchangedWithoutTiers(t *testing.T) {
 	res, err := Assemble(Input{
 		Phase:    llm.PhaseDiverging,
-		Project:  Project{Name: "demo", Archetype: "text", Goal: "write an essay"},
+		Project:  Project{Name: "demo", Capability: "text", Goal: "write an essay"},
 		Task:     Task{Title: "essay", Description: "about local-first software"},
 		Criteria: []string{"under 500 words"},
 	})

@@ -36,15 +36,6 @@ func ValidCapability(c string) bool {
 	}
 }
 
-// CapabilitiesFromArchetype is the migration/compatibility bridge for the
-// legacy project archetype. New code must use InferCapabilities instead.
-func CapabilitiesFromArchetype(archetype string) []string {
-	if !ValidCapability(archetype) {
-		return []string{CapabilityDocument}
-	}
-	return []string{archetype}
-}
-
 // PrimaryCapability returns the canonical primary capability from a set. An
 // empty set means document (prose output), the fail-safe default.
 func PrimaryCapability(caps []string) string {

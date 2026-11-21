@@ -629,7 +629,7 @@ func (e *Engine) personaFor(ctx context.Context, phase, role, capability, demand
 			req.AvoidFamily = e.generatorFamily(jobID)
 		}
 		if phase == llm.PhaseDiverging && jobID != "" &&
-			(capability == project.ArchetypeText || capability == project.ArchetypeDocument) &&
+			(capability == project.CapabilityText || capability == project.CapabilityDocument) &&
 			exploreBucket(jobID, 8) == 0 {
 			req.Explore = true
 		}

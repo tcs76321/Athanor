@@ -8,16 +8,16 @@ import (
 
 func TestCodeVerifiers(t *testing.T) {
 	r := Default()
-	pass := r.Run(Input{Archetype: project.ArchetypeCode, TestRan: true, TestsPassed: true, TestCommand: "pytest -q"})
+	pass := r.Run(Input{Capability: project.CapabilityCode, TestRan: true, TestsPassed: true, TestCommand: "pytest -q"})
 	if !pass.Decisive() || !pass.Passed || pass.Score != 1 {
 		t.Fatalf("passing tests: %+v", pass)
 	}
-	fail := r.Run(Input{Archetype: project.ArchetypeCode, TestRan: true, TestsPassed: false, TestCommand: "pytest -q"})
+	fail := r.Run(Input{Capability: project.CapabilityCode, TestRan: true, TestsPassed: false, TestCommand: "pytest -q"})
 	if !fail.Decisive() || fail.Passed {
 		t.Fatalf("failing tests should not pass: %+v", fail)
 	}
 	// No runner → not decisive → LLM judge.
-	none := r.Run(Input{Archetype: project.ArchetypeCode})
+	none := r.Run(Input{Capability: project.CapabilityCode})
 	if none.Decisive() {
 		t.Fatalf("no test run should be non-decisive: %+v", none)
 	}
@@ -25,7 +25,7 @@ func TestCodeVerifiers(t *testing.T) {
 
 func TestLintVerifier(t *testing.T) {
 	r := Default()
-	got := r.Run(Input{Archetype: project.ArchetypeCode, LintRan: true, LintPassed: false})
+	got := r.Run(Input{Capability: project.CapabilityCode, LintRan: true, LintPassed: false})
 	if !got.Decisive() || got.Passed {
 		t.Fatalf("failing lint should not pass: %+v", got)
 	}
@@ -33,7 +33,7 @@ func TestLintVerifier(t *testing.T) {
 
 func TestStructureWordLimit(t *testing.T) {
 	r := Default()
-	in := Input{Archetype: project.ArchetypeText,
+	in := Input{Capability: project.CapabilityText,
 		Criteria: []string{"under 5 words"},
 		Content:  "too many words in this short bit"}
 	got := r.Run(in)
@@ -48,7 +48,7 @@ func TestStructureWordLimit(t *testing.T) {
 
 func TestStructureParagraphsAndSections(t *testing.T) {
 	r := Default()
-	in := Input{Archetype: project.ArchetypeDocument,
+	in := Input{Capability: project.CapabilityDocument,
 		Criteria: []string{"exactly three paragraphs", "sections named Install, Usage, and License"},
 		Content:  "# Doc\n\nInstall here.\n\n## Usage\n\nRun it.\n\n## License\n\nMIT",
 	}
@@ -68,7 +68,7 @@ func TestStructureParagraphsAndSections(t *testing.T) {
 
 func TestStructureNoConstraintIsNotDecisive(t *testing.T) {
 	r := Default()
-	got := r.Run(Input{Archetype: project.ArchetypeText,
+	got := r.Run(Input{Capability: project.CapabilityText,
 		Criteria: []string{"argue persuasively"}, Content: "anything"})
 	if got.Decisive() {
 		t.Fatalf("unparseable criteria should be non-decisive: %+v", got)
@@ -77,7 +77,7 @@ func TestStructureNoConstraintIsNotDecisive(t *testing.T) {
 
 func TestStructureMinItems(t *testing.T) {
 	r := Default()
-	in := Input{Archetype: project.ArchetypeDocument,
+	in := Input{Capability: project.CapabilityDocument,
 		Criteria: []string{"at least two risks named"},
 		Content:  "## Risks\n\n- one risk\n- two risk",
 	}
@@ -94,7 +94,7 @@ func TestStructureMinItems(t *testing.T) {
 // bench criteria use it; it was previously missed).
 func TestStructureMinItemsGEPhrasing(t *testing.T) {
 	r := Default()
-	in := Input{Archetype: project.ArchetypeDocument,
+	in := Input{Capability: project.CapabilityDocument,
 		Criteria: []string{">= 3 concrete alternatives"},
 		Content:  "## Alternatives\n\n- a\n- b\n- c",
 	}
@@ -121,11 +121,11 @@ func TestFindPlaceholder(t *testing.T) {
 // parser is advisory (informs but never overrides the LLM judge).
 func TestHardVsAdvisory(t *testing.T) {
 	r := Default()
-	code := r.Run(Input{Archetype: project.ArchetypeCode, TestRan: true, TestsPassed: false})
+	code := r.Run(Input{Capability: project.CapabilityCode, TestRan: true, TestsPassed: false})
 	if !code.HardDecisive() || code.HardPassed {
 		t.Fatalf("failing code tests should be hard-decisive: %+v", code)
 	}
-	text := r.Run(Input{Archetype: project.ArchetypeText,
+	text := r.Run(Input{Capability: project.CapabilityText,
 		Criteria: []string{"exactly three paragraphs"}, Content: "a\n\nb"})
 	if text.HardDecisive() {
 		t.Fatalf("structure should be advisory, got %+v", text)

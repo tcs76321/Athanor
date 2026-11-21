@@ -13,7 +13,7 @@ func TestExecutionOverrideRoundTrips(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
 
-	p, _, err := r.Create(ctx, "exec", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "exec", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestExecutionOverrideRoundTrips(t *testing.T) {
 
 func TestTestCommandNonCodeHasNoDefault(t *testing.T) {
 	r, _ := openRepo(t)
-	p, _, err := r.Create(context.Background(), "doc", ArchetypeDocument, validGoal, "", nil)
+	p, _, err := r.Create(context.Background(), "doc", CapabilityDocument, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

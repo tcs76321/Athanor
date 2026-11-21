@@ -26,7 +26,7 @@ func TestExportAcceptedWorkAsJSONL(t *testing.T) {
 	}
 	ctx := context.Background()
 	projects := project.NewRepo(st)
-	p, task, err := projects.Create(ctx, "demo", project.ArchetypeCode,
+	p, task, err := projects.Create(ctx, "demo", project.CapabilityCode,
 		"Build a tested parser", "", []string{"tests pass", "handles empty input"})
 	if err != nil {
 		t.Fatal(err)

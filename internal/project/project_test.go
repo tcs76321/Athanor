@@ -29,11 +29,11 @@ const validGoal = "Write a short essay about local-first software."
 func TestProjectPrioritySingleCritical(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p1, _, err := r.Create(ctx, "one", ArchetypeText, validGoal, "", nil)
+	p1, _, err := r.Create(ctx, "one", CapabilityText, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p2, _, err := r.Create(ctx, "two", ArchetypeText, validGoal, "", nil)
+	p2, _, err := r.Create(ctx, "two", CapabilityText, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestCreatePersistsProjectGoalTask(t *testing.T) {
 	r, s := openRepo(t)
 	ctx := context.Background()
 
-	p, task, err := r.Create(ctx, "demo", ArchetypeText, validGoal, "/tmp/demo-repo", []string{"three arguments"})
+	p, task, err := r.Create(ctx, "demo", CapabilityText, validGoal, "/tmp/demo-repo", []string{"three arguments"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestCreateValidation(t *testing.T) {
 	}
 
 	// An empty name is derived from the goal.
-	p, _, err := r.Create(ctx, "", ArchetypeText, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "", CapabilityText, validGoal, "", nil)
 	if err != nil {
 		t.Fatalf("empty name should derive: %v", err)
 	}
@@ -121,7 +121,7 @@ func TestCreateValidation(t *testing.T) {
 		t.Fatal("derived project name is empty")
 	}
 	// A duplicate name gets a numeric suffix rather than failing.
-	if _, _, err := r.Create(ctx, p.Name, ArchetypeText, validGoal, "", nil); err != nil {
+	if _, _, err := r.Create(ctx, p.Name, CapabilityText, validGoal, "", nil); err != nil {
 		t.Fatalf("duplicate name should be disambiguated: %v", err)
 	}
 }
@@ -129,7 +129,7 @@ func TestCreateValidation(t *testing.T) {
 func TestSetRepositoryPath(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeText, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityText, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestSetRepositoryPath(t *testing.T) {
 func TestSubmitGoal(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeText, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityText, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,20 +190,20 @@ func TestGetAndTaskMissing(t *testing.T) {
 	}
 }
 
-func TestValidArchetype(t *testing.T) {
-	for _, a := range []string{ArchetypeText, ArchetypeCode, ArchetypeDocument, ArchetypeData, ArchetypeMedia} {
-		if !ValidArchetype(a) {
-			t.Errorf("ValidArchetype(%q) = false, want true", a)
+func TestValidCapability(t *testing.T) {
+	for _, a := range []string{CapabilityText, CapabilityCode, CapabilityDocument, CapabilityData, CapabilityMedia} {
+		if !ValidCapability(a) {
+			t.Errorf("ValidCapability(%q) = false, want true", a)
 		}
 	}
 	for _, a := range []string{"", "Text", "astral"} {
-		if ValidArchetype(a) {
-			t.Errorf("ValidArchetype(%q) = true, want false", a)
+		if ValidCapability(a) {
+			t.Errorf("ValidCapability(%q) = true, want false", a)
 		}
 	}
 }
 
-// TestCodeArchetypeGetsToolDefaults pins M9-T4: a code project's tasks carry
+// TestCodeCapabilityGetsToolDefaults pins M9-T4: a code project's tasks carry
 // the three execution tools so the real test command can run; non-code
 // projects keep the daemon-wide default (no tools) and stay explicit.
 func TestExecutionChecksDescribeIsDeterministic(t *testing.T) {
@@ -256,15 +256,15 @@ func TestExecutionChecksDescribeIsDeterministic(t *testing.T) {
 	}
 }
 
-func TestCodeArchetypeGetsToolDefaults(t *testing.T) {
+func TestCodeCapabilityGetsToolDefaults(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
 
-	_, codeTask, err := r.Create(ctx, "code-demo", ArchetypeCode, validGoal, "", nil)
+	_, codeTask, err := r.Create(ctx, "code-demo", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := CodeArchetypeTools()
+	want := CodeCapabilityTools()
 	if len(codeTask.AllowedTools) != len(want) {
 		t.Fatalf("code task tools = %v, want %v", codeTask.AllowedTools, want)
 	}
@@ -274,7 +274,7 @@ func TestCodeArchetypeGetsToolDefaults(t *testing.T) {
 		}
 	}
 
-	codeProject, _, err := r.Create(ctx, "code-demo-2", ArchetypeCode, validGoal, "", nil)
+	codeProject, _, err := r.Create(ctx, "code-demo-2", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestCodeArchetypeGetsToolDefaults(t *testing.T) {
 		t.Errorf("follow-up code task tools = %v, want %v", followUp.AllowedTools, want)
 	}
 
-	_, textTask, err := r.Create(ctx, "text-demo", ArchetypeText, validGoal, "", nil)
+	_, textTask, err := r.Create(ctx, "text-demo", CapabilityText, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

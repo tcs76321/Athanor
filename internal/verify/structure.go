@@ -17,7 +17,7 @@ import (
 type structureVerifier struct{}
 
 func (structureVerifier) Capabilities() []string {
-	return []string{project.ArchetypeText, project.ArchetypeDocument}
+	return []string{project.CapabilityText, project.CapabilityDocument}
 }
 func (structureVerifier) Name() string { return "structure" }
 

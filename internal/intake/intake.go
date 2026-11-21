@@ -534,7 +534,7 @@ func BuildDeterministicPlan(p project.Project, o discovery.Option) (string, []pr
 
 func withSourceAccess(capability string, tools []string) []string {
 	if capability == project.CapabilityCode {
-		for _, tool := range project.CodeArchetypeTools() {
+		for _, tool := range project.CodeCapabilityTools() {
 			tools = appendTool(tools, tool)
 		}
 	}

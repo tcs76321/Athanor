@@ -72,7 +72,7 @@ func harness(t *testing.T, client LLMClient, floors config.ContextEngine) (*Deco
 		t.Fatal(err)
 	}
 	repo := project.NewRepo(s)
-	p, _, err := repo.Create(context.Background(), "demo", project.ArchetypeCode, validGoal, "", nil)
+	p, _, err := repo.Create(context.Background(), "demo", project.CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

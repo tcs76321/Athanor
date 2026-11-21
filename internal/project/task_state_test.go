@@ -45,7 +45,7 @@ func TestTaskStatusTransitions(t *testing.T) {
 func TestSetTaskStatus(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestSetTaskStatus(t *testing.T) {
 func TestResetTask(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func TestResetTask(t *testing.T) {
 func TestSetTaskStatusTx(t *testing.T) {
 	r, s := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

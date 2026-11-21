@@ -14,7 +14,7 @@ func createNamedJob(t *testing.T, s *store.Store, name string) (projectID, jobID
 	t.Helper()
 	ctx := context.Background()
 	projects := project.NewRepo(s)
-	p, task, err := projects.Create(ctx, name, project.ArchetypeCode,
+	p, task, err := projects.Create(ctx, name, project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "", nil)
 	if err != nil {
 		t.Fatal(err)

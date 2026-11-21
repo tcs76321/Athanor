@@ -23,7 +23,7 @@ func TestHitlEscalatorCreatesRequest(t *testing.T) {
 	repo := hitl.NewRepo(s)
 	projects := project.NewRepo(s)
 	ctx := context.Background()
-	_, task, err := projects.Create(ctx, "demo", project.ArchetypeText,
+	_, task, err := projects.Create(ctx, "demo", project.CapabilityText,
 		"Write a short essay about local-first software.", "", nil)
 	if err != nil {
 		t.Fatal(err)

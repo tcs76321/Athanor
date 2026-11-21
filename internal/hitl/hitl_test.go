@@ -148,7 +148,7 @@ func serviceFixture(t *testing.T) (*Service, *job.Repository, *fakeEnqueuer, str
 	projects := project.NewRepo(s)
 	jobs := job.NewRepository(s)
 	ctx := context.Background()
-	p, task, err := projects.Create(ctx, "demo", project.ArchetypeText,
+	p, task, err := projects.Create(ctx, "demo", project.CapabilityText,
 		"Write a short essay about local-first software.", "", nil)
 	if err != nil {
 		t.Fatal(err)

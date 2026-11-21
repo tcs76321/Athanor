@@ -42,7 +42,7 @@ func gateEngine(cfg *config.Config) *Engine {
 // when it is off.
 func TestVerifyCandidate_RequireTestsWiring(t *testing.T) {
 	ctx := context.Background()
-	p := project.Project{Capabilities: []string{project.ArchetypeCode}}
+	p := project.Project{Capabilities: []string{project.CapabilityCode}}
 
 	on := gateEngine(gateConfig(t, true, false))
 	res, _, err := on.phaseDeps.VerifyCandidate(ctx, job.Job{}, p, project.Task{}, "print(1)", 0)
@@ -67,7 +67,7 @@ func TestVerifyCandidate_RequireTestsWiring(t *testing.T) {
 // when required and that a documented candidate passes it.
 func TestVerifyCandidate_RequireDocsWiring(t *testing.T) {
 	ctx := context.Background()
-	p := project.Project{Capabilities: []string{project.ArchetypeCode}}
+	p := project.Project{Capabilities: []string{project.CapabilityCode}}
 
 	on := gateEngine(gateConfig(t, false, true))
 	res, _, err := on.phaseDeps.VerifyCandidate(ctx, job.Job{}, p, project.Task{}, "print(1)", 0)

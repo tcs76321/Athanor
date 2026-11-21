@@ -25,7 +25,7 @@ func (f *fakeDecomposer) Decompose(_ context.Context, _, _ string, _ []string) (
 
 func createTestProject(t *testing.T, h *harness) project.Project {
 	t.Helper()
-	p, _, err := h.projects.Create(context.Background(), "demo", project.ArchetypeCode,
+	p, _, err := h.projects.Create(context.Background(), "demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestGoalSubmitDecomposesAndSchedules(t *testing.T) {
 
 func TestGoalSubmitDAGSchedulingDisabled(t *testing.T) {
 	h := newHarness(t)
-	p, _, err := h.projects.Create(context.Background(), "demo-text", project.ArchetypeText,
+	p, _, err := h.projects.Create(context.Background(), "demo-text", project.CapabilityText,
 		"Write a short essay about local-first software.", "", nil)
 	if err != nil {
 		t.Fatal(err)

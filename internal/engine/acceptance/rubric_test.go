@@ -23,7 +23,7 @@ import (
 // contains the four mandatory items (structure, tone,
 // acceptance coverage, no placeholders).
 func TestRubricFor_Text(t *testing.T) {
-	r := Rubric(project.ArchetypeText)
+	r := Rubric(project.CapabilityText)
 	if r == "" {
 		t.Fatal("text rubric is empty")
 	}
@@ -43,7 +43,7 @@ func TestRubricFor_Text(t *testing.T) {
 // TestRubricFor_Document covers the document archetype: the
 // rubric is the same as text (both are prose).
 func TestRubricFor_Document(t *testing.T) {
-	r := Rubric(project.ArchetypeDocument)
+	r := Rubric(project.CapabilityDocument)
 	if r == "" {
 		t.Fatal("document rubric is empty")
 	}
@@ -55,7 +55,7 @@ func TestRubricFor_Document(t *testing.T) {
 // TestRubricFor_Code covers the code archetype: dependencies resolve, tests
 // pass, documentation, no placeholders, linter clean, acceptance coverage.
 func TestRubricFor_Code(t *testing.T) {
-	r := Rubric(project.ArchetypeCode)
+	r := Rubric(project.CapabilityCode)
 	if r == "" {
 		t.Fatal("code rubric is empty")
 	}
@@ -82,8 +82,8 @@ func TestRubricFor_DataAndMedia(t *testing.T) {
 		capability string
 		want       []string
 	}{
-		{project.ArchetypeData, []string{"SCHEMA", "PROVENANCE", "COMPLETENESS", "NO FABRICATION", "DETERMINISM", "ACCEPTANCE COVERAGE"}},
-		{project.ArchetypeMedia, []string{"FORMAT", "CLARITY", "SPEC ADHERENCE", "ACCESSIBILITY", "NO PLACEHOLDERS", "ACCEPTANCE COVERAGE"}},
+		{project.CapabilityData, []string{"SCHEMA", "PROVENANCE", "COMPLETENESS", "NO FABRICATION", "DETERMINISM", "ACCEPTANCE COVERAGE"}},
+		{project.CapabilityMedia, []string{"FORMAT", "CLARITY", "SPEC ADHERENCE", "ACCESSIBILITY", "NO PLACEHOLDERS", "ACCEPTANCE COVERAGE"}},
 	} {
 		r := Rubric(tc.capability)
 		if r == "" {
@@ -113,7 +113,7 @@ func TestRubricFor_UnknownArchetype(t *testing.T) {
 // string. The function exists for test ergonomics; the
 // prompt's rendering uses the original order.
 func TestRubricItems_Stable(t *testing.T) {
-	for _, archetype := range []string{project.ArchetypeText, project.ArchetypeDocument, project.ArchetypeCode, project.ArchetypeData, project.ArchetypeMedia} {
+	for _, archetype := range []string{project.CapabilityText, project.CapabilityDocument, project.CapabilityCode, project.CapabilityData, project.CapabilityMedia} {
 		items := rubricItems(archetype)
 		if len(items) == 0 {
 			t.Errorf("%s: rubricItems returned empty", archetype)

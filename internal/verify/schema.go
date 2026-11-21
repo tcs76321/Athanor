@@ -20,7 +20,7 @@ import (
 // project's execution config, never from the candidate.
 type dataVerifier struct{}
 
-func (dataVerifier) Capabilities() []string { return []string{project.ArchetypeData} }
+func (dataVerifier) Capabilities() []string { return []string{project.CapabilityData} }
 func (dataVerifier) Name() string           { return "json-schema" }
 
 func (dataVerifier) Verify(in Input) Verdict {

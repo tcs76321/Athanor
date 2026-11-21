@@ -12,7 +12,7 @@ import (
 func TestCreateDAGPersistsCycleID(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "cycles", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "cycles", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestCreateDAGPersistsCycleID(t *testing.T) {
 func TestCreateDAGPersistsTaskChecks(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "checks", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "checks", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestCreateDAGPersistsTaskChecks(t *testing.T) {
 func TestCreateDAGPersistsGraph(t *testing.T) {
 	r, s := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestCreateDAGPersistsGraph(t *testing.T) {
 func TestCreateDAGRejectsBadSpecs(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeText, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityText, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestTasksByGoalUnknownIsEmpty(t *testing.T) {
 func TestRecomputeGoalStatus(t *testing.T) {
 	r, _ := openRepo(t)
 	ctx := context.Background()
-	p, _, err := r.Create(ctx, "demo", ArchetypeCode, validGoal, "", nil)
+	p, _, err := r.Create(ctx, "demo", CapabilityCode, validGoal, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

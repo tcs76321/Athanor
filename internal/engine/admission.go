@@ -46,7 +46,7 @@ func (e *Engine) laneFor(ctx context.Context, jobID string) string {
 	if err != nil {
 		return "light"
 	}
-	if project.CapabilityFor(p, t) == project.ArchetypeCode {
+	if project.CapabilityFor(p, t) == project.CapabilityCode {
 		if project.ContextDemand(p, t) == "repo" {
 			need := 32768
 			if e.cfg != nil && e.cfg.ContextEngine.CodingFloor > 0 {

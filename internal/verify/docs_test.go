@@ -11,11 +11,11 @@ import (
 // non-decisive (the pre-F5 behavior) when not.
 func TestRequireTestsGate(t *testing.T) {
 	r := Default()
-	required := r.Run(Input{Archetype: project.ArchetypeCode, RequireTests: true})
+	required := r.Run(Input{Capability: project.CapabilityCode, RequireTests: true})
 	if !required.Decisive() || !required.HardDecisive() || required.Passed {
 		t.Fatalf("tests required but not run should be a hard failure: %+v", required)
 	}
-	notRequired := r.Run(Input{Archetype: project.ArchetypeCode})
+	notRequired := r.Run(Input{Capability: project.CapabilityCode})
 	if notRequired.HardDecisive() {
 		t.Fatalf("tests not required and not run should be non-decisive: %+v", notRequired)
 	}
@@ -27,18 +27,18 @@ func TestDocsVerifierGate(t *testing.T) {
 
 	// Not required: the docs verifier is absent, so an undocumented
 	// candidate is not decided by it.
-	if got := r.Run(Input{Archetype: project.ArchetypeCode, Content: "print(1)"}); contains(got.Verifiers, "docs") {
+	if got := r.Run(Input{Capability: project.CapabilityCode, Content: "print(1)"}); contains(got.Verifiers, "docs") {
 		t.Fatalf("docs verifier should not apply when not required: %+v", got)
 	}
 
 	// Required and undocumented: hard failure.
-	bad := r.Run(Input{Archetype: project.ArchetypeCode, RequireDocs: true, Content: "print(1)\n"})
+	bad := r.Run(Input{Capability: project.CapabilityCode, RequireDocs: true, Content: "print(1)\n"})
 	if !bad.HardDecisive() || bad.Passed {
 		t.Fatalf("undocumented code should be a hard failure: %+v", bad)
 	}
 
 	// Required and documented: pass.
-	good := r.Run(Input{Archetype: project.ArchetypeCode, RequireDocs: true,
+	good := r.Run(Input{Capability: project.CapabilityCode, RequireDocs: true,
 		Content: "def add(a, b):\n    \"\"\"Return the sum of a and b.\"\"\"\n    return a + b\n"})
 	if !good.HardDecisive() || !good.Passed {
 		t.Fatalf("documented code should pass: %+v", good)

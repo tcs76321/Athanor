@@ -75,7 +75,7 @@ func setup(t *testing.T) *fixtures {
 	}
 	ctx := context.Background()
 	projects := project.NewRepo(s)
-	p, task, err := projects.Create(ctx, "demo", project.ArchetypeCode,
+	p, task, err := projects.Create(ctx, "demo", project.CapabilityCode,
 		"Build a small REST endpoint with tests and documentation.", "/tmp/demo", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +165,7 @@ func TestProjectTitleEscaped(t *testing.T) {
 	fx := setup(t)
 	ctx := context.Background()
 	name := `"><script>alert(1)</script>{{.Title}}`
-	p, _, err := fx.ui.deps.Projects.Create(ctx, name, project.ArchetypeText,
+	p, _, err := fx.ui.deps.Projects.Create(ctx, name, project.CapabilityText,
 		"Build a small thing that does a useful job for me.", "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -333,7 +333,7 @@ func TestSetupPersonasWritesConfig(t *testing.T) {
 func TestProjectPriority(t *testing.T) {
 	fx := setup(t)
 	ctx := context.Background()
-	second, _, err := fx.ui.deps.Projects.Create(ctx, "second", project.ArchetypeText,
+	second, _, err := fx.ui.deps.Projects.Create(ctx, "second", project.CapabilityText,
 		"Write a short essay about local-first software.", "", nil)
 	if err != nil {
 		t.Fatal(err)
