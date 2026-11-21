@@ -61,6 +61,29 @@ func (a *Admission) Plans() (pods, light *Swarm) {
 	return a.podsPlan, a.lightPlan
 }
 
+// Context returns the conservative (minimum) context of a lane's plan. It lets
+// the engine decide whether a repo-demand job can use the shared pod lane
+// instead of being forced into the solo reservation.
+func (a *Admission) Context(lane string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	switch normalizeLane(lane) {
+	case LanePods:
+		if a.podsPlan != nil {
+			return a.podsPlan.Context
+		}
+	case LaneLight:
+		if a.lightPlan != nil {
+			return a.lightPlan.Context
+		}
+	case LaneSolo:
+		// Solo is the full window; the engine's context planner owns the
+		// exact target, so report zero as "not a constraint".
+		return 0
+	}
+	return 0
+}
+
 // MaxConcurrentJobs is the aggregate ceiling the engine can report. It is the
 // largest lane, not the sum: the lanes share one machine budget.
 func (a *Admission) MaxConcurrentJobs() int {

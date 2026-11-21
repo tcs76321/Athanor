@@ -17,8 +17,16 @@ type LaneAdmission interface {
 // SetAdmission wires lane-aware admission. Call before serving work.
 func (e *Engine) SetAdmission(a LaneAdmission) { e.admission = a }
 
-// laneFor classifies a job into the solo, pods, or light lane. Repo-backed
-// code is solo; other code is pods; everything else is light.
+// laneContext is the optional capacity surface that reports the conservative
+// context of a lane. A lane admission that does not implement it keeps the
+// legacy repo=solo classification.
+type laneContext interface {
+	Context(lane string) int
+}
+
+// laneFor classifies a job into the solo, pods, or light lane. Repo-backed code
+// uses the pod lane when its plan can hold the coding floor; otherwise it falls
+// back to the reserved solo lane. Other code is pods; everything else is light.
 func (e *Engine) laneFor(ctx context.Context, jobID string) string {
 	j, err := e.jobs.Get(ctx, jobID)
 	if err != nil {
@@ -34,6 +42,13 @@ func (e *Engine) laneFor(ctx context.Context, jobID string) string {
 	}
 	if project.CapabilityFor(p, t) == project.ArchetypeCode {
 		if project.ContextDemand(p, t) == "repo" {
+			need := 32768
+			if e.cfg != nil && e.cfg.ContextEngine.CodingFloor > 0 {
+				need = e.cfg.ContextEngine.CodingFloor
+			}
+			if lc, ok := e.admission.(laneContext); ok && lc.Context("pods") >= need {
+				return "pods"
+			}
 			return "solo"
 		}
 		return "pods"

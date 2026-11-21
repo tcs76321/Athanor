@@ -7,12 +7,14 @@ import (
 	"time"
 
 	"github.com/tcs76321/athanor/internal/job"
+	"github.com/tcs76321/athanor/internal/project"
 )
 
 type fakeLaneAdmission struct {
 	acquired atomic.Int64
 	released atomic.Int64
 	lane     atomic.Value
+	laneCtx  int
 }
 
 func (f *fakeLaneAdmission) Acquire(ctx context.Context, lane string) (func(), error) {
@@ -22,6 +24,37 @@ func (f *fakeLaneAdmission) Acquire(ctx context.Context, lane string) (func(), e
 }
 
 func (f *fakeLaneAdmission) MaxConcurrentJobs() int { return 1 }
+
+func (f *fakeLaneAdmission) Context(lane string) int {
+	if lane == "pods" {
+		return f.laneCtx
+	}
+	return 0
+}
+
+func TestRepoCodeUsesPodsWhenThePlanHoldsTheCodingFloor(t *testing.T) {
+	env := newEnv(t)
+	p, task, err := env.projects.Create(context.Background(),
+		"repo-code", project.ArchetypeCode,
+		"Implement the repository change with tests and a focused diff.",
+		"/tmp/repo", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := env.jobs.Create(context.Background(), task.ID, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fa := &fakeLaneAdmission{laneCtx: 8192}
+	env.eng.SetAdmission(fa)
+	if got := env.eng.laneFor(context.Background(), j.ID); got != "solo" {
+		t.Fatalf("lane with an 8k pod plan = %q, want solo", got)
+	}
+	fa.laneCtx = env.cfg.ContextEngine.CodingFloor
+	if got := env.eng.laneFor(context.Background(), j.ID); got != "pods" {
+		t.Fatalf("lane with a full pod plan = %q, want pods", got)
+	}
+}
 
 func TestLaneAdmissionUsedByEnqueue(t *testing.T) {
 	env := newEnv(t)
