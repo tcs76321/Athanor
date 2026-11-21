@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"sync"
 	"time"
@@ -179,6 +180,29 @@ func (p *Pool) SetMachine(m Machine) {
 	p.mu.Unlock()
 }
 
+// SetResident records the models Ollama currently has loaded. Selection uses
+// it as a tie-break: at nearly equal measured score, keeping an already
+// resident model avoids a cold load and KV churn. It is advisory and never
+// overrides a materially better model.
+func (p *Pool) SetResident(names []string) {
+	next := make(map[string]bool, len(names))
+	for _, name := range names {
+		if name != "" {
+			next[name] = true
+		}
+	}
+	p.mu.Lock()
+	p.resident = next
+	p.mu.Unlock()
+}
+
+// IsResident reports whether the last snapshot had the model loaded.
+func (p *Pool) IsResident(name string) bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.resident[name]
+}
+
 // MachineProfile returns the recorded machine profile.
 func (p *Pool) MachineProfile() Machine {
 	p.mu.RLock()
@@ -196,6 +220,9 @@ type Pool struct {
 	// Excluded remembers models the user removed so a later catalog sync
 	// does not silently re-add them.
 	Excluded map[string]bool `json:"excluded,omitempty"`
+	// resident is an in-memory snapshot of Ollama's /api/ps. It is not
+	// persisted: it describes this process's server, not the pool.
+	resident map[string]bool
 	// FitLimitBytes is the host inference budget for this machine. Zero means
 	// unknown; models are then not filtered by size.
 	FitLimitBytes int64
@@ -738,9 +765,10 @@ type Choice struct {
 }
 
 type candidate struct {
-	prof  Profile
-	score float64
-	why   string
+	prof     Profile
+	score    float64
+	why      string
+	resident bool
 }
 
 func (p *Pool) candidates(req Request) []candidate {
@@ -755,9 +783,14 @@ func (p *Pool) candidates(req Request) []candidate {
 			continue
 		}
 		score, why := combinedScore(*prof, req)
-		out = append(out, candidate{prof: *prof, score: score, why: why})
+		out = append(out, candidate{prof: *prof, score: score, why: why, resident: p.resident[prof.Name]})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
+		// A resident model wins a near-tie: it avoids a cold load and KV
+		// churn. A materially better model still wins.
+		if math.Abs(out[i].score-out[j].score) <= 0.02 && out[i].resident != out[j].resident {
+			return out[i].resident
+		}
 		if out[i].score != out[j].score {
 			return out[i].score > out[j].score
 		}

@@ -39,9 +39,11 @@ limit should be the measured capacity, not a hard-coded 1 or 2.
 
 4. **Residency is external but observable.** The number of resident Ollama
    models is bounded by the Ollama server (`OLLAMA_MAX_LOADED_MODELS`,
-   `OLLAMA_NUM_PARALLEL`) and by memory. Athanor detects what is resident,
-   recommends server settings, and never exceeds them. It cannot set a host
-   Ollama's environment; that is an operator precondition, not a hidden cap.
+   `OLLAMA_NUM_PARALLEL`) and by memory. Athanor polls `/api/ps` and prefers an
+   already-resident model on a near-tie in selection, so it does not cause a
+   cold load or KV churn for no quality gain. It recommends server settings and
+   never exceeds them. It cannot set a host Ollama's environment; that is an
+   operator precondition, not a hidden cap.
 
 5. **Admission is per model group.** The planner produces groups with a model,
    context, slot count, and resident bytes. A multi-model plan is preferred at

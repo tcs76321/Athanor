@@ -115,6 +115,39 @@ func (c *Client) SetMaxConcurrent(n int) {
 	c.limiter = make(chan struct{}, n)
 }
 
+// Resident returns the model names Ollama currently reports in /api/ps. It is
+// advisory: a failure is not fatal, and an empty result simply means the pool
+// has no residency preference.
+func (c *Client) Resident(ctx context.Context) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/ps", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("ollama /api/ps: %s", resp.Status)
+	}
+	var body struct {
+		Models []struct {
+			Name string `json:"name"`
+		} `json:"models"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(body.Models))
+	for _, m := range body.Models {
+		if m.Name != "" {
+			out = append(out, m.Name)
+		}
+	}
+	return out, nil
+}
+
 // acquire takes a call slot, returning a release function. When no limiter is
 // configured it is a no-op. A canceled context aborts the wait.
 func (c *Client) acquire(ctx context.Context) (func(), error) {

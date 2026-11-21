@@ -42,6 +42,10 @@ New entries are appended at the top. Do not rewrite history.
   The swarm context ceiling defaults to 32k instead of an arbitrary 8k. The
   benchmark instrument stays v5.
   [ADR-0144](docs/adr/0144-capacity-limited-concurrency.md).
+- **Per-model call leases and residency.** Lane admission bounds jobs; a second
+  lease bounds concurrent calls per resident model group, and an unnamed model
+  gets one conservative slot. Selection polls Ollama `/api/ps` and prefers a
+  resident model on a near-tie.
 
 ### Operator workbench (2026-11-17)
 

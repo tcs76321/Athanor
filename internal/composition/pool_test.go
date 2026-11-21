@@ -105,6 +105,24 @@ func TestChoosePrefersSmallerModelBeforeMeasurement(t *testing.T) {
 	}
 }
 
+func TestResidentModelWinsANearTie(t *testing.T) {
+	p := New(nil)
+	p.Upsert(ModelInfo{Name: "alpha", ContextTarget: 32768, SizeBytes: 2 << 30})
+	p.Upsert(ModelInfo{Name: "beta", ContextTarget: 32768, SizeBytes: 2 << 30})
+	p.SetMeasured("alpha", "code", 5, 10)
+	p.SetMeasured("beta", "code", 5, 10)
+	if got, ok := p.Choose(Request{Capability: CapabilityCode}); !ok || got.Model != "alpha" {
+		t.Fatalf("cold choose = %+v ok=%v, want alpha by name", got, ok)
+	}
+	p.SetResident([]string{"beta"})
+	if got, ok := p.Choose(Request{Capability: CapabilityCode}); !ok || got.Model != "beta" {
+		t.Fatalf("resident choose = %+v ok=%v, want beta", got, ok)
+	}
+	if !p.IsResident("beta") || p.IsResident("alpha") {
+		t.Fatal("residency snapshot not applied")
+	}
+}
+
 func TestPreferPanelNeedsEvidence(t *testing.T) {
 	p := New(nil)
 	p.Upsert(ModelInfo{Name: "a", ContextTarget: 32768})

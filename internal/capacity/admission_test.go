@@ -87,6 +87,50 @@ func TestAdmissionNoLane(t *testing.T) {
 	}
 }
 
+func TestAdmissionBoundsConcurrentCallsPerModel(t *testing.T) {
+	a := NewAdmission(Report{
+		Solo: &Slot{Model: "solo", Context: 32768},
+		SwarmLight: &Swarm{
+			Class: "light", Slots: 3, Context: 8192,
+			Groups: []Group{
+				{Model: "small", Context: 8192, Slots: 2},
+				{Model: "other", Context: 8192, Slots: 1},
+			},
+		},
+	})
+	ctx := context.Background()
+	rel1, err := a.AcquireModel(ctx, "small")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel2, err := a.AcquireModel(ctx, "small")
+	if err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+	if _, err := a.AcquireModel(short, "small"); err == nil {
+		t.Fatal("third call acquired, want a wait at the group bound")
+	}
+	rel1()
+	rel3, err := a.AcquireModel(ctx, "small")
+	if err != nil {
+		t.Fatalf("acquire after release: %v", err)
+	}
+	rel2()
+	rel3()
+
+	// An unnamed model is bounded to one, not left unlimited.
+	relOther, err := a.AcquireModel(ctx, "unplanned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.AcquireModel(short, "unplanned"); err == nil {
+		t.Fatal("second call to an unnamed model acquired, want one conservative slot")
+	}
+	relOther()
+}
+
 func TestAdmissionPrefersTheWiderHeterogeneousPlan(t *testing.T) {
 	a := NewAdmission(Report{
 		Solo:             &Slot{Model: "solo", Context: 32768},

@@ -116,6 +116,24 @@ var errRestartRequested = errors.New("restart requested")
 // reapIdlePods periodically stops the sandboxes of parked jobs. A paused or
 // awaiting job can wait for hours; keeping a `sleep infinity` pod resident for
 // that time is pure memory waste, and resuming re-stages the pod on demand.
+// refreshResidency keeps the pool's advisory /api/ps snapshot current. A
+// failed or unreachable Ollama leaves the previous snapshot in place; the next
+// successful poll replaces it.
+func refreshResidency(client *llm.Client, pool *composition.Pool) {
+	const interval = 15 * time.Second
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		names, err := client.Resident(ctx)
+		cancel()
+		if err == nil {
+			pool.SetResident(names)
+		}
+		<-ticker.C
+	}
+}
+
 func reapIdlePods(ctx context.Context, eng *engine.Engine) {
 	t := time.NewTicker(5 * time.Minute)
 	defer t.Stop()
@@ -288,6 +306,9 @@ func run(configPath, addr, stateDir string, container bool) error {
 	// Bound concurrent model calls to the resolved capacity ceiling so the
 	// documented limit is enforced, not merely declared.
 	llmClient.SetMaxConcurrent(llmCalls)
+	// Residency is advisory: selection prefers an already-loaded model on a
+	// near-tie, which avoids a cold load and KV churn (ADR-0144).
+	go refreshResidency(llmClient, modelPool)
 	// M5-T2.7: MCE dormant chunk store + wide-persona summarizer. Built
 	// before the engine (M5-T5.6) because the engine's §10.5 assembling
 	// reads the MCE working set through the ContextProvider adapter.

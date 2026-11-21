@@ -305,3 +305,21 @@ func TestChatAccountsReasoningTrace(t *testing.T) {
 		t.Errorf("reasoning tokens = %d, want %d", resp.ReasoningTokens, want)
 	}
 }
+
+func TestResidentReadsPS(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/ps" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"models":[{"name":"a:latest"},{"name":"b:latest"}]}`))
+	}))
+	defer ts.Close()
+	got, err := NewClient(ts.URL, nil).Resident(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != "a:latest" || got[1] != "b:latest" {
+		t.Fatalf("resident = %v, want a,b", got)
+	}
+}

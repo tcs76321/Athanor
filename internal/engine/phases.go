@@ -167,6 +167,17 @@ func (e *Engine) call(ctx context.Context, j job.Job, p project.Project, t proje
 	callCtx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 
+	// Per-model admission: lane admission bounds jobs and pods; this bounds
+	// concurrent sequences on the resident model group (ADR-0144). A fake or
+	// legacy admission that does not implement the seam skips it.
+	if ma, ok := e.admission.(modelAdmission); ok {
+		release, aerr := ma.AcquireModel(callCtx, persona.Model)
+		if aerr != nil {
+			return llm.Response{}, fmt.Errorf("phase %s: waiting for model %s: %w", phase, persona.Model, aerr)
+		}
+		defer release()
+	}
+
 	think := resolveThink(e.cfg.Inference, phase)
 
 	req := llm.Request{

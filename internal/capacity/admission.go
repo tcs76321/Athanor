@@ -29,29 +29,59 @@ type Admission struct {
 	pods  int
 	light int
 	used  map[string]int
-	// Plans are kept so the UI and future model-affinity admission can see
-	// which groups the slot counts came from.
+	// Plans are kept so the UI and model-affinity admission can see which
+	// groups the slot counts came from.
 	podsPlan  *Swarm
 	lightPlan *Swarm
+	// modelSlots bounds concurrent calls per resident model group;
+	// modelUsed is the live count. A model not named by the plan gets one
+	// conservative slot rather than being silently unlimited.
+	modelSlots map[string]int
+	modelUsed  map[string]int
 }
 
 // NewAdmission builds lanes from a machine report. The heterogeneous plan wins
 // when it offers more slots than the homogeneous one; a tie keeps the
 // homogeneous plan because it is the cheaper resident set.
 func NewAdmission(rep Report) *Admission {
-	a := &Admission{used: map[string]int{}}
+	a := &Admission{
+		used:       map[string]int{},
+		modelSlots: map[string]int{},
+		modelUsed:  map[string]int{},
+	}
 	if rep.Solo != nil {
 		a.solo = 1
+		a.addModelSlots(rep.Solo.Model, 1)
 	}
 	a.podsPlan = betterSwarm(rep.SwarmPods, rep.SwarmHeteroPods)
 	a.lightPlan = betterSwarm(rep.SwarmLight, rep.SwarmHeteroLight)
 	if a.podsPlan != nil {
 		a.pods = a.podsPlan.Slots
+		a.addModelSlotsFromGroups(a.podsPlan.Groups)
 	}
 	if a.lightPlan != nil {
 		a.light = a.lightPlan.Slots
+		a.addModelSlotsFromGroups(a.lightPlan.Groups)
 	}
 	return a
+}
+
+func (a *Admission) addModelSlotsFromGroups(groups []Group) {
+	for _, g := range groups {
+		a.addModelSlots(g.Model, g.Slots)
+	}
+}
+
+func (a *Admission) addModelSlots(model string, slots int) {
+	if model == "" || slots < 1 {
+		return
+	}
+	// A model can appear in the solo, pod, and light plans with different
+	// slot counts. The largest group is the least surprising per-model
+	// bound; mixed-lane admission already caps the aggregate.
+	if slots > a.modelSlots[model] {
+		a.modelSlots[model] = slots
+	}
 }
 
 // Plans returns the admitted pod and light plans. Either may be nil.
@@ -112,6 +142,47 @@ func (a *Admission) Acquire(ctx context.Context, lane string) (func(), error) {
 				once.Do(func() {
 					a.mu.Lock()
 					a.used[lane]--
+					a.mu.Unlock()
+				})
+			}, nil
+		}
+		a.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// AcquireModel reserves one concurrent call slot for a resident model group.
+// It is the per-model half of admission: lane admission bounds jobs and pods,
+// while this bounds concurrent sequences on each model. A model the plan did
+// not name gets one conservative slot, so a selector cannot silently open an
+// unbounded extra residency.
+func (a *Admission) AcquireModel(ctx context.Context, model string) (func(), error) {
+	if model == "" {
+		return func() {}, nil
+	}
+	for {
+		a.mu.Lock()
+		capSlots := a.modelSlots[model]
+		if capSlots < 1 {
+			// Unknown model: keep it visible but bounded. A later plan can
+			// raise the bound by naming the model.
+			a.modelSlots[model] = 1
+			capSlots = 1
+		}
+		if a.modelUsed[model] < capSlots {
+			a.modelUsed[model]++
+			a.mu.Unlock()
+			var once sync.Once
+			return func() {
+				once.Do(func() {
+					a.mu.Lock()
+					if a.modelUsed[model] > 0 {
+						a.modelUsed[model]--
+					}
 					a.mu.Unlock()
 				})
 			}, nil

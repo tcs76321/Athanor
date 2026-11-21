@@ -24,6 +24,12 @@ type laneContext interface {
 	Context(lane string) int
 }
 
+// modelAdmission is the optional per-model call bound (ADR-0144). A lane
+// admission that does not implement it keeps the old call path.
+type modelAdmission interface {
+	AcquireModel(ctx context.Context, model string) (func(), error)
+}
+
 // laneFor classifies a job into the solo, pods, or light lane. Repo-backed code
 // uses the pod lane when its plan can hold the coding floor; otherwise it falls
 // back to the reserved solo lane. Other code is pods; everything else is light.
