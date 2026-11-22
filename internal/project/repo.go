@@ -434,31 +434,32 @@ func (r *Repo) SubmitGoal(ctx context.Context, projectID, goalText string, crite
 	return r.Task(ctx, taskID)
 }
 
-// Get loads one project by ID.
-func (r *Repo) Get(ctx context.Context, id string) (Project, error) {
-	var p Project
-	var execJSON, capsJSON, sourcesJSON, createdAt string
-	err := r.store.DB().QueryRowContext(ctx,
-		`SELECT id, name, goal, status, priority, COALESCE(repository_path, ''),
+// projectColumns is the canonical projection for a project row.
+const projectColumns = `id, name, goal, status, priority, COALESCE(repository_path, ''),
 		        execution_json, COALESCE(capabilities_json, '[]'), COALESCE(boundaries, ''),
 		        COALESCE(sources_json, '[]'), COALESCE(onramp, ''), COALESCE(approved_plan_id, ''),
-		        created_at
-		 FROM projects WHERE id = ?`, id,
-	).Scan(&p.ID, &p.Name, &p.Goal, &p.Status, &p.Priority, &p.RepositoryPath,
-		&execJSON, &capsJSON, &p.Boundaries, &sourcesJSON, &p.OnRamp, &p.ApprovedPlanID, &createdAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Project{}, fmt.Errorf("%w: %s", ErrNotFound, id)
+		        created_at`
+
+// rowScanner is satisfied by *sql.Row and *sql.Rows.
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+// scanProject decodes one project row.
+func scanProject(row rowScanner) (Project, error) {
+	var p Project
+	var execJSON, capsJSON, sourcesJSON, createdAt string
+	if err := row.Scan(&p.ID, &p.Name, &p.Goal, &p.Status, &p.Priority, &p.RepositoryPath,
+		&execJSON, &capsJSON, &p.Boundaries, &sourcesJSON, &p.OnRamp, &p.ApprovedPlanID, &createdAt); err != nil {
+		return Project{}, err
 	}
-	if err != nil {
-		return Project{}, fmt.Errorf("loading project: %w", err)
-	}
-	if err := decodeExecution(id, execJSON, &p.Execution); err != nil {
+	if err := decodeExecution(p.ID, execJSON, &p.Execution); err != nil {
 		return Project{}, err
 	}
 	p.Capabilities = decodeCapabilities(capsJSON)
 	if strings.TrimSpace(sourcesJSON) != "" {
 		if err := json.Unmarshal([]byte(sourcesJSON), &p.Sources); err != nil {
-			return Project{}, fmt.Errorf("decoding project sources for %s: %w", id, err)
+			return Project{}, fmt.Errorf("decoding project sources for %s: %w", p.ID, err)
 		}
 	}
 	var perr error
@@ -466,6 +467,55 @@ func (r *Repo) Get(ctx context.Context, id string) (Project, error) {
 		return Project{}, fmt.Errorf("parsing project timestamp %q: %w", createdAt, perr)
 	}
 	return p, nil
+}
+
+// Get loads one project by ID.
+func (r *Repo) Get(ctx context.Context, id string) (Project, error) {
+	p, err := scanProject(r.store.DB().QueryRowContext(ctx,
+		`SELECT `+projectColumns+` FROM projects WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Project{}, fmt.Errorf("%w: %s", ErrNotFound, id)
+	}
+	if err != nil {
+		return Project{}, fmt.Errorf("loading project: %w", err)
+	}
+	return p, nil
+}
+
+// List loads every project in dashboard order: priority first, then newest.
+// It drains and closes the row set before returning, so a caller can issue
+// per-project reads on the single-writer store without deadlocking.
+func (r *Repo) List(ctx context.Context) ([]Project, error) {
+	rows, err := r.store.ReadDB().QueryContext(ctx,
+		`SELECT `+projectColumns+` FROM projects
+		 ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1
+		                       WHEN 'medium' THEN 2 ELSE 3 END,
+		          created_at DESC, id DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("listing projects: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Project
+	for rows.Next() {
+		p, err := scanProject(rows)
+		if err != nil {
+			return nil, fmt.Errorf("reading project row: %w", err)
+		}
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("listing projects: %w", err)
+	}
+	return out, nil
+}
+
+// Count returns the number of projects.
+func (r *Repo) Count(ctx context.Context) (int, error) {
+	var n int
+	if err := r.store.ReadDB().QueryRowContext(ctx, `SELECT COUNT(*) FROM projects`).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting projects: %w", err)
+	}
+	return n, nil
 }
 
 // decodeCapabilities reads the capability set. An empty or corrupt value is

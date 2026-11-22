@@ -152,8 +152,7 @@ func (u *UI) healthChecks(ctx context.Context, roles []setupRole, models []setup
 		out = append(out, healthCheck{Name: "Persona models", Status: "ok", Detail: "all configured models installed"})
 	}
 	if u.deps.Store != nil {
-		var one int
-		if err := u.deps.Store.DB().QueryRowContext(ctx, `SELECT 1`).Scan(&one); err != nil {
+		if err := u.deps.Store.Ping(ctx); err != nil {
 			out = append(out, healthCheck{Name: "State", Status: "fail", Detail: err.Error(), Fix: "Check the state volume and file permissions."})
 		} else {
 			out = append(out, healthCheck{Name: "State", Status: "ok", Detail: "SQLite reachable"})

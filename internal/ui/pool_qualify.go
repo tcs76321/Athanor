@@ -518,14 +518,7 @@ func (u *UI) runPoolQualification(ctx context.Context, models []string, state *q
 // the screen indefinitely. Queued and active phases are included because a
 // job can start the moment qualification evicts its model.
 func (u *UI) inferenceBusy(ctx context.Context) bool {
-	if u.deps.Store == nil || u.deps.Store.DB() == nil {
-		return false
-	}
-	var n int
-	err := u.deps.Store.DB().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM jobs WHERE state IN
-		 ('queued','context_building','planning','diverging','evaluating',
-		  'reflecting','synthesizing','comparing')`).Scan(&n)
+	n, err := u.read().ActiveJobCount(ctx)
 	return err == nil && n > 0
 }
 

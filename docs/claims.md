@@ -214,6 +214,8 @@ demo. A claim without a proof is either removed or marked as a target.
 | A project can add an egress URL base without editing global config | ADR-0139 | `internal/netgrant`, `cmd/athanor/netgrant.go`; `TestNetworkRequesterAndGrantApprover`, `TestCreateAndListActive` | **proven with a fake HITL queue; a live fetch is the host check** |
 | A denied fetch files one access request per project+host | ADR-0139 | `internal/engine/phases/research.go`, `cmd/athanor/netgrant.go`; `TestNetworkRequesterAndGrantApprover` | **proven** |
 | The workbench shows reports, sources, grants, coverage, and the next run | ADR-0143 | `internal/ui/workbench.go`; `TestWorkbenchShowsGrantsCoverageAndSources`, `TestRevokeRejectsForeignGrant` | **proven** |
+| The UI has no direct database access | ADR-0145 | `internal/gate/gate_ui_data_test.go`; `TestGateUINoDirectDatabaseAccess` | **proven** |
+| The UI's composite reads are typed and error-returning | ADR-0145 | `internal/readmodel`; `TestProjectCountAndSearch`, `TestNilModelIsEmpty` | **proven** |
 
 ## Rule
 

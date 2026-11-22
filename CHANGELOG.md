@@ -10,6 +10,14 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### UI read-model boundary (2026-11-22)
+
+- **The UI no longer speaks SQL.** Dashboard counts, run history, search,
+  memory, and runtime inspection reads moved to `internal/readmodel` and the
+  owning repositories; `system_state` access moved to `internal/store`. A
+  structural gate forbids `database/sql` and `.DB()` in `internal/ui`.
+  [ADR-0145](docs/adr/0145-ui-read-model-boundary.md).
+
 ### Legacy config removal (2026-11-20)
 
 - **The project archetype is gone.** Migration 0054 rebuilds `projects`

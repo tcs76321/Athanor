@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,51 +15,21 @@ import (
 	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/readmodel"
 )
 
 // This file owns shared rendering: the page shell and CSP, the template cache,
 // the status strip, error pages, template helpers, SSE frames, and the
 // human-readable event line.
 
-// listProjects reads every project. project.Repo has no List; the UI queries
-// the projects table directly (read-only), which is ordinary for a view.
-//
-// The store holds a single connection (ADR-0027), so the id rows must be
-// drained and closed before the per-id Get queries, or the Get waits forever
-// for the connection the open rows hold.
+// listProjects reads every project in dashboard order. The repository owns the
+// row scan and drains its row set before returning; the UI no longer queries
+// the table itself.
 func (u *UI) listProjects(ctx context.Context) ([]project.Project, error) {
-	rows, err := u.deps.Store.DB().QueryContext(ctx,
-		`SELECT id FROM projects
-		 ORDER BY CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
-		          created_at DESC, id DESC`)
-	if err != nil {
-		return nil, fmt.Errorf("listing projects: %w", err)
+	if u.deps.Projects == nil {
+		return nil, nil
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	out := make([]project.Project, 0, len(ids))
-	for _, id := range ids {
-		p, err := u.deps.Projects.Get(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
+	return u.deps.Projects.List(ctx)
 }
 
 // --- rendering ---
@@ -180,7 +149,7 @@ func (u *UI) renderStatus(w http.ResponseWriter, status int, title, body string,
 func (u *UI) fail(w http.ResponseWriter, err error) {
 	status := http.StatusBadRequest
 	switch {
-	case errors.Is(err, sql.ErrNoRows),
+	case errors.Is(err, readmodel.ErrNotFound),
 		errors.Is(err, artifact.ErrNotFound),
 		errors.Is(err, job.ErrNotFound),
 		strings.Contains(strings.ToLower(err.Error()), "not found"):

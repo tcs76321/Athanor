@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -117,11 +116,6 @@ type traceUnit struct {
 	ID, Goal, Mode, Reason, Falsifier string
 }
 
-type traceAction struct {
-	Seq                                                int
-	Tool, Status, RequestJSON, ResponseJSON, CreatedAt string
-}
-
 type traceCheck struct {
 	TS, Name, Summary, DataJSON string
 	Passed                      string
@@ -197,12 +191,11 @@ func (u *UI) handleTrace(w http.ResponseWriter, r *http.Request) {
 	if len(traceEvents) > 300 {
 		traceEvents = traceEvents[len(traceEvents)-300:]
 	}
-	actions := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT seq, tool, status, request_json, COALESCE(response_json,''), created_at
-		  FROM actions WHERE job_id = ? ORDER BY seq`, func(rows *sql.Rows) (traceAction, error) {
-		var a traceAction
-		return a, rows.Scan(&a.Seq, &a.Tool, &a.Status, &a.RequestJSON, &a.ResponseJSON, &a.CreatedAt)
-	}, id)
+	actions, err := u.read().ListActions(ctx, id)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
 	u.render(w, "Trace "+id, traceBody, map[string]any{
 		"Job": j, "Project": p, "Artifacts": arts, "Evals": evals,
 		"Profile": profile, "Outcome": outcome, "HasOutcome": hasOutcome,
@@ -266,124 +259,58 @@ func parsePassed(raw string) string {
 
 // --- memory inspector ---
 
-type compactedRow struct {
-	ID, Kind, ProfileType, Persona, ProjectID, JobID, CreatedAt string
-	SourceBytes, CompactedBytes                                 int
-}
-
-type chunkRow struct {
-	ID, SourceRelpath, Kind, ProjectID, CreatedAt string
-	LineStart, LineEnd, Bytes                     int
-}
-
-type dormantRow struct {
-	ChunkID, Summary, Status, CreatedAt string
-}
-
-type embeddingRow struct {
-	OwnerID, SourceKind, Model, ProjectID, JobID, CreatedAt string
-	Dim                                                     int
-}
-
-type sourceRow struct {
-	ProjectID, Relpath, Lang, Status, IndexedAt string
-	Size, Chunks                                int
-}
-
-type activeRow struct {
-	ScopeID, ChunkID, UpdatedAt string
-}
-
 func (u *UI) handleMemory(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	compacted := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT id, kind, profile_type, persona, COALESCE(project_id,''), COALESCE(job_id,''),
-		       source_bytes, compacted_bytes, created_at
-		  FROM compacted_memory ORDER BY created_at DESC LIMIT 50`, func(rows *sql.Rows) (compactedRow, error) {
-		var c compactedRow
-		return c, rows.Scan(&c.ID, &c.Kind, &c.ProfileType, &c.Persona, &c.ProjectID,
-			&c.JobID, &c.SourceBytes, &c.CompactedBytes, &c.CreatedAt)
-	})
-	chunks := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT id, source_relpath, kind, COALESCE(project_id,''), line_start, line_end,
-		       length(content), created_at
-		  FROM context_chunks ORDER BY created_at DESC LIMIT 50`, func(rows *sql.Rows) (chunkRow, error) {
-		var c chunkRow
-		return c, rows.Scan(&c.ID, &c.SourceRelpath, &c.Kind, &c.ProjectID,
-			&c.LineStart, &c.LineEnd, &c.Bytes, &c.CreatedAt)
-	})
-	dormant := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT chunk_id, summary, summary_status, created_at
-		  FROM dormant_index ORDER BY created_at DESC LIMIT 50`, func(rows *sql.Rows) (dormantRow, error) {
-		var d dormantRow
-		return d, rows.Scan(&d.ChunkID, &d.Summary, &d.Status, &d.CreatedAt)
-	})
-	embeddings := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT owner_id, source_kind, model, dim, COALESCE(project_id,''), COALESCE(job_id,''), created_at
-		  FROM memory_embeddings ORDER BY created_at DESC LIMIT 25`, func(rows *sql.Rows) (embeddingRow, error) {
-		var e embeddingRow
-		return e, rows.Scan(&e.OwnerID, &e.SourceKind, &e.Model, &e.Dim, &e.ProjectID, &e.JobID, &e.CreatedAt)
-	})
-	sources := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT project_id, relpath, lang, size, chunks, status, indexed_at
-		  FROM indexed_sources ORDER BY indexed_at DESC LIMIT 25`, func(rows *sql.Rows) (sourceRow, error) {
-		var s sourceRow
-		return s, rows.Scan(&s.ProjectID, &s.Relpath, &s.Lang, &s.Size, &s.Chunks, &s.Status, &s.IndexedAt)
-	})
-	active := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT scope_id, chunk_id, updated_at
-		  FROM context_active ORDER BY updated_at DESC LIMIT 25`, func(rows *sql.Rows) (activeRow, error) {
-		var a activeRow
-		return a, rows.Scan(&a.ScopeID, &a.ChunkID, &a.UpdatedAt)
-	})
-	var counts struct{ Compacted, Chunks, Dormant, Embeddings int }
-	_ = u.deps.Store.DB().QueryRowContext(ctx, `
-		SELECT (SELECT COUNT(*) FROM compacted_memory),
-		       (SELECT COUNT(*) FROM context_chunks),
-		       (SELECT COUNT(*) FROM dormant_index),
-		       (SELECT COUNT(*) FROM memory_embeddings)`).
-		Scan(&counts.Compacted, &counts.Chunks, &counts.Dormant, &counts.Embeddings)
+	read := u.read()
+	compacted, err := read.ListCompacted(ctx, 50)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	chunks, err := read.ListChunks(ctx, 50)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	dormant, err := read.ListDormant(ctx, 50)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	embeddings, err := read.ListEmbeddings(ctx, 25)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	sources, err := read.ListSources(ctx, 25)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	active, err := read.ListActive(ctx, 25)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	counts, err := read.MemoryCounts(ctx)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
 	u.render(w, "Memory", memoryBody, map[string]any{
 		"Compacted": compacted, "Chunks": chunks, "Dormant": dormant, "Counts": counts,
 		"Embeddings": embeddings, "Sources": sources, "Active": active, "Tab": "memory",
 	})
 }
 
-// queryRows is a small typed scan helper; it always drains and closes rows
-// before the next single-connection query.
-func queryRows[T any](ctx context.Context, db *sql.DB, query string, scan func(*sql.Rows) (T, error), args ...any) []T {
-	rows, err := db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var out []T
-	for rows.Next() {
-		v, err := scan(rows)
-		if err != nil {
-			return out
-		}
-		out = append(out, v)
-	}
-	return out
-}
-
 func (u *UI) handleCompacted(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	var c compactedRow
-	var content string
-	err := u.deps.Store.DB().QueryRowContext(ctx, `
-		SELECT id, kind, profile_type, persona, COALESCE(project_id,''), COALESCE(job_id,''),
-		       source_bytes, compacted_bytes, created_at, content
-		  FROM compacted_memory WHERE id = ?`, r.PathValue("id")).
-		Scan(&c.ID, &c.Kind, &c.ProfileType, &c.Persona, &c.ProjectID, &c.JobID,
-			&c.SourceBytes, &c.CompactedBytes, &c.CreatedAt, &content)
+	c, err := u.read().GetCompacted(r.Context(), r.PathValue("id"))
 	if err != nil {
 		u.fail(w, err)
 		return
 	}
 	u.render(w, "Compacted memory", memoryDetailBody, map[string]any{
-		"Title": c.ID, "Kind": "compacted", "Content": content,
+		"Title": c.ID, "Kind": "compacted", "Content": c.Content,
 		"Meta": map[string]any{
 			"kind": c.Kind, "profile_type": c.ProfileType, "persona": c.Persona,
 			"project_id": c.ProjectID, "job_id": c.JobID,
@@ -394,21 +321,13 @@ func (u *UI) handleCompacted(w http.ResponseWriter, r *http.Request) {
 }
 
 func (u *UI) handleChunk(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	var c chunkRow
-	var content []byte
-	err := u.deps.Store.DB().QueryRowContext(ctx, `
-		SELECT id, source_relpath, kind, COALESCE(project_id,''), line_start, line_end,
-		       length(content), created_at, content
-		  FROM context_chunks WHERE id = ?`, r.PathValue("id")).
-		Scan(&c.ID, &c.SourceRelpath, &c.Kind, &c.ProjectID, &c.LineStart,
-			&c.LineEnd, &c.Bytes, &c.CreatedAt, &content)
+	c, err := u.read().GetChunk(r.Context(), r.PathValue("id"))
 	if err != nil {
 		u.fail(w, err)
 		return
 	}
 	u.render(w, "Context chunk", memoryDetailBody, map[string]any{
-		"Title": c.SourceRelpath, "Kind": "chunk", "Content": string(content),
+		"Title": c.SourceRelpath, "Kind": "chunk", "Content": string(c.Content),
 		"Meta": map[string]any{
 			"source": c.SourceRelpath, "kind": c.Kind, "project_id": c.ProjectID,
 			"line_start": c.LineStart, "line_end": c.LineEnd, "bytes": c.Bytes,
@@ -419,48 +338,20 @@ func (u *UI) handleChunk(w http.ResponseWriter, r *http.Request) {
 
 // --- daydream ---
 
-type daydreamRow struct {
-	ID, Action, Persona, StartedAt, FinishedAt   string
-	Chunks, TokensSaved, Dormant                 int
-	ArtifactsJSON, CorrectionsJSON, InsightsJSON string
-}
-
 func (u *UI) handleDaydream(w http.ResponseWriter, r *http.Request) {
-	rows := queryRows(r.Context(), u.deps.Store.DB(), `
-		SELECT id, action, persona_used, started_at, finished_at,
-		       chunks_processed, tokens_saved, dormant_index_entries_added,
-		       artifacts_json, corrections_json, insights_json
-		  FROM daydream_logs ORDER BY started_at DESC LIMIT 50`, func(rows *sql.Rows) (daydreamRow, error) {
-		var d daydreamRow
-		return d, rows.Scan(&d.ID, &d.Action, &d.Persona, &d.StartedAt, &d.FinishedAt,
-			&d.Chunks, &d.TokensSaved, &d.Dormant, &d.ArtifactsJSON,
-			&d.CorrectionsJSON, &d.InsightsJSON)
-	})
+	rows, err := u.read().ListDaydream(r.Context(), 50)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
 	u.render(w, "Daydream", daydreamBody, map[string]any{"Logs": rows, "Tab": "daydream"})
 }
 
 // --- runtime ---
 
-type alarmRow struct {
-	ID, Category, Level, Message, Status, CreatedAt string
-}
-
-type hitlRow struct {
-	ID, Type, Severity, Status, JobID, CreatedAt, Payload string
-}
-
-type quarantineRow struct {
-	Relpath, Reason, Pipeline, IngestedAt string
-	Size                                  int
-}
-
 type personaRow struct {
 	Role, Model, Family string
 	ContextTarget       int
-}
-
-type stateRow struct {
-	Key, Value string
 }
 
 func (u *UI) handleRuntime(w http.ResponseWriter, r *http.Request) {
@@ -481,43 +372,38 @@ func (u *UI) handleRuntime(w http.ResponseWriter, r *http.Request) {
 		s := u.deps.Config.BudgetSettings()
 		if s.Enabled() {
 			if win, err := budget.WindowFor(time.Now(), s); err == nil {
-				if st, err := budget.New(u.deps.Store.DB()).Status(ctx, win, s); err == nil {
+				if st, err := budget.New(u.deps.Store.ReadDB()).Status(ctx, win, s); err == nil {
 					bstatus, hasBudget = st, true
 				}
 			}
 		}
 	}
-	alarms := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT id, category, level, message, status, created_at
-		  FROM alarms ORDER BY created_at DESC LIMIT 25`, func(rows *sql.Rows) (alarmRow, error) {
-		var a alarmRow
-		return a, rows.Scan(&a.ID, &a.Category, &a.Level, &a.Message, &a.Status, &a.CreatedAt)
-	})
-	decisions := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT id, type, severity, status, COALESCE(job_id,''), created_at, payload_json
-		  FROM hitl_requests ORDER BY created_at DESC LIMIT 25`, func(rows *sql.Rows) (hitlRow, error) {
-		var h hitlRow
-		return h, rows.Scan(&h.ID, &h.Type, &h.Severity, &h.Status, &h.JobID, &h.CreatedAt, &h.Payload)
-	})
-	quarantine := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT relpath, reason, source_size, pipeline, ingested_at
-		  FROM quarantined_files ORDER BY ingested_at DESC LIMIT 25`, func(rows *sql.Rows) (quarantineRow, error) {
-		var q quarantineRow
-		return q, rows.Scan(&q.Relpath, &q.Reason, &q.Size, &q.Pipeline, &q.IngestedAt)
-	})
-	var counts struct{ Jobs, Events, Artifacts, Corrections, Outcomes, State, Quarantined int }
-	_ = u.deps.Store.DB().QueryRowContext(ctx, `
-		SELECT (SELECT COUNT(*) FROM jobs), (SELECT COUNT(*) FROM events),
-		       (SELECT COUNT(*) FROM artifacts), (SELECT COUNT(*) FROM corrections),
-		       (SELECT COUNT(*) FROM strategy_outcomes),
-		       (SELECT COUNT(*) FROM system_state), (SELECT COUNT(*) FROM quarantined_files)`).
-		Scan(&counts.Jobs, &counts.Events, &counts.Artifacts, &counts.Corrections,
-			&counts.Outcomes, &counts.State, &counts.Quarantined)
-	state := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT key, value FROM system_state ORDER BY key LIMIT 100`, func(rows *sql.Rows) (stateRow, error) {
-		var s stateRow
-		return s, rows.Scan(&s.Key, &s.Value)
-	})
+	read := u.read()
+	alarms, err := read.ListAlarms(ctx, 25, false)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	decisions, err := read.ListDecisions(ctx, 25)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	quarantine, err := read.ListQuarantine(ctx, 25)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	counts, err := read.RuntimeCounts(ctx)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	state, err := read.ListState(ctx, 100)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
 	u.render(w, "Runtime", runtimeBody, map[string]any{
 		"Personas": personas, "Budget": bstatus, "HasBudget": hasBudget,
 		"Alarms": alarms, "Decisions": decisions, "Counts": counts,

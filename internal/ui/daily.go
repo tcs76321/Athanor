@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -15,35 +14,15 @@ import (
 	"github.com/tcs76321/athanor/internal/strategy"
 )
 
-// jobRow is one row of the global run history.
-type jobRow struct {
-	ID, ProjectID, ProjectName, TaskID, TaskTitle, State string
-	Attempt                                              int
-	Started, Finished, Created                           string
-}
-
 func (u *UI) handleJobsIndex(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	state := strings.TrimSpace(q.Get("state"))
 	projectID := strings.TrimSpace(q.Get("project"))
-	rows := queryRows(r.Context(), u.deps.Store.DB(), `
-		SELECT j.id, COALESCE(j.project_id,''), COALESCE(p.name,''),
-		       COALESCE(j.task_id,''), COALESCE(t.title,''), j.state, j.attempt,
-		       COALESCE(j.started_at,''), COALESCE(j.finished_at,''), j.created_at
-		  FROM jobs j
-		  LEFT JOIN projects p ON p.id = j.project_id
-		  LEFT JOIN tasks t ON t.id = j.task_id
-		 WHERE (? = '' OR j.state = ?)
-		   AND (? = '' OR j.project_id = ?)
-		 ORDER BY j.created_at DESC, j.id DESC
-		 LIMIT 200`, func(rows *sql.Rows) (jobRow, error) {
-		var j jobRow
-		if err := rows.Scan(&j.ID, &j.ProjectID, &j.ProjectName, &j.TaskID, &j.TaskTitle,
-			&j.State, &j.Attempt, &j.Started, &j.Finished, &j.Created); err != nil {
-			return j, err
-		}
-		return j, nil
-	}, state, state, projectID, projectID)
+	rows, err := u.read().ListRuns(r.Context(), state, projectID, 200)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
 	projects, _ := u.listProjects(r.Context())
 	u.render(w, "Runs", jobsBody, map[string]any{
 		"Jobs": rows, "State": state, "Project": projectID, "Projects": projects,

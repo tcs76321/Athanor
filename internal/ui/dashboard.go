@@ -99,11 +99,8 @@ func (u *UI) projectCard(ctx context.Context, p project.Project) projectCard {
 	if u.deps.Store == nil {
 		return c
 	}
-	var jobID, state string
-	if err := u.deps.Store.DB().QueryRowContext(ctx,
-		`SELECT id, state FROM jobs WHERE project_id = ? ORDER BY created_at DESC LIMIT 1`, p.ID).
-		Scan(&jobID, &state); err == nil {
-		c.LastJobID, c.LastState = jobID, state
+	if j, err := u.read().LatestJob(ctx, p.ID); err == nil && j.Found {
+		c.LastJobID, c.LastState = j.ID, j.State
 	}
 	var onboarding string
 	if u.deps.Intake != nil {
@@ -114,10 +111,12 @@ func (u *UI) projectCard(ctx context.Context, p project.Project) projectCard {
 	if onboarding != "" {
 		c.Onboarding = onboarding
 	}
-	_ = u.deps.Store.DB().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM artifacts WHERE project_id = ?`, p.ID).Scan(&c.ArtifactCount)
-	_ = u.deps.Store.DB().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM tasks WHERE project_id = ?`, p.ID).Scan(&c.TaskCount)
+	if n, err := u.read().ArtifactCount(ctx, p.ID); err == nil {
+		c.ArtifactCount = n
+	}
+	if n, err := u.read().TaskCount(ctx, p.ID); err == nil {
+		c.TaskCount = n
+	}
 	return c
 }
 

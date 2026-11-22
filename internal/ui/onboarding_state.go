@@ -83,8 +83,9 @@ func (u *UI) needsOnboarding(ctx context.Context) bool {
 	if u.deps.Store == nil {
 		return false
 	}
-	var n int
-	if err := u.deps.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM projects`).Scan(&n); err != nil {
+	n, err := u.read().ProjectCount(ctx)
+	if err != nil {
+		slog.Error("ui: counting projects for onboarding", "err", err)
 		return false
 	}
 	return n == 0

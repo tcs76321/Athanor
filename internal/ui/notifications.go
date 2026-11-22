@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"database/sql"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -15,10 +15,6 @@ type notificationCounts struct {
 	Alarms   int `json:"alarms"`
 	Failures int `json:"failures"`
 	Total    int `json:"total"`
-}
-
-type failedJobRow struct {
-	ID, ProjectID, UpdatedAt string
 }
 
 func (u *UI) notificationCounts(r *http.Request) notificationCounts {
@@ -34,12 +30,16 @@ func (u *UI) notificationCounts(r *http.Request) notificationCounts {
 			c.Reviews = len(q)
 		}
 	}
-	_ = u.deps.Store.DB().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM alarms WHERE status = 'active'`).Scan(&c.Alarms)
-	_ = u.deps.Store.DB().QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM jobs
-		  WHERE state = 'failed'
-		    AND updated_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-24 hours')`).Scan(&c.Failures)
+	if n, err := u.read().ActiveAlarmCount(ctx); err == nil {
+		c.Alarms = n
+	} else {
+		slog.Warn("ui: counting alarms", "err", err)
+	}
+	if n, err := u.read().RecentFailureCount(ctx); err == nil {
+		c.Failures = n
+	} else {
+		slog.Warn("ui: counting recent failures", "err", err)
+	}
 	c.Total = c.Pending + c.Reviews + c.Alarms + c.Failures
 	return c
 }
@@ -75,21 +75,16 @@ func (u *UI) handleNotifications(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	alarms := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT id, category, level, message, status, created_at
-		  FROM alarms WHERE status = 'active'
-		 ORDER BY created_at DESC LIMIT 20`, func(rows *sql.Rows) (alarmRow, error) {
-		var a alarmRow
-		return a, rows.Scan(&a.ID, &a.Category, &a.Level, &a.Message, &a.Status, &a.CreatedAt)
-	})
-	failures := queryRows(ctx, u.deps.Store.DB(), `
-		SELECT id, COALESCE(project_id,''), updated_at
-		  FROM jobs WHERE state = 'failed'
-		    AND updated_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-24 hours')
-		 ORDER BY updated_at DESC LIMIT 20`, func(rows *sql.Rows) (failedJobRow, error) {
-		var f failedJobRow
-		return f, rows.Scan(&f.ID, &f.ProjectID, &f.UpdatedAt)
-	})
+	alarms, err := u.read().ListAlarms(ctx, 20, true)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
+	failures, err := u.read().ListFailedJobs(ctx, 20)
+	if err != nil {
+		u.fail(w, err)
+		return
+	}
 	u.render(w, "Notifications", notificationsBody, map[string]any{
 		"Counts": c, "Pending": pending, "Reviews": reviews,
 		"Alarms": alarms, "Failures": failures, "CanResolveAlarms": u.deps.Alarms != nil,
