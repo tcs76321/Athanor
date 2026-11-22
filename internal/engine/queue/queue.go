@@ -1,4 +1,7 @@
-package engine
+// Package queue owns the engine's fair-dispatch ordering. It is deliberately
+// pure local state (no database, no engine root import) so the ordering policy
+// is testable in isolation and the layer gate can keep it that way.
+package queue
 
 import (
 	"sync"
@@ -7,13 +10,13 @@ import (
 	"github.com/tcs76321/athanor/internal/project"
 )
 
-// PriorityAging is how long a waiting job keeps its base priority before it is
+// Aging is how long a waiting job keeps its base priority before it is
 // promoted one tier (never to critical). It prevents low-priority work from
 // starving while high-priority work is continuous.
-const PriorityAging = 30 * time.Minute
+const Aging = 30 * time.Minute
 
-// priorityRank maps a project priority to the dispatch rank. Lower runs first.
-func priorityRank(p string) int {
+// Rank maps a project priority to the dispatch rank. Lower runs first.
+func Rank(p string) int {
 	switch p {
 	case project.PriorityCritical:
 		return 0
@@ -28,7 +31,7 @@ func priorityRank(p string) int {
 	}
 }
 
-type priorityWaiter struct {
+type waiter struct {
 	jobID   string
 	project string
 	rank    int
@@ -36,21 +39,21 @@ type priorityWaiter struct {
 	at      time.Time
 }
 
-// priorityQueue is the engine's fairness gate. Every job waiting for a slot
-// registers here; only the best-ranked waiters may attempt the execution CAS.
-// It is deliberately pure local state (no DB) so the ordering policy is
-// testable without a store.
-type priorityQueue struct {
+// Queue is the engine's fairness gate. Every job waiting for a slot registers
+// here; only the best-ranked waiters may attempt the execution CAS.
+type Queue struct {
 	mu      sync.Mutex
-	waiters map[string]*priorityWaiter
+	waiters map[string]*waiter
 	seq     uint64
 }
 
-func newPriorityQueue() *priorityQueue {
-	return &priorityQueue{waiters: map[string]*priorityWaiter{}}
+// New returns an empty queue.
+func New() *Queue {
+	return &Queue{waiters: map[string]*waiter{}}
 }
 
-func (q *priorityQueue) add(jobID, projectID string, rank int, now time.Time) {
+// Add registers a waiter once. A duplicate job ID is ignored.
+func (q *Queue) Add(jobID, projectID string, rank int, now time.Time) {
 	if q == nil {
 		return
 	}
@@ -60,10 +63,11 @@ func (q *priorityQueue) add(jobID, projectID string, rank int, now time.Time) {
 		return
 	}
 	q.seq++
-	q.waiters[jobID] = &priorityWaiter{jobID: jobID, project: projectID, rank: rank, seq: q.seq, at: now}
+	q.waiters[jobID] = &waiter{jobID: jobID, project: projectID, rank: rank, seq: q.seq, at: now}
 }
 
-func (q *priorityQueue) remove(jobID string) {
+// Remove drops a waiter. A missing job ID is a no-op.
+func (q *Queue) Remove(jobID string) {
 	if q == nil {
 		return
 	}
@@ -72,11 +76,11 @@ func (q *priorityQueue) remove(jobID string) {
 	q.mu.Unlock()
 }
 
-// allows reports whether jobID is among the best-ranked waiters for the
+// Allows reports whether jobID is among the best-ranked waiters for the
 // available slots. A job not in the queue is allowed (the queue is an
 // ordering aid, not an authorization gate). Aging moves a waiter one tier for
-// every full PriorityAging interval it has waited, but never to critical.
-func (q *priorityQueue) allows(jobID string, slots int, now time.Time, aging time.Duration) bool {
+// every full Aging interval it has waited, but never to critical.
+func (q *Queue) Allows(jobID string, slots int, now time.Time, aging time.Duration) bool {
 	if q == nil || slots < 1 {
 		return q == nil
 	}
@@ -124,7 +128,7 @@ func (q *priorityQueue) allows(jobID string, slots int, now time.Time, aging tim
 	return true
 }
 
-func agedRank(w *priorityWaiter, now time.Time, aging time.Duration) int {
+func agedRank(w *waiter, now time.Time, aging time.Duration) int {
 	rank := w.rank
 	if rank <= 1 || aging <= 0 {
 		return rank

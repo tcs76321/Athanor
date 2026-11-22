@@ -41,6 +41,7 @@ var engineLayerRules = []engineLayerRule{
 	{pkg: "contextasm", forbidImports: []string{engineRootImport}},
 	{pkg: "repair", forbidImports: []string{engineRootImport}},
 	{pkg: "phases", forbidImports: []string{engineRootImport, contextasmImport}},
+	{pkg: "queue", forbidImports: []string{engineRootImport}},
 }
 
 // TestGateEngineLayerDirections fails when an extracted engine package imports
@@ -66,7 +67,21 @@ func TestGateEngineLayerDirections(t *testing.T) {
 // A caller that imports phases directly can bypass the root's lifecycle and
 // audit wiring; the root is the only sanctioned entry point.
 func TestGateOnlyEngineImportsPhases(t *testing.T) {
-	const phasesImport = engineRootImport + "/phases"
+	assertOnlyEngineRootImports(t, "phases", "wire phases")
+}
+
+// TestGateOnlyEngineImportsQueue keeps dispatch ordering behind the facade.
+// The queue is a pure policy package; callers must go through Engine so the
+// live cap and audit path are never bypassed.
+func TestGateOnlyEngineImportsQueue(t *testing.T) {
+	assertOnlyEngineRootImports(t, "queue", "order dispatch")
+}
+
+// assertOnlyEngineRootImports fails when a production package outside the
+// engine root imports engine/<pkg>.
+func assertOnlyEngineRootImports(t *testing.T, pkg, why string) {
+	t.Helper()
+	target := engineRootImport + "/" + pkg
 	root := "../../internal"
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -86,8 +101,8 @@ func TestGateOnlyEngineImportsPhases(t *testing.T) {
 		}
 		for _, imp := range file.Imports {
 			quoted, uerr := strconv.Unquote(imp.Path.Value)
-			if uerr == nil && quoted == phasesImport {
-				t.Errorf("%s imports %s — only the engine root may wire phases (ADR-0131)", relPath(path), quoted)
+			if uerr == nil && quoted == target {
+				t.Errorf("%s imports %s — only the engine root may %s (ADR-0131)", relPath(path), quoted, why)
 			}
 		}
 		return nil

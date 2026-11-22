@@ -137,6 +137,25 @@ focused unit tests.
   remains the real benchmark gate.
 
 
+## Addendum (2026-11-22) — second split: facade files and the dispatch queue
+
+The root is now a ~265-line facade (`engine.go`: the `Engine` struct and
+`New`). Its remaining responsibilities live in named files: `ports.go` (seams
+and `Deps`), `wire.go` (late setters), `selection.go` (persona/stance/family),
+`compute.go` (policy plan, think, verifier resolution), `control.go` (enqueue,
+admission, cancel, pause, recovery), `run.go`, `finalize.go`, and `audit.go`.
+
+`internal/engine/queue` is a new gate-enforced pure package: it owns the
+fairness/aging queue and may not import the engine root or `internal/store`.
+`internal/gate/gate_engine_layers_test.go` adds the upward-import rule and
+extends the only-root-imports check.
+
+Control state (`running`, `cancels`, `cancelled`, `pauseReq`) stays in the
+root. Extracting it would have produced a port larger than eight methods and
+moved the cancellation race surface without shrinking the facade enough to
+justify the risk; the file split already removes the lifecycle code from
+`engine.go`.
+
 ## Rejected alternatives
 
 - **Keep one package, split files.** No boundary enforcement; the 34-file
