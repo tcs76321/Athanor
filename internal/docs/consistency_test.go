@@ -79,8 +79,76 @@ var supersededPhrases = []struct {
 	{"context_swap` suggestion to LLM", "ADR-0080: the model cannot invoke tools; the engine evicts"},
 	{"Planned: `read_file`", "ADR-0113: read_file is live as a bounded code-repair observation"},
 	{"Archetype constraints", "ADR-0093: projects have inferred capabilities, not archetypes"},
+	{"legacy archetype column remains a deprecation shim", "migration 0054 removed the column; capabilities are the only project shape"},
+	{"Media/data archetype depth", "ADR-0093: capabilities, not archetypes"},
+	{"hard-verifier archetypes", "ADR-0093: the rubric and gates are per capability"},
+	{"per-archetype §19.1 rubric", "ADR-0093: the rubric is per capability"},
+	{"code-archetype goals", "ADR-0093: the probe exercises code-capability goals"},
+	{"browser_mode_requires_approval", "removed as a dead knob (2026-11-20); Browser Mode is deferred"},
 	{"ten today, spanning state", "the ratified dependency set is sixteen"},
 	{"ten direct deps", "the ratified dependency set is sixteen"},
+}
+
+// retiredConfigKeys are configuration keys removed from the supported shape.
+// They must not reappear in current docs; the CHANGELOG and ADRs keep history.
+// Section-wide removals are listed by their concrete keys so a prose reference
+// such as "recovery" or "security" is not flagged.
+var retiredConfigKeys = []string{
+	"limits.max_total_recoveries_per_job",
+	"agent.max_proactive_tasks_per_day",
+	"power.daydream_max_concurrent",
+	"context_engine.research_floor",
+	"strategy_analysis.insight_expiry_days",
+	"execution.policy.verifier_min_fraction",
+	"execution.policy.min_anchor_agreement",
+	"airlock.prompt_injection_",
+	"network.browser_mode_requires_approval",
+	"backup.include_workspace_metadata",
+}
+
+// firstRetiredKey reports the first retired key found in text.
+func firstRetiredKey(text string) (string, bool) {
+	for _, key := range retiredConfigKeys {
+		if strings.Contains(text, key) {
+			return key, true
+		}
+	}
+	return "", false
+}
+
+// TestRetiredConfigKeysAbsentFromCurrentDocs fails when a removed knob is
+// mentioned as if it were still configurable. It scans current top-level docs
+// and the example config, not the CHANGELOG or ADR history.
+func TestRetiredConfigKeysAbsentFromCurrentDocs(t *testing.T) {
+	root, err := findModuleRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan := []string{"README.md", "ARCHITECTURE.md", "AGENTS.md", "ROADMAP.md", "DEVELOPMENT.md", "config.example.yaml"}
+	var hits []string
+	for _, rel := range scan {
+		raw, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if key, ok := firstRetiredKey(string(raw)); ok {
+			hits = append(hits, rel+": "+key)
+		}
+	}
+	if len(hits) > 0 {
+		t.Fatalf("retired configuration keys survive in current docs:\n  %s", strings.Join(hits, "\n  "))
+	}
+}
+
+// TestRetiredConfigKeyMatcher pins the matcher's shape: exact retired keys are
+// caught, while ordinary prose about recovery or security is not.
+func TestRetiredConfigKeyMatcher(t *testing.T) {
+	if key, ok := firstRetiredKey("set context_engine.research_floor to 8192"); !ok || key != "context_engine.research_floor" {
+		t.Fatalf("retired key not detected: key=%q ok=%v", key, ok)
+	}
+	if key, ok := firstRetiredKey("crash recovery. restart resumes from the last phase"); ok {
+		t.Fatalf("ordinary prose matched a retired key: %q", key)
+	}
 }
 
 // TestSupersededPhrases scans current docs (not ADR history, probes, or the
