@@ -92,6 +92,17 @@ passes to golangci-lint (`--build-tags sqlite_fts5`). Never build or test
 with a bare `go` command: a tag-less binary fails the `store.CheckFTS5`
 boot preflight with a named error before any migration runs (ADR-0026 §1).
 
+### Concurrency load
+
+`make test-load` runs the deterministic load harness: 12 jobs against a fixed
+4-slot cap with a fake model and real SQLite, asserting exactly-once terminal
+transitions and an observed overlap never above the cap. It runs in CI. For a
+host diagnostic against real Ollama, run
+`sh scripts/load-concurrency.sh` (`LOAD_JOBS`, `LOAD_SLOTS`, `LOAD_MODEL`, and
+`LOAD_JUDGE_MODEL` are overridable; `LOAD_KEEP=1` keeps the state). The report
+is [docs/probes/concurrency-load.md](docs/probes/concurrency-load.md); the host
+binary is diagnostic only (ADR-0126), the Core Pod is the supported runtime.
+
 ### Coverage floor
 
 `make cover-check` (the `coverage` CI job) enforces a conservative per-package

@@ -79,6 +79,23 @@ limit should be the measured capacity, not a hard-coded 1 or 2.
 - Lite and Stopped remain explicit user modes; the power profile no longer
   provides an invisible one-job cap.
 
+## Evidence (2026-11-22)
+
+`make test-load` (12 jobs, fixed 4-slot cap, fake model, real SQLite, `-race`)
+passes: every job is terminal exactly once, observed overlap peaks at 4, queue
+p50/p95 158/313 ms. The host diagnostic (`scripts/load-concurrency.sh`, M2 Max
+32 GiB, granite4.2:3b + gemma4:e4b-mlx) completed 4/4 jobs at 1 and 4 slots with
+zero lock errors. Wall time was 67.1 s at one slot and 63.8 s at four: admission
+wait disappeared (18.7/37.5 s → 1/1 ms), but throughput moved only ~5% because
+`max_concurrent_llm_calls=1` serializes the model call. Per-job latency rose
+(18.7 s → 52.9 s median) as jobs waited inside phases for the inference lane.
+
+The measured guidance is therefore: `max_concurrent_jobs` is an overlap
+ceiling, not a throughput multiplier. Throughput requires more inference
+capacity or shorter calls; the Core Pod and mixed-write follow-ups are tracked
+in `docs/probes/concurrency-load.md`. The capacity model itself (planning,
+residency, leases, fairness) is unchanged by this evidence.
+
 ## Alternatives rejected
 
 - Keep the single-slot default and expose a "swarm" switch: the switch still

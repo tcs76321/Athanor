@@ -15,7 +15,7 @@ export CGO_ENABLED
 # tag-less binary can never silently run.
 GO_TAGS = -tags sqlite_fts5
 
-.PHONY: build release test test-race test-integration integration-images vet lint check vuln tidy tidy-check fuzz cover cover-check run clean hooks bench probe-micro probe probe-judge probe-anchor probe-report probe-bundle probe-reconcile probe-measure jobpod-image jobpod-polyglot-image core-image core-smoke bench-core-focused bench-preflight bench-host-smoke bench-anchor-host bench-anchor-core bench-v3-verify bench-v3-run bench-v3-suite bench-v3-paired-report bench-v3-quality bench-v3-quality-report bench-v4-verify bench-v4-cycle bench-v4-baseline bench-v4-report bench-v4-suite fresh install soak soak-mini soak-ladder diagnostic diagnostic-pair diagnostic-cascade diagnostic-categories
+.PHONY: build release test test-race test-load test-integration integration-images vet lint check vuln tidy tidy-check fuzz cover cover-check run clean hooks bench probe-micro probe probe-judge probe-anchor probe-report probe-bundle probe-reconcile probe-measure jobpod-image jobpod-polyglot-image core-image core-smoke bench-core-focused bench-preflight bench-host-smoke bench-anchor-host bench-anchor-core bench-v3-verify bench-v3-run bench-v3-suite bench-v3-paired-report bench-v3-quality bench-v3-quality-report bench-v4-verify bench-v4-cycle bench-v4-baseline bench-v4-report bench-v4-suite fresh install soak soak-mini soak-ladder diagnostic diagnostic-pair diagnostic-cascade diagnostic-categories
 
 build:
 	go build $(GO_TAGS) -o bin/athanor ./cmd/athanor
@@ -518,6 +518,12 @@ test:
 
 test-race:
 	go test -race $(GO_TAGS) ./...
+
+# Deterministic concurrency evidence (ADR-0144): N jobs against a fixed slot
+# cap, driven by the fake Ollama. Asserts exactly-once terminal transitions and
+# an observed overlap never above the cap, then logs queue/job latency.
+test-load:
+	ATHANOR_RUN_LOADTEST=1 go test -race $(GO_TAGS) -count=1 -run TestConcurrencyLoad -v ./internal/engine/
 
 # Integration tests are opt-in (gated by ATHANOR_RUN_INTEGRATION=1 inside
 # the test files). They shell out to a real `podman` binary and, for the

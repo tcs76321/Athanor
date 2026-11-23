@@ -36,6 +36,8 @@ jobs:
           go-version: '1.27.2'
       - name: Test (race detector)
         run: make test-race
+      - name: Concurrency load evidence
+        run: make test-load
       - name: Frozen corpus digests
         run: |
           make corpus-check-all

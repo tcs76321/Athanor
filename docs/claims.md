@@ -98,6 +98,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | Accepted work exports as a portable fine-tuning dataset | ADR-0104 | `internal/finetune.Export`; `athanor finetune`; `TestExportAcceptedWorkAsJSONL` | **proven** |
 | Embedding models are never persona candidates | ADR-0049, ADR-0099 | `onboard.IsChatModel`; `TestEmbeddingModelsAreNotPersonaCandidates` | **proven** |
 | Concurrency is capacity-derived, with `max_concurrent_jobs` as a 1–100 ceiling and power profiles no longer silently throttling | ADR-0144 | `power.Ceiling`; `TestCeilingUsesCapacityNotPowerProfile`; `TestZeroConcurrencyMeansCapacityDerived` | **proven** |
+| Concurrent admission never exceeds the slot cap and each job has one terminal transition | ADR-0144 | `TestConcurrencyLoad`; [load report](probes/concurrency-load.md) | **measured (deterministic harness; host diagnostic)** |
 | A model that passes no qualification category is flagged and never cast, while a weak model with one success remains usable | ADR-0144 | `Pool.MarkUnusable`; `TestUnusableModelIsVisibleButNeverCast`; `TestUnusableQualificationIsFlaggedAndNotCast` | **proven** |
 | The capacity planner prefers a multi-model resident plan at equal slots/context | ADR-0144 | `planMultiModel`; `TestM2MaxPlansSoloAndSwarm`; `TestAdmissionPrefersTheWiderHeterogeneousPlan` | **proven** |
 | Repo code uses the shared pod lane when its plan holds the coding floor | ADR-0144 | `engine.laneFor`; `TestRepoCodeUsesPodsWhenThePlanHoldsTheCodingFloor` | **proven** |

@@ -140,6 +140,47 @@ func TestToolchainJobsRunTheChecks(t *testing.T) {
 	}
 }
 
+// TestConcurrencyLoadIsWired asserts the deterministic load harness runs in
+// CI and that the Makefile target carries the env gate and the test name.
+func TestConcurrencyLoadIsWired(t *testing.T) {
+	root, err := findModuleRoot()
+	if err != nil {
+		t.Fatalf("finding module root: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatalf("reading ci.yml: %v", err)
+	}
+	var wf workflow
+	if err := yaml.Unmarshal(raw, &wf); err != nil {
+		t.Fatalf("parsing ci.yml: %v", err)
+	}
+	job, ok := wf.Jobs["test"]
+	if !ok {
+		t.Fatal("ci.yml has no `test` job")
+	}
+	var runs []string
+	for _, s := range job.Steps {
+		runs = append(runs, s.Run)
+	}
+	if !anyContains(runs, "make test-load") {
+		t.Errorf("the `test` job does not run `make test-load`; steps run: %q", runs)
+	}
+	mk, err := os.ReadFile(filepath.Join(root, "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipe, ok := targetRecipe(string(mk), "test-load")
+	if !ok {
+		t.Fatal("Makefile has no `test-load` target")
+	}
+	for _, want := range []string{"ATHANOR_RUN_LOADTEST=1", "TestConcurrencyLoad"} {
+		if !strings.Contains(recipe, want) {
+			t.Errorf("test-load recipe is missing %q; recipe: %q", want, recipe)
+		}
+	}
+}
+
 // TestMakefileIntegrationTargetCoversBothPackages asserts that the
 // `test-integration` recipe runs BOTH probe packages. A regression to
 // `./internal/jobpod/...` alone would silently drop the M4 gateway probes.

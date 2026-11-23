@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Concurrency load evidence (2026-11-22)
+
+- **Admission is measured, not assumed.** `make test-load` runs 12 jobs at a
+  fixed 4-slot cap with exactly-once terminal assertions; `scripts/load-concurrency.sh`
+  is the host diagnostic. Four jobs at 1 vs 4 slots completed with zero lock
+  errors; wall time moved 67.1 s → 63.8 s because inference is serialized.
+  `max_concurrent_jobs` is an overlap ceiling, not a throughput multiplier.
+  [Report](docs/probes/concurrency-load.md).
+
 ### Persistence-error audit (2026-11-22)
 
 - **A state-changing write cannot be silently discarded.** A focused AST gate
