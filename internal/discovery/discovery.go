@@ -308,6 +308,7 @@ func Validate(opts []Option) ([]Option, error) {
 		if horizon == "" {
 			horizon = "initial"
 		}
+		opts[i].Horizon = horizon
 		if horizon != "initial" && horizon != "later" {
 			return nil, fmt.Errorf("discovery: option %d has unknown horizon %q", i+1, o.Horizon)
 		}
