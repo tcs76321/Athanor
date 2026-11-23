@@ -617,7 +617,6 @@
       auto.value = "";
       auto.textContent = "Auto model";
       modelSelect.append(auto);
-      modelSelect.value = savedRefineModel();
       modelSelect.addEventListener("change", () => {
         try {
           if (modelSelect.value) localStorage.setItem("athanor.refineModel", modelSelect.value);
@@ -632,7 +631,10 @@
           o.textContent = name;
           modelSelect.append(o);
         });
-        if (modelSelect.value && !names.includes(modelSelect.value)) {
+        const saved = savedRefineModel();
+        if (saved && names.includes(saved)) {
+          modelSelect.value = saved;
+        } else if (saved) {
           modelSelect.value = "";
           try { localStorage.removeItem("athanor.refineModel"); } catch (_) { /* ignore */ }
         }
