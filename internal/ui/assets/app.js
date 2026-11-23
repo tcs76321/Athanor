@@ -565,8 +565,11 @@
     if (!refineModelsPromise) {
       refineModelsPromise = fetch("/ui/assist/models")
         .then((r) => (r.ok ? r.json() : { models: [] }))
-        .then((d) => (Array.isArray(d.models) ? d.models : []))
-        .catch(() => []);
+        .then((d) => ({
+          models: Array.isArray(d.models) ? d.models : [],
+          auto: d && d.auto && d.auto.model ? d.auto : null,
+        }))
+        .catch(() => ({ models: [], auto: null }));
     }
     return refineModelsPromise;
   }
@@ -597,8 +600,7 @@
       wrap.appendChild(field);
 
       const bar = document.createElement("div");
-      bar.className = "refine-bar";
-      const wand = document.createElement("button");
+      bar.className = "refine-bar";      const wand = document.createElement("button");
       wand.type = "button";
       wand.className = "refine-btn";
       wand.title = "Refine this field for Athanor";
@@ -624,7 +626,14 @@
         } catch (_) { /* storage unavailable */ }
       });
       bar.append(wand, revert, modelSelect);
-      loadRefineModels().then((names) => {
+      loadRefineModels().then((data) => {
+        const names = data.models || [];
+        if (data.auto) {
+          // The label carries the resolved model so Auto is never a mystery.
+          auto.textContent = data.auto.label + (data.auto.reason ? " (" + data.auto.reason + ")" : "");
+        } else {
+          auto.textContent = "Auto model";
+        }
         names.forEach((name) => {
           const o = document.createElement("option");
           o.value = name;
@@ -638,7 +647,7 @@
           modelSelect.value = "";
           try { localStorage.removeItem("athanor.refineModel"); } catch (_) { /* ignore */ }
         }
-        if (!names.length) modelSelect.hidden = true;
+        if (!names.length && !data.auto) modelSelect.hidden = true;
       });
 
       const status = document.createElement("div");
@@ -647,7 +656,8 @@
       const questions = document.createElement("div");
       questions.className = "refine-questions";
       questions.hidden = true;
-      wrap.append(bar, status, questions);
+      wrap.insertBefore(bar, field);
+      wrap.append(status, questions);
 
       let original = null;
       let origin = null;
@@ -915,6 +925,99 @@
     });
   }
 
+  /* ---------- source URL list ---------- */
+  function validSourceURL(value) {
+    if (!value.includes("://")) {
+      // A declared local source path under the source root.
+      const clean = value.replace(/\\/g, "/");
+      return clean !== "" && !clean.startsWith("/") && !clean.split("/").includes("..") && !/\s/.test(clean);
+    }
+    try {
+      const u = new URL(value);
+      return (u.protocol === "http:" || u.protocol === "https:") && u.hostname && !u.username && !u.password;
+    } catch (_) { return false; }
+  }
+
+  function sourceStatus(editor, msg, cls) {
+    const status = editor.querySelector("[data-source-status]");
+    if (!status) return;
+    status.textContent = msg || "";
+    status.className = "list-status" + (cls ? " " + cls : "");
+  }
+
+  function sourceRow(value) {
+    const row = document.createElement("div");
+    row.className = "list-row source-row";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.name = "sources";
+    input.value = value;
+    input.setAttribute("aria-label", "Source URL");
+    const check = document.createElement("span");
+    check.className = "pill ok";
+    check.textContent = "valid";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "icon-btn";
+    del.dataset.sourceDelete = "";
+    del.setAttribute("aria-label", "Remove source");
+    del.textContent = "×";
+    row.append(input, check, del);
+    return row;
+  }
+
+  function wireSourceEditors() {
+    $$("[data-source-editor]").forEach((editor) => {
+      if (editor.dataset.sourceReady) return;
+      editor.dataset.sourceReady = "1";
+      const rows = editor.querySelector("[data-source-rows]");
+      const draft = editor.querySelector("[data-source-draft]");
+      const add = editor.querySelector("[data-source-add]");
+      if (!rows || !draft || !add) return;
+
+      editor.addEventListener("click", (e) => {
+        const del = e.target.closest("[data-source-delete]");
+        if (del) {
+          const row = del.closest(".list-row");
+          if (row) row.remove();
+          sourceStatus(editor, "Removed.", "ok");
+          draft.focus();
+        }
+      });
+
+      const addSource = () => {
+        const value = draft.value.trim();
+        if (!value) {
+          sourceStatus(editor, "Type a URL first.", "bad");
+          draft.focus();
+          return;
+        }
+        if (!validSourceURL(value)) {
+          sourceStatus(editor, "Enter a valid http or https URL with a host; no credentials.", "bad");
+          draft.focus();
+          return;
+        }
+        const duplicate = Array.from(rows.querySelectorAll("input[name='sources']"))
+          .some((i) => i.value.trim().toLowerCase() === value.toLowerCase());
+        if (duplicate) {
+          sourceStatus(editor, "That source is already listed.", "bad");
+          return;
+        }
+        rows.append(sourceRow(value));
+        draft.value = "";
+        sourceStatus(editor, "Added. Access is checked when the form is saved.", "ok");
+        draft.focus();
+      };
+      add.addEventListener("click", addSource);
+      draft.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          addSource();
+        }
+      });
+    });
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     markNav();
@@ -924,6 +1027,7 @@
     wireSubmitOnce();
     wireRefiners();
     wireListEditors();
+    wireSourceEditors();
     wireLiveCards();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

@@ -40,7 +40,7 @@ func (u *UI) handleWorkbench(w http.ResponseWriter, r *http.Request) {
 		u.fail(w, err)
 		return
 	}
-	view := workbenchView{Sources: u.sourceStatusesForConfig(p.Sources)}
+	view := workbenchView{Sources: u.sourceStatuses(ctx, p.ID, p.Sources)}
 	if u.deps.Artifacts != nil {
 		if arts, err := u.deps.Artifacts.ListByProject(ctx, p.ID); err == nil {
 			for _, a := range arts {

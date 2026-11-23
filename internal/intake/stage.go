@@ -58,16 +58,19 @@ type Run struct {
 
 // State is everything an intake page or API client needs.
 type State struct {
-	Project        project.Project
-	Stage          Stage
-	Directions     discovery.Session
-	HasDirections  bool
-	DirectionRun   *Run
-	DirectionError string
-	Plan           planning.Session
-	HasPlan        bool
-	PlanRun        *Run
-	PlanError      string
+	Project         project.Project
+	Stage           Stage
+	Directions      discovery.Session
+	HasDirections   bool
+	SelectedOptions []discovery.Option
+	SelectionMode   string
+	Backlog         []discovery.BacklogItem
+	DirectionRun    *Run
+	DirectionError  string
+	Plan            planning.Session
+	HasPlan         bool
+	PlanRun         *Run
+	PlanError       string
 }
 
 // State loads and evaluates a project's intake state.
@@ -91,6 +94,16 @@ func (s *Service) State(ctx context.Context, projectID string) (State, error) {
 			return State{}, derr
 		}
 		st.Directions, st.HasDirections = sess, ok
+		st.SelectedOptions = selectedOptions(sess, ok)
+		st.SelectionMode = sess.SelectionMode
+		if st.SelectionMode == "" {
+			st.SelectionMode = "single"
+		}
+		if multi, mok := s.deps.Discovery.(discoveryMulti); mok {
+			if list, berr := multi.Backlog(ctx, projectID); berr == nil {
+				st.Backlog = list
+			}
+		}
 	}
 	if s.deps.Planning != nil {
 		sess, ok, perr := s.deps.Planning.Get(ctx, projectID)
@@ -183,6 +196,26 @@ func evaluatePlan(st *State, selected *discovery.Option) {
 			st.PlanError = "No complete plan was returned. Generate again when ready."
 		}
 	}
+}
+
+func selectedOptions(sess discovery.Session, ok bool) []discovery.Option {
+	if !ok {
+		return nil
+	}
+	ids := sess.SelectedIDs
+	if len(ids) == 0 && sess.SelectedID != "" {
+		ids = []string{sess.SelectedID}
+	}
+	out := make([]discovery.Option, 0, len(ids))
+	for _, id := range ids {
+		for i := range sess.Options {
+			if sess.Options[i].ID == id {
+				out = append(out, sess.Options[i])
+				break
+			}
+		}
+	}
+	return out
 }
 
 func selectedOption(sess discovery.Session, ok bool) *discovery.Option {

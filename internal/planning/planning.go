@@ -14,6 +14,11 @@ import (
 	"time"
 )
 
+// Direction is one selected discovery direction in a planning request.
+type Direction struct {
+	Title, Outcome, Method, Check, Scope, FirstSlice string
+}
+
 // Task is one plan task before it becomes a project.TaskSpec.
 type Task struct {
 	Key         string   `json:"key,omitempty"`
@@ -58,26 +63,56 @@ type Candidate struct {
 	Error  string `json:"-"`
 }
 
+// Revision is one immutable plan snapshot produced by a manual edit or the
+// plan editor conversation. Approval targets a revision, not a mutable row.
+type Revision struct {
+	ID               string
+	SessionID        string
+	CandidateID      string
+	ParentRevisionID string
+	Author           string
+	Instruction      string
+	Model            string
+	Title            string
+	Summary          string
+	Tasks            []Task
+	Risks            []string
+	Assumptions      []string
+	CreatedAt        time.Time
+}
+
+// EditMessage is one turn in the bounded plan-editor conversation.
+type EditMessage struct {
+	ID                 string
+	SessionID          string
+	CandidateID        string
+	Role               string
+	Content            string
+	ProposedRevisionID string
+	CreatedAt          time.Time
+}
+
 // Session is one durable planning run for a project.
 type Session struct {
-	ID            string
-	ProjectID     string
-	OptionID      string
-	Status        string
-	Error         string
-	StopReason    string
-	Stage         string
-	Model         string
-	PromptBytes   int
-	ResponseBytes int
-	Tail          string
-	TotalTokens   int
-	ExpandedCount int
-	HeartbeatAt   time.Time
-	SelectedIndex int
-	Candidates    []Candidate
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                 string
+	ProjectID          string
+	OptionID           string
+	Status             string
+	Error              string
+	StopReason         string
+	Stage              string
+	Model              string
+	PromptBytes        int
+	ResponseBytes      int
+	Tail               string
+	TotalTokens        int
+	ExpandedCount      int
+	HeartbeatAt        time.Time
+	SelectedIndex      int
+	SelectedRevisionID string
+	Candidates         []Candidate
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 // ProgressEvent is one observable step in a planning run.
@@ -112,6 +147,10 @@ type Request struct {
 	Method      string
 	Check       string
 	Scope       string
+	// Directions is the selected direction set. The first is the lead; the
+	// rest are compose companions from the same initial horizon. An empty
+	// slice keeps the legacy single-direction fields authoritative.
+	Directions []Direction
 	// Phase is "single" for one direct plan, "seed" for the three-plan
 	// scaffold call, "expand" for one plan's expansion, or empty for the
 	// legacy single-call contract.
@@ -125,7 +164,11 @@ type Request struct {
 	// the seed call, so the three plans are comparable.
 	Model         string
 	ContextTarget int
-	Progress      func(ProgressEvent)
+	// Current and Instruction are the plan-editor inputs. Phase "revise"
+	// returns one complete revised candidate.
+	Current     *Candidate
+	Instruction string
+	Progress    func(ProgressEvent)
 	// Repair carries a bounded rejection reason on a retry after a parse or
 	// validation failure.
 	Repair string

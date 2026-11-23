@@ -5,9 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tcs76321/athanor/internal/discovery"
 	"github.com/tcs76321/athanor/internal/job"
+	"github.com/tcs76321/athanor/internal/netgrant"
 	"github.com/tcs76321/athanor/internal/planning"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/store"
@@ -90,6 +92,27 @@ func TestFilterSourcesUsesDotBoundary(t *testing.T) {
 	if none := FilterSources([]string{"https://example.com/a"}, []string{}); len(none) != 0 {
 		t.Fatalf("empty allowlist must deny all, got %v", none)
 	}
+}
+
+func TestFilterSourcesForProjectIncludesGrantsAndLocalPaths(t *testing.T) {
+	grants := fakeGrants{list: []netgrant.Grant{{
+		Scheme: "https", Host: "granted.test", PathPrefix: "/feed",
+	}}}
+	got := FilterSourcesForProject(context.Background(), []string{
+		"https://granted.test/feed/today",
+		"https://granted.test/other",
+		"https://blocked.test/a",
+		"note.md",
+	}, []string{}, "p1", grants)
+	if len(got) != 2 || got[0] != "https://granted.test/feed/today" || got[1] != "note.md" {
+		t.Fatalf("filtered = %v, want the granted path and local source", got)
+	}
+}
+
+type fakeGrants struct{ list []netgrant.Grant }
+
+func (f fakeGrants) ActiveForProject(context.Context, string, time.Time) ([]netgrant.Grant, error) {
+	return f.list, nil
 }
 
 func TestApproveDirectDeterministicPlan(t *testing.T) {

@@ -219,6 +219,17 @@ demo. A claim without a proof is either removed or marked as a target.
 | The UI's composite reads are typed and error-returning | ADR-0145 | `internal/readmodel`; `TestProjectCountAndSearch`, `TestNilModelIsEmpty` | **proven** |
 | A persistence write cannot silently discard its error | ADR-0146 | `internal/gate/gate_persistence_errors_test.go`; `TestGatePersistenceErrorsAreChecked` | **proven** |
 
+| A `data` candidate is valid JSON even without a declared schema | ADR-0148 | `internal/verify/format.go` (`data-format`); `TestDataFormatVerifierRequiresJSON`; `TestDataFormatVerifierWithSchema` | proven |
+| A planning preamble is not a deliverable | ADR-0148 | `internal/verify/format.go` (`narration`); `TestNarrationVerifierRejectsOnlyMetaOutput`; `internal/prompt/assemble.go` data contract | proven |
+| Only accepted artifacts can be reviewed | ADR-0148 | `internal/review/review.go`; `migrations/0055_review_guard.sql.sql`; `TestReviewRejectsNonAcceptedArtifact`; `TestArtifactCandidateIsDiagnosticNotDeliverable` | proven |
+| A candidate is never presented as an accepted deliverable | ADR-0148 | `internal/ui/templates.go` candidate branch; `TestArtifactCandidateIsDiagnosticNotDeliverable`; Library filter test | proven |
+| A data task sees its output contract even without a schema | ADR-0148 | `internal/prompt/assemble.go` (`SectionDataContract`); `TestDataContractIsPinnedAndDataOnly` | proven |
+| A selected direction can be composed with up to two companions and the rest queued | ADR-0147 | `internal/discovery` `SelectMany`/`Queue`; `migrations/0056_direction_horizon_backlog.sql.sql`; horizon/backlog tests | proven |
+| A plan can be edited or revised before approval, with immutable history | ADR-0147 | `internal/planning` `Revise`/`SaveRevision`; `migrations/0057_plan_revisions.sql.sql`; `TestValidateRevision`, `TestRevisedPromptCarriesCurrentPlan` | proven |
+| A plan editor revision cannot invent a project intent change without regeneration | ADR-0147 | `internal/intake.SaveIntent` resets directions and plans; `internal/intake` stage tests | proven |
+| A source row is a validated URL or safe local path; a project grant counts as allowed | ADR-0147 | `internal/project/source.go`; `internal/intake/sources.go`; source tests; `sourceStatuses` grant path | proven |
+| Auto refinement shows the resolved editing model | ADR-0147 | `internal/composition/pool.go.AutoAssistChoice`; `GET /ui/assist/models`; app.js auto label | proven |
+
 ## Rule
 
 When a code or behavior change falsifies a row, update the row in the same

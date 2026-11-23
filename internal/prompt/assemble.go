@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/tcs76321/athanor/internal/llm"
+	"github.com/tcs76321/athanor/internal/project"
 )
 
 // runtimePolicy returns the tier-3 (§11.1) phase instructions from §13.1.
@@ -59,6 +60,7 @@ func renderSections(in Input) ([]sectionSpec, error) {
 		{SectionTaskContext, TierTaskCriteria, taskContext(in.Task)},
 		{SectionAcceptanceCriteria, TierTaskCriteria, criteria(in.Criteria)},
 		{SectionDeclaredChecks, TierTaskCriteria, declaredChecksSection(in.Checks)},
+		{SectionDataContract, TierTaskCriteria, dataContractSection(in.Project.Capability)},
 		{SectionDataSchema, TierTaskCriteria, dataSchemaSection(in.DataSchema)},
 		{SectionNotebook, TierTaskCriteria, notebookSection(in.Notebook)},
 		{SectionActiveChunk, TierWorkingSet, activeChunkOrEmpty(in.ActiveChunk)},
@@ -233,6 +235,20 @@ func notebookSection(lines []string) string {
 		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// dataContractSection is the unconditional output contract for a `data`
+// task. It applies with or without an operator schema: the schema is a shape
+// constraint, not the only reason a data artifact must be JSON. It lives in
+// tier 2 beside the schema so the model always sees it.
+func dataContractSection(capability string) string {
+	if capability != project.CapabilityData {
+		return ""
+	}
+	return "DATA OUTPUT CONTRACT (hard requirement)\n" +
+		"Return exactly one JSON value: an object or an array. Do not return prose, " +
+		"planning narration, tool commentary, markdown fences, or an explanation. " +
+		"If a schema is present, the value must validate against it."
 }
 
 // dataSchemaSection renders the operator's JSON Schema as a hard requirement.

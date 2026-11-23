@@ -146,6 +146,59 @@ func ValidateExpanded(c Candidate, seed Seed) (Candidate, error) {
 	return c, nil
 }
 
+// ValidateRevision validates a manually edited or assistant-revised plan. It
+// allows 2–10 tasks and does not require a stance, but keeps the executable
+// contract: unique keys, valid capabilities, criteria, and an acyclic graph.
+func ValidateRevision(c Candidate) (Candidate, error) {
+	if strings.TrimSpace(c.Title) == "" || strings.TrimSpace(c.Summary) == "" {
+		return Candidate{}, fmt.Errorf("planning: a revision needs a title and summary")
+	}
+	if len(c.Tasks) < 2 || len(c.Tasks) > 10 {
+		return Candidate{}, fmt.Errorf("planning: a revision has %d tasks (want 2–10)", len(c.Tasks))
+	}
+	keys := map[string]bool{}
+	for i := range c.Tasks {
+		t := &c.Tasks[i]
+		t.Key = strings.TrimSpace(t.Key)
+		if t.Key == "" {
+			t.Key = fmt.Sprintf("task-%d", i+1)
+		}
+		if keys[t.Key] {
+			return Candidate{}, fmt.Errorf("planning: duplicate task key %q", t.Key)
+		}
+		keys[t.Key] = true
+		if strings.TrimSpace(t.Title) == "" || strings.TrimSpace(t.Description) == "" {
+			return Candidate{}, fmt.Errorf("planning: task %q has an empty title or description", t.Key)
+		}
+		if !project.ValidCapability(t.Capability) {
+			return Candidate{}, fmt.Errorf("planning: task %q has invalid capability %q", t.Key, t.Capability)
+		}
+		if len(t.Criteria) == 0 {
+			return Candidate{}, fmt.Errorf("planning: task %q has no acceptance criterion", t.Key)
+		}
+	}
+	for i := range c.Tasks {
+		for _, dep := range c.Tasks[i].DependsOn {
+			if !keys[dep] {
+				return Candidate{}, fmt.Errorf("planning: task %q depends on unknown key %q", c.Tasks[i].Key, dep)
+			}
+			if dep == c.Tasks[i].Key {
+				return Candidate{}, fmt.Errorf("planning: task %q depends on itself", dep)
+			}
+		}
+	}
+	if err := validateAcyclic(c.Tasks); err != nil {
+		return Candidate{}, err
+	}
+	if c.Risks == nil {
+		c.Risks = []string{}
+	}
+	if c.Assumptions == nil {
+		c.Assumptions = []string{}
+	}
+	return c, nil
+}
+
 func validateAcyclic(tasks []Task) error {
 	state := map[string]int{} // 0 unvisited, 1 visiting, 2 done
 	byKey := map[string]Task{}

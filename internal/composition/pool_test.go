@@ -105,6 +105,22 @@ func TestChoosePrefersSmallerModelBeforeMeasurement(t *testing.T) {
 	}
 }
 
+func TestAutoAssistChoiceUsesScoresThenSmallest(t *testing.T) {
+	p := New(nil)
+	p.Upsert(ModelInfo{Name: "large", ContextTarget: 32768, SizeBytes: 9 << 30})
+	p.Upsert(ModelInfo{Name: "small", ContextTarget: 32768, SizeBytes: 2 << 30})
+	got, ok := p.AutoAssistChoice()
+	if !ok || got.Model != "small" || got.Reason == "" {
+		t.Fatalf("unmeasured auto = %+v, want small with a reason", got)
+	}
+	p.SetMeasured("large", string(CapabilityInstruction), 9, 10)
+	p.SetMeasured("small", string(CapabilityInstruction), 2, 10)
+	got, ok = p.AutoAssistChoice()
+	if !ok || got.Model != "large" {
+		t.Fatalf("measured auto = %+v, want the higher-scoring large model", got)
+	}
+}
+
 func TestResidentModelWinsANearTie(t *testing.T) {
 	p := New(nil)
 	p.Upsert(ModelInfo{Name: "alpha", ContextTarget: 32768, SizeBytes: 2 << 30})

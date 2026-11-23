@@ -10,6 +10,31 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Intake authoring, Plan Studio, and artifact integrity (2026-11-22)
+
+- **The guided intake is the canonical New project flow.** The goal field's
+  refine/revert/model controls moved above the field, sources are a validated
+  URL/local-path row editor, and the top-bar action opens the form rather than
+  the separate conversation path. Auto now names the model it will use.
+- **Directions have a horizon and can be composed or queued.** Discovery asks
+  for 4–6 first-slice directions, separates `initial` from `later`, supports a
+  lead plus up to two companions, and stores unselected directions in a project
+  backlog. Migration 0056; ADR-0147.
+- **Plan Studio keeps every plan and every revision.** Plans remain visible as
+  cards, the selected plan is editable task-by-task, per-field Refine covers
+  plan/task fields, a bounded plan editor proposes revisions, and approval
+  targets a revision. Migration 0057; ADR-0147.
+- **Project intent is editable from the studio.** Goal, name, repository,
+  limits, and sources use the same validated editors; changing goal, limits, or
+  sources clears stale directions and plans.
+- **Artifact candidates are no longer deliverables.** A hard `data-format`
+  verifier requires JSON even without a schema, a narrow narration guard rejects
+  planning preambles, candidates show their job state and evaluation instead of
+  “How to use it”, and only accepted artifacts can be reviewed. Migration 0055;
+  ADR-0148.
+- **The Library defaults to accepted deliverables** with Candidates, Rejected,
+  and All filters; the project page has the same split.
+
 ### Project intake: limits editor and refine-model control (2026-11-22)
 
 - **Project intake is two-column and one valid form.** The stepper moved to a

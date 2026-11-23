@@ -586,6 +586,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		Discovery: discoverySvc, Planning: planningSvc,
 		Scheduler: sched, Enqueuer: eng, Events: st,
 		SourceAllowList: append([]string{}, cfg.Network.AllowList...),
+		SourceGrants:    netgrantRepo,
 		DAGLimits: dag.Limits{
 			MaxTasks:     cfg.Execution.DAGMaxTasks,
 			MaxDepth:     cfg.Execution.DAGMaxDepth,

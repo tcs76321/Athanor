@@ -34,6 +34,26 @@ type discoveryResetter interface {
 	Reset(ctx context.Context, projectID string) error
 }
 
+// discoveryMulti is the optional multi-direction surface.
+type discoveryMulti interface {
+	SelectMany(ctx context.Context, projectID string, optionIDs []string, mode string) error
+	Queue(ctx context.Context, projectID, optionID string) (discovery.BacklogItem, error)
+	Backlog(ctx context.Context, projectID string) ([]discovery.BacklogItem, error)
+}
+
+type planningResetter interface {
+	Reset(ctx context.Context, projectID string) error
+}
+
+// planningEditor is the optional Plan Studio surface.
+type planningEditor interface {
+	Revise(ctx context.Context, projectID, candidateID, instruction string, req planning.Request) (planning.Revision, error)
+	Revisions(ctx context.Context, candidateID string) ([]planning.Revision, error)
+	Messages(ctx context.Context, candidateID string) ([]planning.EditMessage, error)
+	ApplyRevision(ctx context.Context, projectID, revisionID string) (planning.Revision, error)
+	SaveRevision(ctx context.Context, projectID, candidateID string, c planning.Candidate) (planning.Revision, error)
+}
+
 // Planning is the plan-generation surface. Satisfied by *planning.Service.
 type Planning interface {
 	Generate(ctx context.Context, projectID, optionID string, req planning.Request) (planning.Session, error)
@@ -64,6 +84,9 @@ type Deps struct {
 	// SourceAllowList is the gateway allowlist. Nil means no filtering
 	// (tests); production always supplies it, including an empty list.
 	SourceAllowList []string
+	// SourceGrants is the project-scoped egress-grant surface. nil keeps the
+	// global allowlist as the only source decision.
+	SourceGrants SourceGrants
 	// WaitForIndex is optional. The UI uses it to wait for the bounded
 	// repository pre-index before the first approved job starts.
 	WaitForIndex func(ctx context.Context, p project.Project) error
@@ -97,6 +120,11 @@ func (s *Service) SetWaitForIndex(fn func(context.Context, project.Project) erro
 // ErrAlreadyApproved reports a second approval of an approved project.
 var ErrAlreadyApproved = errors.New("project already has an approved plan")
 
+// allowedSources applies both the global allowlist and active project grants.
+func (s *Service) allowedSources(ctx context.Context, projectID string, sources []string) []string {
+	return FilterSourcesForProject(ctx, sources, s.deps.SourceAllowList, projectID, s.deps.SourceGrants)
+}
+
 // SaveIntent replaces the project's intent and context. It resets a stale
 // direction portfolio when the goal or boundaries changed.
 func (s *Service) SaveIntent(ctx context.Context, projectID string, in project.Intent) (project.Project, error) {
@@ -113,6 +141,11 @@ func (s *Service) SaveIntent(ctx context.Context, projectID string, in project.I
 		if resetter, ok := s.deps.Discovery.(discoveryResetter); ok {
 			if err := resetter.Reset(ctx, projectID); err != nil {
 				slog.Warn("intake: clearing stale directions after intent change", "project", projectID, "err", err)
+			}
+		}
+		if resetter, ok := s.deps.Planning.(planningResetter); ok {
+			if err := resetter.Reset(ctx, projectID); err != nil {
+				slog.Warn("intake: clearing stale plans after intent change", "project", projectID, "err", err)
 			}
 		}
 	}
@@ -156,7 +189,7 @@ func (s *Service) StartDirections(ctx context.Context, projectID string) error {
 		"onramp": p.OnRamp, "sources": len(p.Sources),
 	})
 	req := discovery.Request{
-		Goal: p.Goal, Boundaries: p.Boundaries, Sources: FilterSources(p.Sources, s.deps.SourceAllowList), Count: 10,
+		Goal: p.Goal, Boundaries: p.Boundaries, Sources: s.allowedSources(ctx, projectID, p.Sources), Count: 6,
 		Progress: func(ev discovery.ProgressEvent) { s.reportRun(projectID, ev) },
 	}
 	go func() {
@@ -178,11 +211,15 @@ func (s *Service) StartPlans(ctx context.Context, projectID, mode string) error 
 	if err != nil {
 		return err
 	}
-	option, _, err := s.selectedDirection(ctx, projectID)
-	if err != nil {
-		return err
+	var options []discovery.Option
+	if s.deps.Discovery != nil {
+		sess, hasSess, serr := s.deps.Discovery.Get(ctx, projectID)
+		if serr != nil {
+			return serr
+		}
+		options = selectedOptions(sess, hasSess)
 	}
-	if p.OnRamp != project.OnRampDirect && option == nil {
+	if p.OnRamp != project.OnRampDirect && len(options) == 0 {
 		return fmt.Errorf("choose a direction first")
 	}
 	s.mu.Lock()
@@ -202,21 +239,28 @@ func (s *Service) StartPlans(ctx context.Context, projectID, mode string) error 
 	s.mu.Unlock()
 
 	req := planning.Request{
-		Goal: p.Goal, Boundaries: p.Boundaries, Sources: FilterSources(p.Sources, s.deps.SourceAllowList),
+		Goal: p.Goal, Boundaries: p.Boundaries, Sources: s.allowedSources(ctx, projectID, p.Sources),
 		Progress: func(ev planning.ProgressEvent) { s.reportPlan(projectID, ev) },
 	}
 	optionID := "direct"
-	if option != nil {
-		optionID = option.ID
-		req.OptionTitle = option.Title
-		req.Outcome = option.Outcome
-		req.Method = option.Method
-		req.Check = option.Check
-		req.Scope = option.Scope
+	if len(options) > 0 {
+		optionID = options[0].ID
+		req.OptionTitle = options[0].Title
+		req.Outcome = options[0].Outcome
+		req.Method = options[0].Method
+		req.Check = options[0].Check
+		req.Scope = options[0].Scope
+		for _, o := range options {
+			req.Directions = append(req.Directions, planning.Direction{
+				Title: o.Title, Outcome: o.Outcome, Method: o.Method,
+				Check: o.Check, Scope: o.Scope, FirstSlice: o.FirstSlice,
+			})
+		}
 	}
+	compose := len(options) > 1
 	s.audit(ctx, projectID, "plan_started", map[string]any{
-		"mode":   map[bool]string{true: "single", false: "portfolio"}[single],
-		"option": optionID,
+		"mode":    map[bool]string{true: "single", false: "portfolio"}[single],
+		"compose": compose, "option": optionID, "options": len(options),
 	})
 	go func() {
 		defer cancel()
@@ -229,6 +273,43 @@ func (s *Service) StartPlans(ctx context.Context, projectID, mode string) error 
 		}
 		s.finishPlanRun(projectID, len(sess.Candidates), genErr)
 	}()
+	return nil
+}
+
+// SelectDirections records a lead direction and optional compose companions.
+func (s *Service) SelectDirections(ctx context.Context, projectID string, optionIDs []string, mode string) error {
+	multi, ok := s.deps.Discovery.(discoveryMulti)
+	if !ok {
+		if len(optionIDs) != 1 {
+			return fmt.Errorf("this intake implementation supports one direction at a time")
+		}
+		return s.SelectDirection(ctx, projectID, optionIDs[0])
+	}
+	if len(optionIDs) == 0 {
+		return fmt.Errorf("choose at least one direction")
+	}
+	if len(optionIDs) > 3 {
+		return fmt.Errorf("select at most three directions")
+	}
+	if err := multi.SelectMany(ctx, projectID, optionIDs, mode); err != nil {
+		return err
+	}
+	s.audit(ctx, projectID, "directions_selected", map[string]any{
+		"options": optionIDs, "mode": mode,
+	})
+	return nil
+}
+
+// QueueDirection copies one direction into the project backlog.
+func (s *Service) QueueDirection(ctx context.Context, projectID, optionID string) error {
+	multi, ok := s.deps.Discovery.(discoveryMulti)
+	if !ok {
+		return fmt.Errorf("queueing directions is not configured")
+	}
+	if _, err := multi.Queue(ctx, projectID, optionID); err != nil {
+		return err
+	}
+	s.audit(ctx, projectID, "direction_queued", map[string]any{"option": optionID})
 	return nil
 }
 
@@ -257,6 +338,73 @@ func (s *Service) SelectPlan(ctx context.Context, projectID, candidateID string)
 	return nil
 }
 
+// RevisePlan runs one plan-editor turn for a candidate.
+func (s *Service) RevisePlan(ctx context.Context, projectID, candidateID, instruction string) (planning.Revision, error) {
+	ed, ok := s.deps.Planning.(planningEditor)
+	if !ok {
+		return planning.Revision{}, fmt.Errorf("plan editing is not configured")
+	}
+	p, err := s.deps.Projects.Get(ctx, projectID)
+	if err != nil {
+		return planning.Revision{}, err
+	}
+	req := planning.Request{
+		Goal: p.Goal, Boundaries: p.Boundaries,
+		Sources: s.allowedSources(ctx, projectID, p.Sources),
+	}
+	rev, err := ed.Revise(ctx, projectID, candidateID, instruction, req)
+	if err != nil {
+		return planning.Revision{}, err
+	}
+	s.audit(ctx, projectID, "plan_revised", map[string]any{"candidate": candidateID, "revision": rev.ID})
+	return rev, nil
+}
+
+// PlanRevisions lists a candidate's revision history.
+func (s *Service) PlanRevisions(ctx context.Context, candidateID string) ([]planning.Revision, error) {
+	ed, ok := s.deps.Planning.(planningEditor)
+	if !ok {
+		return nil, fmt.Errorf("plan editing is not configured")
+	}
+	return ed.Revisions(ctx, candidateID)
+}
+
+// PlanMessages lists a candidate's editor conversation.
+func (s *Service) PlanMessages(ctx context.Context, candidateID string) ([]planning.EditMessage, error) {
+	ed, ok := s.deps.Planning.(planningEditor)
+	if !ok {
+		return nil, nil
+	}
+	return ed.Messages(ctx, candidateID)
+}
+
+// SavePlanRevision stores a manual plan edit as a new revision.
+func (s *Service) SavePlanRevision(ctx context.Context, projectID, candidateID string, c planning.Candidate) error {
+	ed, ok := s.deps.Planning.(planningEditor)
+	if !ok {
+		return fmt.Errorf("plan editing is not configured")
+	}
+	rev, err := ed.SaveRevision(ctx, projectID, candidateID, c)
+	if err != nil {
+		return err
+	}
+	s.audit(ctx, projectID, "plan_revision_saved", map[string]any{"candidate": candidateID, "revision": rev.ID})
+	return nil
+}
+
+// ApplyPlanRevision makes an existing revision the working plan.
+func (s *Service) ApplyPlanRevision(ctx context.Context, projectID, revisionID string) error {
+	ed, ok := s.deps.Planning.(planningEditor)
+	if !ok {
+		return fmt.Errorf("plan editing is not configured")
+	}
+	if _, err := ed.ApplyRevision(ctx, projectID, revisionID); err != nil {
+		return err
+	}
+	s.audit(ctx, projectID, "plan_revision_applied", map[string]any{"revision": revisionID})
+	return nil
+}
+
 // ApproveResult is the approved plan's execution graph.
 type ApproveResult struct {
 	GoalID  string
@@ -275,7 +423,7 @@ func (s *Service) Approve(ctx context.Context, projectID, candidateID string) (A
 	if err != nil {
 		return ApproveResult{}, err
 	}
-	p.Sources = FilterSources(p.Sources, s.deps.SourceAllowList)
+	p.Sources = s.allowedSources(ctx, projectID, p.Sources)
 	if p.ApprovedPlanID != "" {
 		return ApproveResult{}, ErrAlreadyApproved
 	}
@@ -324,7 +472,7 @@ func (s *Service) Approve(ctx context.Context, projectID, candidateID string) (A
 		return ApproveResult{}, fmt.Errorf("the plan is not a valid task graph: %w", err)
 	}
 	if len(specs) > 0 {
-		allowed := FilterSources(p.Sources, s.deps.SourceAllowList)
+		allowed := s.allowedSources(ctx, projectID, p.Sources)
 		if len(allowed) > 0 {
 			specs[0].Description += " Allowed sources (fetch only these): " + strings.Join(allowed, " ")
 			specs[0].AllowedTools = withSourceAccess(specs[0].Capability, specs[0].AllowedTools)

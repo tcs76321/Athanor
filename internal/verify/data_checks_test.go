@@ -72,8 +72,8 @@ func TestDataChecksAndSchemaBothApply(t *testing.T) {
 	if !res.HardDecisive() || !res.HardPassed {
 		t.Fatalf("schema+checks rejected a valid array: %+v", res)
 	}
-	if len(res.Verifiers) != 2 {
-		t.Errorf("verifiers = %v, want json-schema and data-checks", res.Verifiers)
+	if len(res.Verifiers) != 3 {
+		t.Errorf("verifiers = %v, want json-schema, data-format, and data-checks", res.Verifiers)
 	}
 }
 
@@ -84,8 +84,8 @@ func TestDataChecksUnappliedWithoutChecks(t *testing.T) {
 			t.Fatalf("data-checks applied without a declared check: %+v", res)
 		}
 	}
-	if res.HardDecisive() {
-		t.Errorf("hard verifier applied without a schema or checks: %+v", res)
+	if !res.HardDecisive() || !res.HardPassed {
+		t.Errorf("data-format must still apply without a schema or checks: %+v", res)
 	}
 }
 

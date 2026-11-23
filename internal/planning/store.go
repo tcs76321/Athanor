@@ -228,6 +228,36 @@ func (s *Store) Fail(ctx context.Context, sessionID, msg string) {
 	}
 }
 
+// Reset removes a project's planning sessions and candidates. It is used when
+// the project intent changes: a plan generated for an older goal must never be
+// shown as approvable.
+func (s *Store) Reset(ctx context.Context, projectID string) error {
+	tx, err := s.db.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM plan_edit_messages
+		 WHERE session_id IN (SELECT id FROM plan_sessions WHERE project_id = ?)`, projectID); err != nil {
+		return fmt.Errorf("planning: deleting edit messages: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM plan_revisions
+		 WHERE session_id IN (SELECT id FROM plan_sessions WHERE project_id = ?)`, projectID); err != nil {
+		return fmt.Errorf("planning: deleting revisions: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM plan_candidates
+		 WHERE session_id IN (SELECT id FROM plan_sessions WHERE project_id = ?)`, projectID); err != nil {
+		return fmt.Errorf("planning: deleting candidates: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM plan_sessions WHERE project_id = ?`, projectID); err != nil {
+		return fmt.Errorf("planning: deleting sessions: %w", err)
+	}
+	return tx.Commit()
+}
+
 func (s *Store) Get(ctx context.Context, projectID string) (Session, bool, error) {
 	var id string
 	err := s.db.DB().QueryRowContext(ctx, `
@@ -251,12 +281,12 @@ func (s *Store) getByID(ctx context.Context, sessionID string) (Session, bool, e
 	err := s.db.DB().QueryRowContext(ctx, `
 		SELECT id, project_id, option_id, status, error, stop_reason, stage, model,
 		       prompt_bytes, response_bytes, tail, total_tokens, expanded_count,
-		       heartbeat_at, selected_index, created_at, updated_at
+		       heartbeat_at, selected_index, selected_revision_id, created_at, updated_at
 		FROM plan_sessions WHERE id = ?`, sessionID).
 		Scan(&sess.ID, &sess.ProjectID, &sess.OptionID, &sess.Status, &sess.Error,
 			&sess.StopReason, &sess.Stage, &sess.Model, &sess.PromptBytes, &sess.ResponseBytes,
 			&sess.Tail, &sess.TotalTokens, &sess.ExpandedCount, &heartbeat,
-			&sess.SelectedIndex, &created, &updated)
+			&sess.SelectedIndex, &sess.SelectedRevisionID, &created, &updated)
 	if err == sql.ErrNoRows {
 		return Session{}, false, nil
 	}
@@ -348,4 +378,148 @@ func (s *Store) SelectByID(ctx context.Context, projectID, candidateID string) e
 	_, err = s.db.DB().ExecContext(ctx,
 		`UPDATE plan_sessions SET selected_index = ? WHERE id = ?`, index, sess.ID)
 	return err
+}
+
+// SaveRevision persists an immutable plan snapshot and applies it to the
+// candidate's working copy. Approval still targets the revision id.
+func (s *Store) SaveRevision(ctx context.Context, sessionID, candidateID, parentID, author, instruction, model string, c Candidate) (Revision, error) {
+	id := ids.New()
+	tasks, _ := json.Marshal(c.Tasks)
+	risks, _ := json.Marshal(c.Risks)
+	assumptions, _ := json.Marshal(c.Assumptions)
+	tx, err := s.db.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return Revision{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO plan_revisions
+			(id, session_id, candidate_id, parent_revision_id, author, instruction, model,
+			 title, summary, tasks_json, risks_json, assumptions_json)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		id, sessionID, candidateID, parentID, author, instruction, model,
+		c.Title, c.Summary, string(tasks), string(risks), string(assumptions)); err != nil {
+		return Revision{}, fmt.Errorf("planning: saving revision: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE plan_candidates SET title = ?, summary = ?, tasks_json = ?, risks_json = ?, assumptions_json = ?, status = 'ready', error = ''
+		 WHERE id = ? AND session_id = ?`,
+		c.Title, c.Summary, string(tasks), string(risks), string(assumptions), candidateID, sessionID); err != nil {
+		return Revision{}, fmt.Errorf("planning: applying revision: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE plan_sessions SET selected_revision_id = ? WHERE id = ?`, id, sessionID); err != nil {
+		return Revision{}, fmt.Errorf("planning: selecting revision: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Revision{}, err
+	}
+	return Revision{ID: id, SessionID: sessionID, CandidateID: candidateID,
+		ParentRevisionID: parentID, Author: author, Instruction: instruction, Model: model,
+		Title: c.Title, Summary: c.Summary, Tasks: c.Tasks, Risks: c.Risks,
+		Assumptions: c.Assumptions, CreatedAt: time.Now()}, nil
+}
+
+// ListRevisions returns a candidate's revision history, newest first.
+func (s *Store) ListRevisions(ctx context.Context, candidateID string) ([]Revision, error) {
+	rows, err := s.db.DB().QueryContext(ctx, `
+		SELECT id, session_id, candidate_id, parent_revision_id, author, instruction, model,
+		       title, summary, tasks_json, risks_json, assumptions_json, created_at
+		  FROM plan_revisions WHERE candidate_id = ? ORDER BY created_at DESC, id DESC`, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Revision
+	for rows.Next() {
+		var r Revision
+		var tasks, risks, assumptions, created string
+		if err := rows.Scan(&r.ID, &r.SessionID, &r.CandidateID, &r.ParentRevisionID,
+			&r.Author, &r.Instruction, &r.Model, &r.Title, &r.Summary,
+			&tasks, &risks, &assumptions, &created); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(tasks), &r.Tasks)
+		_ = json.Unmarshal([]byte(risks), &r.Risks)
+		_ = json.Unmarshal([]byte(assumptions), &r.Assumptions)
+		r.CreatedAt, _ = time.Parse(time.RFC3339, created)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// Revision loads one revision.
+func (s *Store) Revision(ctx context.Context, id string) (Revision, error) {
+	var r Revision
+	var tasks, risks, assumptions, created string
+	err := s.db.DB().QueryRowContext(ctx, `
+		SELECT id, session_id, candidate_id, parent_revision_id, author, instruction, model,
+		       title, summary, tasks_json, risks_json, assumptions_json, created_at
+		  FROM plan_revisions WHERE id = ?`, id).
+		Scan(&r.ID, &r.SessionID, &r.CandidateID, &r.ParentRevisionID,
+			&r.Author, &r.Instruction, &r.Model, &r.Title, &r.Summary,
+			&tasks, &risks, &assumptions, &created)
+	if err != nil {
+		return Revision{}, err
+	}
+	_ = json.Unmarshal([]byte(tasks), &r.Tasks)
+	_ = json.Unmarshal([]byte(risks), &r.Risks)
+	_ = json.Unmarshal([]byte(assumptions), &r.Assumptions)
+	r.CreatedAt, _ = time.Parse(time.RFC3339, created)
+	return r, nil
+}
+
+// SetWorkingRevision applies a prior revision to the candidate without
+// creating another history row.
+func (s *Store) SetWorkingRevision(ctx context.Context, sessionID, candidateID string, r Revision) error {
+	tasks, _ := json.Marshal(r.Tasks)
+	risks, _ := json.Marshal(r.Risks)
+	assumptions, _ := json.Marshal(r.Assumptions)
+	tx, err := s.db.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE plan_candidates SET title = ?, summary = ?, tasks_json = ?, risks_json = ?, assumptions_json = ?, status = 'ready', error = ''
+		 WHERE id = ? AND session_id = ?`,
+		r.Title, r.Summary, string(tasks), string(risks), string(assumptions), candidateID, sessionID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE plan_sessions SET selected_revision_id = ? WHERE id = ?`, r.ID, sessionID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// AddMessage appends one plan-editor turn.
+func (s *Store) AddMessage(ctx context.Context, sessionID, candidateID, role, content, proposed string) error {
+	_, err := s.db.DB().ExecContext(ctx, `
+		INSERT INTO plan_edit_messages (id, session_id, candidate_id, role, content, proposed_revision_id)
+		VALUES (?,?,?,?,?,?)`, ids.New(), sessionID, candidateID, role, content, proposed)
+	return err
+}
+
+// Messages lists the plan-editor conversation oldest first.
+func (s *Store) Messages(ctx context.Context, candidateID string) ([]EditMessage, error) {
+	rows, err := s.db.DB().QueryContext(ctx, `
+		SELECT id, session_id, candidate_id, role, content, proposed_revision_id, created_at
+		  FROM plan_edit_messages WHERE candidate_id = ? ORDER BY created_at, id`, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []EditMessage
+	for rows.Next() {
+		var m EditMessage
+		var created string
+		if err := rows.Scan(&m.ID, &m.SessionID, &m.CandidateID, &m.Role, &m.Content,
+			&m.ProposedRevisionID, &created); err != nil {
+			return nil, err
+		}
+		m.CreatedAt, _ = time.Parse(time.RFC3339, created)
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }

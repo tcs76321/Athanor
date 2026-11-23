@@ -34,6 +34,7 @@ const (
 	SectionTaskContext            = "task_context"
 	SectionAcceptanceCriteria     = "acceptance_criteria"
 	SectionDeclaredChecks         = "declared_checks"
+	SectionDataContract           = "data_contract"
 	SectionDataSchema             = "data_schema"
 	SectionNotebook               = "notebook"
 	SectionActiveChunk            = "active_chunk"
@@ -75,7 +76,9 @@ const securityAndTools = `CONTAINMENT RULES (non-negotiable):
   read or write files, or access the network.
 - If a task cannot be completed by reasoning and writing alone, state what
   is missing instead of pretending to act.
-- Never claim to have taken an action you did not take.`
+- Never claim to have taken an action you did not take.
+- Return the requested artifact itself. Do not emit planning narration,
+  tool commentary, or a description of what you are about to do.`
 
 // Project is the §11.2 section-4 input (project context).
 type Project struct {

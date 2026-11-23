@@ -708,6 +708,12 @@ func TestMultiFileArtifactShowsFilesAndBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := fx.ui.deps.Artifacts.SetStatus(ctx, art.ID, artifact.StatusCandidate); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.ui.deps.Artifacts.SetStatus(ctx, art.ID, artifact.StatusAccepted); err != nil {
+		t.Fatal(err)
+	}
 	if err := fx.ui.deps.Artifacts.SetGitCommit(ctx, art.ID, "abc123"); err != nil {
 		t.Fatal(err)
 	}
@@ -1401,10 +1407,44 @@ func TestCreateGoalFromUI(t *testing.T) {
 	}
 }
 
+// TestArtifactCandidateIsDiagnosticNotDeliverable pins the candidate
+// presentation and the review guard for non-accepted artifacts.
+func TestArtifactCandidateIsDiagnosticNotDeliverable(t *testing.T) {
+	fx := setup(t)
+	status, body := get(t, fx.ts.URL+"/ui/artifacts/"+fx.artifact.ID)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", status)
+	}
+	for _, want := range []string{"Candidate, not a deliverable", "Only accepted deliverables can be reviewed", "Why this exists"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("candidate page missing %q", want)
+		}
+	}
+	if strings.Contains(body, "How to use it") {
+		t.Error("candidate page presented a deliverable 'How to use it' block")
+	}
+	if strings.Contains(body, `name="score"`) {
+		t.Error("candidate page offered a human review form")
+	}
+	resp := postFormNoRedirect(t, fx.ts.URL+"/ui/artifacts/"+fx.artifact.ID+"/review",
+		url.Values{"score": {"1"}, "accepted": {"1"}})
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("draft review status = %d, want 400", resp.StatusCode)
+	}
+}
+
 // TestArtifactView proves the human can read the accepted bytes, not just the
 // status and diff.
 func TestArtifactView(t *testing.T) {
 	fx := setup(t)
+	ctx := context.Background()
+	if err := fx.ui.deps.Artifacts.SetStatus(ctx, fx.artifact.ID, artifact.StatusCandidate); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.ui.deps.Artifacts.SetStatus(ctx, fx.artifact.ID, artifact.StatusAccepted); err != nil {
+		t.Fatal(err)
+	}
 	status, body := get(t, fx.ts.URL+"/ui/artifacts/"+fx.artifact.ID)
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want 200", status)

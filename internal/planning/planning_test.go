@@ -401,3 +401,33 @@ func TestBuildPromptIncludesDirectionConstraintsAndRules(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateRevision(t *testing.T) {
+	c := Candidate{Title: "MVP", Summary: "A small plan.", Tasks: []Task{
+		{Key: "a", Title: "A", Description: "do a", Capability: "text", Criteria: []string{"a exists"}},
+		{Key: "b", Title: "B", Description: "do b", Capability: "text", Criteria: []string{"b exists"}, DependsOn: []string{"a"}},
+	}}
+	if _, err := ValidateRevision(c); err != nil {
+		t.Fatalf("valid revision rejected: %v", err)
+	}
+	c.Tasks[1].DependsOn = []string{"missing"}
+	if _, err := ValidateRevision(c); err == nil {
+		t.Fatal("unknown dependency accepted")
+	}
+	c = Candidate{Title: "MVP", Summary: "A small plan.", Tasks: []Task{
+		{Key: "a", Title: "A", Description: "do a", Capability: "text", Criteria: []string{"a exists"}},
+	}}
+	if _, err := ValidateRevision(c); err == nil {
+		t.Fatal("one-task revision accepted")
+	}
+}
+
+func TestRevisedPromptCarriesCurrentPlan(t *testing.T) {
+	c := Candidate{Title: "Tiny", Summary: "One slice.", Tasks: []Task{{Key: "a", Title: "A", Description: "do a", Capability: "text", Criteria: []string{"a exists"}}}}
+	got := BuildPrompt(Request{Phase: "revise", Goal: "goal", Current: &c, Instruction: "make it smaller"})
+	for _, want := range []string{"plan editor", "make it smaller", `"title":"Tiny"`, "Return ONLY one JSON object"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("revise prompt missing %q:\n%s", want, got)
+		}
+	}
+}

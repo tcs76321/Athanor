@@ -20,35 +20,6 @@ type assistGenerator struct {
 	fallback llm.Persona
 }
 
-func poolHasScores(p *composition.Pool) bool {
-	if p == nil {
-		return false
-	}
-	for _, prof := range p.Profiles() {
-		if len(prof.Scores) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// smallestUsableProfile picks the least expensive installed pool model before
-// qualification scores exist. It skips models the pool already marked unusable
-// or too large.
-func smallestUsableProfile(p *composition.Pool) (composition.Profile, bool) {
-	var best composition.Profile
-	found := false
-	for _, prof := range p.Profiles() {
-		if prof.Name == "" || prof.Unusable || prof.TooLarge {
-			continue
-		}
-		if !found || prof.SizeBytes < best.SizeBytes {
-			best, found = prof, true
-		}
-	}
-	return best, found
-}
-
 func (g *assistGenerator) Generate(ctx context.Context, system, user string) (string, error) {
 	return g.GenerateModel(ctx, system, user, "")
 }
@@ -65,28 +36,12 @@ func (g *assistGenerator) GenerateModel(ctx context.Context, system, user, reque
 		model = g.fallback.Model
 		family = g.fallback.Family
 		// The pool is authoritative when it has measurements. Before scores
-		// exist, the large-model tie-break can pick a 30B model that is slow and
-		// weak at strict JSON, so use the smallest usable pool model instead.
-		// This also avoids the configured tall model on a fresh install where
-		// that model was never pulled. A pool model is installed by definition.
+		// exist, the shared resolver uses the smallest usable installed model.
 		if g.selector != nil && g.selector.Pool != nil {
-			pool := g.selector.Pool
-			switch {
-			case poolHasScores(pool):
-				if c, ok := pool.Choose(composition.Request{
-					Phase: "assist", Capability: composition.CapabilityInstruction,
-					Stance: composition.StanceSynthesize, MinContext: 8192, PreferQuality: true,
-				}); ok && c.Model != "" {
-					model = c.Model
-					family = c.Family
-					contextTarget = c.ContextTarget
-				}
-			default:
-				if p, ok := smallestUsableProfile(pool); ok {
-					model = p.Name
-					family = p.Family
-					contextTarget = p.ContextTarget
-				}
+			if c, ok := g.selector.Pool.AutoAssistChoice(); ok {
+				model = c.Model
+				family = c.Family
+				contextTarget = c.ContextTarget
 			}
 		}
 	}

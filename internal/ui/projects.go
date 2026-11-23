@@ -70,6 +70,7 @@ func (u *UI) handleProjects(w http.ResponseWriter, r *http.Request) {
 func (u *UI) handleNewProject(w http.ResponseWriter, r *http.Request) {
 	u.render(w, "New project", newProjectBody, map[string]any{
 		"Start": true, "LimitsEditor": limitsEditor(""),
+		"SourcesEditor": sourceEditorView{},
 	})
 }
 
@@ -86,13 +87,15 @@ func (u *UI) handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 	goal := strings.TrimSpace(r.FormValue("goal"))
 	repo := strings.TrimSpace(r.FormValue("repository_path"))
 	boundaries := formBoundaries(r)
-	sources := splitCriteria(r.FormValue("sources"))
+	sources := formSources(r)
+	sourceStatuses := u.sourceStatusesForConfig(sources)
 	onRamp := strings.TrimSpace(r.FormValue("onramp"))
 
 	values := map[string]any{
 		"Name": name, "Goal": goal, "RepositoryPath": repo,
 		"Boundaries": boundaries, "Sources": r.FormValue("sources"), "OnRamp": onRamp,
-		"LimitsEditor": limitsEditor(boundaries),
+		"LimitsEditor":  limitsEditor(boundaries),
+		"SourcesEditor": sourceEditorView{Sources: sourceStatuses},
 	}
 	if goal == "" {
 		values["Error"] = "a goal is required"
@@ -147,6 +150,20 @@ func (u *UI) handleProject(w http.ResponseWriter, r *http.Request) {
 		u.fail(w, err)
 		return
 	}
+	artFilter := r.URL.Query().Get("artifacts")
+	if artFilter == "" {
+		artFilter = "deliverables"
+	}
+	artsTotal := len(arts)
+	if artFilter != "all" {
+		kept := make([]artifact.Artifact, 0, len(arts))
+		for _, a := range arts {
+			if a.Status == artifact.StatusAccepted || a.Status == artifact.StatusSuperseded {
+				kept = append(kept, a)
+			}
+		}
+		arts = kept
+	}
 	corr, err := u.deps.Corrections.ListByProject(ctx, p.ID)
 	if err != nil {
 		u.fail(w, err)
@@ -164,7 +181,6 @@ func (u *UI) handleProject(w http.ResponseWriter, r *http.Request) {
 	}
 	const maxProjectJobs = 20
 	const maxProjectRows = 100
-	artsTotal := len(arts)
 	if len(arts) > maxProjectRows {
 		arts = arts[:maxProjectRows]
 	}
@@ -194,9 +210,11 @@ func (u *UI) handleProject(w http.ResponseWriter, r *http.Request) {
 	u.render(w, "Project "+p.Name, projectBody, map[string]any{
 		"Project": p, "Artifacts": arts, "Corrections": corr, "Work": work,
 		"ArtifactsTotal": artsTotal, "CorrectionsTotal": corrTotal,
-		"CanPush": u.deps.Pusher != nil, "PushRequested": r.URL.Query().Get("push") == "requested",
+		"ArtifactFilter": artFilter,
+		"CanPush":        u.deps.Pusher != nil, "PushRequested": r.URL.Query().Get("push") == "requested",
 		"IndexRun": u.indexView(p.ID), "HasIndexer": u.deps.Indexer != nil,
 		"Scheduled": scheduled, "LimitsEditor": limitsEditor(p.Boundaries),
+		"SourcesEditor": sourceEditorView{ProjectID: p.ID, Sources: u.sourceStatuses(ctx, p.ID, p.Sources)},
 	})
 }
 

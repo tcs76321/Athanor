@@ -256,11 +256,9 @@ func (r *Repo) uniqueName(ctx context.Context, name, goal, excludeID string) (st
 }
 
 func marshalSources(sources []string) (string, error) {
-	out := make([]string, 0, len(sources))
-	for _, s := range sources {
-		if s = strings.TrimSpace(s); s != "" {
-			out = append(out, s)
-		}
+	out, err := NormalizeSources(sources)
+	if err != nil {
+		return "", err
 	}
 	raw, err := json.Marshal(out)
 	if err != nil {

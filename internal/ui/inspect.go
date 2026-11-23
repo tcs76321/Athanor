@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/budget"
 	"github.com/tcs76321/athanor/internal/config"
 	"github.com/tcs76321/athanor/internal/evaluation"
@@ -92,12 +93,35 @@ func (u *UI) handleArtifactIndex(w http.ResponseWriter, r *http.Request) {
 		u.fail(w, err)
 		return
 	}
-	names := map[string]string{}
+	filter := r.URL.Query().Get("filter")
+	if filter == "" {
+		filter = "deliverables"
+	}
+	filtered := make([]artifact.Artifact, 0, len(arts))
 	for _, a := range arts {
+		switch filter {
+		case "deliverables":
+			if a.Status == artifact.StatusAccepted || a.Status == artifact.StatusSuperseded {
+				filtered = append(filtered, a)
+			}
+		case "candidates":
+			if a.Status == artifact.StatusDraft || a.Status == artifact.StatusCandidate {
+				filtered = append(filtered, a)
+			}
+		case "rejected":
+			if a.Status == artifact.StatusRejected || a.Status == artifact.StatusQuarantine {
+				filtered = append(filtered, a)
+			}
+		default:
+			filtered = append(filtered, a)
+		}
+	}
+	names := map[string]string{}
+	for _, a := range filtered {
 		u.addProjectName(r.Context(), names, a.ProjectID)
 	}
 	u.render(w, "Artifacts", artifactIndexBody, map[string]any{
-		"Artifacts": arts, "ProjectNames": names, "Tab": "artifacts",
+		"Artifacts": filtered, "ProjectNames": names, "Tab": "artifacts", "Filter": filter,
 	})
 }
 

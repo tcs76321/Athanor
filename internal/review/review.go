@@ -55,6 +55,14 @@ func (r *Repo) Create(ctx context.Context, in CreateInput) (Review, error) {
 	if in.ArtifactID == "" || in.JobID == "" || in.ProjectID == "" {
 		return Review{}, fmt.Errorf("review: artifact, job, and project are required")
 	}
+	var status string
+	if err := r.db.DB().QueryRowContext(ctx,
+		`SELECT status FROM artifacts WHERE id = ?`, in.ArtifactID).Scan(&status); err != nil {
+		return Review{}, fmt.Errorf("review: loading artifact: %w", err)
+	}
+	if status != "accepted" {
+		return Review{}, fmt.Errorf("review: only accepted artifacts can be reviewed; %s is %s", in.ArtifactID, status)
+	}
 	if in.Score < 0 || in.Score > 1 {
 		return Review{}, fmt.Errorf("review: score must be within [0,1], got %v", in.Score)
 	}

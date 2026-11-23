@@ -121,7 +121,8 @@ func hasString(list []string, want string) bool {
 	return false
 }
 
-// handleAssistModels returns the installed chat models for the refine bar.
+// handleAssistModels returns the installed chat models for the refine bar and
+// the resolved Auto choice, so the menu can say which model Auto will use.
 func (u *UI) handleAssistModels(w http.ResponseWriter, r *http.Request) {
 	models, err := u.refineModels(r.Context())
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -131,7 +132,16 @@ func (u *UI) handleAssistModels(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"error": "the installed-model catalog is unavailable"})
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"models": models})
+	payload := map[string]any{"models": models}
+	if u.deps.Pool != nil {
+		if c, ok := u.deps.Pool.AutoAssistChoice(); ok && c.Model != "" {
+			payload["auto"] = map[string]string{
+				"model": c.Model, "label": "Auto — " + c.Model,
+				"reason": c.Reason,
+			}
+		}
+	}
+	_ = json.NewEncoder(w).Encode(payload)
 }
 
 func writeAssistError(w http.ResponseWriter, status int, msg string) {

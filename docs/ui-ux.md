@@ -2,7 +2,30 @@
 
 **Status:** design note / proposal · **Date:** 2026-10-05 · **Refs:** ARCHITECTURE §20, §22, §27; ADR-0039 (local web UI); `internal/ui`
 
-## 0. Implementation status — 2026-11-06
+## 0. Implementation status — 2026-11-22
+
+The 2026-11-22 intake authoring pass:
+
+- **One primary new-project flow.** The top-bar action opens the guided form;
+  the conversation remains an optional goal-shaping helper.
+- **Refinement is a field header.** Refine, Revert, and the model select sit
+  above the input. Auto shows the resolved editing model and reason.
+- **Sources are rows.** Each source is a validated http(s) URL or safe local
+  path, with allowlist/project-grant status and an inline access request.
+- **Directions have a horizon.** Initial MVP directions are separated from
+  later bets; one lead plus up to two companions can be composed, and the rest
+  are queued for later cycles.
+- **Plan Studio.** All plans stay visible; the selected plan is editable,
+  per-field Refine works on plans and tasks, a bounded plan editor creates
+  revisions, and approval targets a revision. Project intent is editable with a
+  regeneration warning.
+- **Artifact candidates are diagnostic.** The Library defaults to accepted
+  deliverables; candidates show their failed job and evaluation, and only
+  accepted artifacts are reviewable.
+- **Raw model output** is available in directions and plan generation, with the
+  activity log in both places.
+
+## 0a. Implementation status — 2026-11-06
 
 The 2026-11-06 pass closed the biggest presentation and daily-loop gaps:
 
@@ -41,7 +64,7 @@ The 2026-11-06 pass closed the biggest presentation and daily-loop gaps:
   relative; artifact bytes are searchable; the project execution config is
   editable; and `athanor job watch` streams audit events.
 
-## 0a. Prior implementation status — 2026-11-04
+## 0b. Prior implementation status — 2026-11-04
 
 The GUI foundation and two-level onboarding are now implemented
 ([ADR-0095](adr/0095-first-class-gui-and-onboarding.md)):
@@ -72,7 +95,7 @@ Remaining polish is tracked in the implementation plan: richer candidate
 comparison, a dedicated Security/Network view (currently events filters),
 density controls, and a full visual QA pass at 4K.
 
-## 0b. Prior implementation status — 2026-10-29
+## 0c. Prior implementation status — 2026-10-29
 
 
 The shipped surface now includes the first-use shell (design system, responsive

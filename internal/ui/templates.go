@@ -76,7 +76,7 @@ func document(body string) string {
       </form>
       <div class="top-actions">
         <button type="button" class="btn secondary small" data-palette-open>⌘K</button>
-        <a class="btn primary small" href="/ui/new">+ New project</a>
+        <a class="btn primary small" href="/ui/projects/new">+ New project</a>
       </div>
     </div>
     {{if .DevRuntime}}<div class="banner">Development runtime: this is the unsupported host process. The supported runtime is the Core Pod — run <code>sh scripts/install.sh</code> for the real setup, or continue here for development.</div>{{end}}
@@ -437,7 +437,7 @@ const newProjectBody = `
     <label>Repository path <input name="repository_path" value="{{.RepositoryPath}}" placeholder="/absolute/path/to/repo"></label>
     <div class="field-help">Core Pod: the repository must be visible inside the Core. The installer mounts <code>~/athanor/repos</code> at the same host path.</div>
     {{template "list-editor" .LimitsEditor}}
-    <label>Sources Athanor may read (one URL per line) <textarea name="sources" rows="2">{{.Sources}}</textarea></label>
+    {{template "sources-editor" .SourcesEditor}}
   </details>
   <label>Path
     <select name="onramp">
@@ -452,6 +452,7 @@ const newProjectBody = `
 </form>
 </div>
 <p class="muted">Work starts only after you approve a plan. A repository-backed project is indexed once before the first job. Priority is edited later in project settings.</p>
+<p class="muted">Prefer to describe the goal in a conversation? <a href="/ui/new">Use the guided conversation</a>.</p>
 `
 
 const projectBody = `
@@ -572,6 +573,10 @@ const projectBody = `
 </div>
 
 <h2 id="artifacts">Artifacts</h2>
+<div class="actions">
+  {{if eq .ArtifactFilter "deliverables"}}<a class="btn secondary small" href="?artifacts=all">Show candidate and rejected output</a>
+  {{else}}<a class="btn secondary small" href="?artifacts=deliverables">Show accepted deliverables</a>{{end}}
+</div>
 {{if .Artifacts}}
 <table><thead><tr><th>Kind</th><th>Version</th><th>Status</th><th>Commit</th><th></th></tr></thead><tbody>
 {{range .Artifacts}}<tr>
@@ -637,7 +642,7 @@ const projectBody = `
     </div>
     <label>Goal <textarea name="goal" rows="3" data-refine-field="project.goal">{{.Project.Goal}}</textarea></label>
     {{template "list-editor" .LimitsEditor}}
-    <label>Sources (one URL per line) <textarea name="sources" rows="2">{{join .Project.Sources}}</textarea></label>
+    {{template "sources-editor" .SourcesEditor}}
     <div class="actions"><button class="primary">Save project intent</button></div>
   </form>
   <form method="post" action="/ui/projects/{{.Project.ID}}/priority">
@@ -856,6 +861,9 @@ const artifactBody = `
   · job <a href="/ui/jobs/{{.Artifact.JobID}}" class="mono">{{.Artifact.JobID | short}}</a>
 </p>
 {{if .ExternalDerived}}<div class="notice">External-derived: this artifact used {{.ExternalSources}} fetched source(s). Treat its claims as grounded in those sources; review them before relying on the output.</div>{{end}}
+{{if .Candidate}}<div class="notice bad"><b>Candidate, not a deliverable.</b> This is a divergence proposal{{if eq .JobState "failed"}} from a failed job{{end}}. It was never accepted. Open the <a href="/ui/jobs/{{.Artifact.JobID}}/trace">job trace</a> to see the evaluation and the failure.</div>{{end}}
+{{if .FormatNotice}}<div class="notice bad">{{.FormatNotice}}</div>{{end}}
+{{if .Failure}}<div class="notice bad"><b>{{if eq .FailureEvent "job_cancelled"}}Job cancelled{{else}}Job failed{{end}}:</b> {{.Failure}}</div>{{end}}
 {{if .Exported}}<div class="notice">Export written to the workspace <code>exports/</code> directory.</div>{{end}}
 <div class="actions">
   <a class="btn" href="/ui/artifacts/{{.Artifact.ID}}/download" download="{{.DownloadName}}">Download the exact bytes</a>
@@ -865,7 +873,7 @@ const artifactBody = `
 <div class="split">
   <div class="card artifact-reader">
     <div class="row row-middle">
-      <h2>What was built</h2>
+      <h2>{{if .Candidate}}Candidate content{{else}}What was built{{end}}</h2>
       <span class="pill right">{{if eq .Mode "code"}}source{{else if eq .Mode "dataset"}}dataset{{else if eq .Mode "config"}}configuration{{else if eq .Mode "media"}}media{{else}}document{{end}}</span>
     </div>
     {{if eq .Mode "prose"}}
@@ -892,6 +900,13 @@ const artifactBody = `
     {{end}}
   </div>
   <div>
+    {{if .Candidate}}
+    <div class="card">
+      <h2>Why this exists</h2>
+      <p class="muted">The engine stores every divergence candidate, even when the job fails, so the decision is auditable. This one is diagnostic only. It cannot be accepted, exported, or reviewed from here.</p>
+      <div class="actions"><a class="btn secondary" href="/ui/jobs/{{.Artifact.JobID}}/trace">Open the job trace</a></div>
+    </div>
+    {{else}}
     <div class="card">
       <h2>How to use it</h2>
       {{if .Project}}
@@ -907,10 +922,11 @@ const artifactBody = `
         <p class="muted">This artifact has no recorded commit yet. Accepted code artifacts are committed on <code>athanor/&lt;project&gt;</code> when Git-as-undo runs.</p>
         {{end}}
         {{if .Project.TestCommand}}<p><b>Verification</b> <code class="wrap">{{.Project.TestCommand}}</code></p>
-        {{else}}<p class="muted">No test command is configured for this project; the judge decided acceptance.</p>{{end}}
+        {{else}}<p class="muted">No test command is configured for this project; acceptance came from declared checks or the advisory judge.</p>{{end}}
         {{if .Project.RepositoryPath}}<p><b>Repository</b> <code class="wrap">{{.Project.RepositoryPath}}</code></p>{{end}}
       {{else}}<p class="muted">Project metadata is unavailable.</p>{{end}}
     </div>
+    {{end}}
 
     <div class="card">
       <h2>What it cost</h2>
@@ -920,6 +936,23 @@ const artifactBody = `
       {{else}}<p class="muted">No captured outcome for this job.</p>{{end}}
     </div>
 
+    {{if .Evaluations}}
+    <div class="card">
+      <h2>Evaluation</h2>
+      {{range .Evaluations}}
+      <div class="ev">
+        <div class="row row-middle">
+          <span class="pill {{if .PassedTests}}ok{{else}}bad{{end}}">{{if .PassedTests}}passed{{else}}failed{{end}}</span>
+          <span class="muted right">score {{printf "%.2f" .Score}}</span>
+        </div>
+        {{if .Summary}}<p class="muted">{{.Summary}}</p>{{end}}
+        {{if .MissingCriteria}}<div class="field-help">Missing: {{join .MissingCriteria}}</div>{{end}}
+        {{if .FailedTests}}<div class="field-help">Failed checks: {{join .FailedTests}}</div>{{end}}
+      </div>
+      {{end}}
+    </div>
+    {{end}}
+
     <div class="card">
       <h2>Known issues</h2>
       {{range .Issues}}<div class="ev"><b>{{.Category}}</b> <span class="pill warn">{{.Severity}}</span><br>{{.UserFeedback}}</div>
@@ -928,6 +961,7 @@ const artifactBody = `
 
     <div class="card">
       <h2>Human review</h2>
+      {{if .Reviewable}}
       <form method="post" action="/ui/artifacts/{{.Artifact.ID}}/review">
         <label>score (0–1)
           <input type="number" name="score" min="0" max="1" step="0.05" value="1" required>
@@ -938,6 +972,7 @@ const artifactBody = `
         </label>
         <button>Record review</button>
       </form>
+      {{else}}<p class="muted">Only accepted deliverables can be reviewed. This artifact is {{.Artifact.Status}}.</p>{{end}}
       <h3>Previous reviews</h3>
       {{if .Reviews}}
       <table><thead><tr><th>When</th><th>By</th><th>Score</th><th></th></tr></thead><tbody>
@@ -946,6 +981,7 @@ const artifactBody = `
       {{if .Note}}<tr><td colspan="4" class="muted">{{.Note}}</td></tr>{{end}}{{end}}
       </tbody></table>
       {{else}}<p class="muted">No reviews yet.</p>{{end}}
+      {{if and .Reviews (not .Reviewable)}}<p class="muted small">Legacy review: this artifact was not accepted when the review was recorded. It is excluded from acceptance statistics.</p>{{end}}
     </div>
   </div>
 </div>

@@ -642,6 +642,57 @@ func (p *Pool) Profiles() []Profile {
 	return out
 }
 
+// HasScores reports whether any pool model carries a measured score.
+func (p *Pool) HasScores() bool {
+	if p == nil {
+		return false
+	}
+	for _, prof := range p.Profiles() {
+		if len(prof.Scores) > 0 || len(prof.Scoped) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// AutoAssistChoice resolves the model used when the operator leaves the
+// refinement menu on Auto. It is shared by the UI label and the actual
+// generation call so the displayed model cannot drift from the executed one.
+// Measured scores win; before any measurement, the smallest usable installed
+// pool model is the safe interactive default.
+func (p *Pool) AutoAssistChoice() (Choice, bool) {
+	if p == nil {
+		return Choice{}, false
+	}
+	if p.HasScores() {
+		c, ok := p.Choose(Request{
+			Phase: "assist", Capability: CapabilityInstruction,
+			Stance: StanceSynthesize, MinContext: 8192, PreferQuality: true,
+		})
+		if ok && c.Model != "" && c.Reason == "" {
+			c.Reason = "highest measured editing score that fits"
+		}
+		return c, ok && c.Model != ""
+	}
+	var best Profile
+	found := false
+	for _, prof := range p.Profiles() {
+		if prof.Name == "" || prof.Unusable || prof.TooLarge {
+			continue
+		}
+		if !found || prof.SizeBytes < best.SizeBytes {
+			best, found = prof, true
+		}
+	}
+	if !found {
+		return Choice{}, false
+	}
+	return Choice{
+		Model: best.Name, Family: best.Family, ContextTarget: best.ContextTarget,
+		Reason: "smallest usable model (no measurements yet)",
+	}, true
+}
+
 // Profile returns one profile.
 func (p *Pool) Profile(name string) (Profile, bool) {
 	p.mu.RLock()

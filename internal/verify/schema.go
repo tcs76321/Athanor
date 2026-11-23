@@ -54,6 +54,13 @@ func (dataVerifier) Verify(in Input) Verdict {
 	}
 }
 
+// HasJSONValue reports whether s is valid JSON or contains one extractable
+// JSON value. It is the UI's format check, sharing the verifier's semantics.
+func HasJSONValue(s string) bool {
+	_, ok := extractJSONValue(s)
+	return ok
+}
+
 // extractJSONValue finds a JSON value in a candidate: a fenced block first,
 // then a bare document, then the first `[`/`{` that decodes. It mirrors the
 // benchmark's json_extract semantics so the engine and the external scorer do

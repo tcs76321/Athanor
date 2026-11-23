@@ -23,7 +23,8 @@ func testRepo(t *testing.T) (*Repo, *store.Store) {
 		INSERT INTO projects (id, name, goal) VALUES ('p1','demo','build a thing');
 		INSERT INTO artifacts (id, project_id, kind, status) VALUES
 			('a1','p1','code','accepted'),
-			('a2','p1','code','accepted');
+			('a2','p1','code','accepted'),
+			('draft','p1','proposal','draft');
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -67,5 +68,14 @@ func TestReviewRejectsBadScore(t *testing.T) {
 		ArtifactID: "a1", JobID: "j1", ProjectID: "p1", Score: 1.5,
 	}); err == nil {
 		t.Error("out-of-range score accepted")
+	}
+}
+
+func TestReviewRejectsNonAcceptedArtifact(t *testing.T) {
+	r, _ := testRepo(t)
+	if _, err := r.Create(context.Background(), CreateInput{
+		ArtifactID: "draft", JobID: "j1", ProjectID: "p1", Score: 1,
+	}); err == nil {
+		t.Fatal("a draft candidate was reviewable")
 	}
 }

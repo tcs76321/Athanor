@@ -76,8 +76,13 @@ func TestDataSchemaExtractsFencedAndProse(t *testing.T) {
 
 func TestDataVerifierUnappliedWithoutSchema(t *testing.T) {
 	res := Default().Run(Input{Capability: project.CapabilityData, Content: `{"id":"a"}`})
-	if res.HardDecisive() {
-		t.Errorf("data verifier applied without a schema: %+v", res)
+	if !res.HardDecisive() || !res.HardPassed {
+		t.Errorf("data-format should apply without a schema: %+v", res)
+	}
+	for _, name := range res.Verifiers {
+		if name == "json-schema" {
+			t.Errorf("json-schema applied without a schema: %+v", res)
+		}
 	}
 }
 

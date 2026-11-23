@@ -7,10 +7,14 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/corrections"
+	"github.com/tcs76321/athanor/internal/evaluation"
+	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/review"
 	"github.com/tcs76321/athanor/internal/store"
 	"github.com/tcs76321/athanor/internal/strategy"
+	"github.com/tcs76321/athanor/internal/verify"
 )
 
 // This file owns the artifact reader: presentation by kind, exact-byte
@@ -75,13 +79,47 @@ func (u *UI) handleArtifact(w http.ResponseWriter, r *http.Request) {
 		contentText = ""
 	}
 	externalSources := externalSourceCount(ctx, u, a.JobID)
+	candidate := a.Kind == artifact.KindProposal || (a.Status != artifact.StatusAccepted && a.Status != artifact.StatusSuperseded)
+	// A failed job leaves its candidates behind for diagnosis. The artifact
+	// page must explain that instead of presenting them as deliverables.
+	jobState, failureEvent, failure := "", "", ""
+	if u.deps.Jobs != nil && a.JobID != "" {
+		if j, jerr := u.deps.Jobs.Get(ctx, a.JobID); jerr == nil {
+			jobState = string(j.State)
+		}
+	}
+	if u.deps.Store != nil && a.JobID != "" {
+		if events, eerr := u.deps.Store.QueryEvents(ctx, store.EventFilter{JobID: a.JobID, Desc: true, Limit: 100}); eerr == nil {
+			failureEvent, failure = failureReason(events)
+		}
+	}
+	var evaluations []evaluation.Record
+	if u.deps.Eval != nil && a.JobID != "" {
+		if all, eerr := u.deps.Eval.ListByJob(ctx, a.JobID); eerr == nil {
+			for _, rec := range all {
+				if rec.ArtifactID == a.ID {
+					evaluations = append(evaluations, rec)
+				}
+			}
+		}
+	}
+	formatNotice := ""
+	if capability == project.CapabilityData {
+		if !verify.HasJSONValue(contentText) {
+			formatNotice = "This candidate is not valid JSON. A data task must return one JSON value."
+		}
+	}
 	u.render(w, "Artifact "+a.ID, artifactBody, map[string]any{
 		"Artifact": a, "Content": contentText, "Reviews": reviews,
 		"ExternalDerived": externalSources > 0, "ExternalSources": externalSources,
 		"Project": p, "Outcome": outcome, "HasOutcome": hasOutcome, "Issues": issues,
-		"Exported": r.URL.Query().Get("exported") != "", "CanExport": u.exporter != nil,
+		"Exported": r.URL.Query().Get("exported") != "", "CanExport": u.exporter != nil && a.Status == artifact.StatusAccepted,
 		"Mode": string(mode), "Files": files, "Size": size, "Branch": artifactBranch(a, p),
 		"DownloadName": downloadName(a),
+		"Candidate":    candidate, "JobState": jobState,
+		"FailureEvent": failureEvent, "Failure": failure,
+		"Evaluations": evaluations, "FormatNotice": formatNotice,
+		"Reviewable": a.Status == artifact.StatusAccepted,
 	})
 }
 
@@ -165,6 +203,10 @@ func (u *UI) handleReviewCreate(w http.ResponseWriter, r *http.Request) {
 	art, err := u.deps.Artifacts.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
 		u.fail(w, err)
+		return
+	}
+	if art.Status != artifact.StatusAccepted {
+		u.fail(w, fmt.Errorf("only accepted deliverables can be reviewed; this artifact is %s", art.Status))
 		return
 	}
 	if _, err := u.deps.Reviews.Create(r.Context(), review.CreateInput{

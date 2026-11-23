@@ -1,6 +1,7 @@
 package planning
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -16,6 +17,8 @@ func BuildPrompt(req Request) string {
 		return buildSeedOnePrompt(req)
 	case "expand":
 		return buildExpandPrompt(req)
+	case "revise":
+		return buildRevisePrompt(req)
 	}
 	var b strings.Builder
 	b.WriteString("You are Athanor's planning agent. Produce exactly 3 distinct plans for the chosen direction below. A plan is a short, ordered first iteration, not a fixed-length schedule.\n\n")
@@ -161,23 +164,83 @@ func buildExpandPrompt(req Request) string {
 	return b.String()
 }
 
+func buildRevisePrompt(req Request) string {
+	var b strings.Builder
+	b.WriteString("You are Athanor's plan editor. Revise exactly one existing plan according to the operator's instruction.\n\n")
+	writePlanningContext(&b, req)
+	b.WriteString("\nOPERATOR INSTRUCTION:\n")
+	b.WriteString(strings.TrimSpace(req.Instruction))
+	b.WriteString("\n\nCURRENT PLAN (JSON):\n")
+	if req.Current != nil {
+		raw, _ := json.Marshal(map[string]any{
+			"title": req.Current.Title, "summary": req.Current.Summary,
+			"tasks": req.Current.Tasks, "risks": req.Current.Risks,
+			"assumptions": req.Current.Assumptions,
+		})
+		b.Write(raw)
+	}
+	b.WriteString("\n\nReturn ONLY one JSON object: {title, summary, tasks:[{key, title, description, capability, depends_on:[...], criteria:[...]}], risks:[...], assumptions:[...]}.\n")
+	b.WriteString("RULES:\n")
+	b.WriteString("- Preserve the plan's intent unless the instruction changes it. Keep task keys stable when possible; update depends_on consistently.\n")
+	b.WriteString("- Keep 2–10 tasks. Every task needs a title, a concrete description, a valid capability, and at least one acceptance criterion.\n")
+	b.WriteString("- capability must be one of: code, data, document, text, media.\n")
+	b.WriteString("- The task graph must be acyclic. Do not invent facts, URLs, citations, or scope the operator did not request.\n")
+	b.WriteString("- If the instruction is to trim to an MVP, keep the smallest verifiable slice and move the rest into assumptions or risks.\n")
+	b.WriteString("- Do not estimate time, cost, human effort, or required skills.\n")
+	b.WriteString("- Output only the JSON object, no markdown or commentary.\n")
+	if repair := strings.TrimSpace(req.Repair); repair != "" {
+		if len(repair) > 500 {
+			repair = repair[:500] + "…"
+		}
+		b.WriteString("\nREPAIR REQUIRED: the previous revision was rejected: " + repair + "\nReturn one complete amended plan object.\n")
+	}
+	return b.String()
+}
+
 func writePlanningContext(b *strings.Builder, req Request) {
 	fmt.Fprintf(b, "GOAL: %s\n", strings.TrimSpace(req.Goal))
 	if req.Boundaries != "" {
 		fmt.Fprintf(b, "BOUNDARIES:\n%s\n", strings.TrimSpace(req.Boundaries))
 	}
-	fmt.Fprintf(b, "CHOSEN DIRECTION: %s\n", req.OptionTitle)
-	if req.Outcome != "" {
-		fmt.Fprintf(b, "OUTCOME: %s\n", req.Outcome)
-	}
-	if req.Method != "" {
-		fmt.Fprintf(b, "METHOD: %s\n", req.Method)
-	}
-	if req.Scope != "" {
-		fmt.Fprintf(b, "SCOPE: %s\n", req.Scope)
-	}
-	if req.Check != "" {
-		fmt.Fprintf(b, "CHECK: %s\n", req.Check)
+	if len(req.Directions) > 0 {
+		b.WriteString("SELECTED DIRECTIONS (the first is the lead; the rest are compose companions):\n")
+		for i, d := range req.Directions {
+			role := "compose"
+			if i == 0 {
+				role = "lead"
+			}
+			fmt.Fprintf(b, "- [%s] %s\n", role, d.Title)
+			if d.Outcome != "" {
+				fmt.Fprintf(b, "  outcome: %s\n", d.Outcome)
+			}
+			if d.Method != "" {
+				fmt.Fprintf(b, "  method: %s\n", d.Method)
+			}
+			if d.FirstSlice != "" {
+				fmt.Fprintf(b, "  first slice: %s\n", d.FirstSlice)
+			}
+			if d.Check != "" {
+				fmt.Fprintf(b, "  check: %s\n", d.Check)
+			}
+			if d.Scope != "" {
+				fmt.Fprintf(b, "  scope: %s\n", d.Scope)
+			}
+		}
+		b.WriteString("The plan must cover the lead direction and every compose companion in one ordered first iteration. Do not silently drop a selected direction; keep the union bounded and order it so the first checkable slice comes first.\n")
+	} else {
+		fmt.Fprintf(b, "CHOSEN DIRECTION: %s\n", req.OptionTitle)
+		if req.Outcome != "" {
+			fmt.Fprintf(b, "OUTCOME: %s\n", req.Outcome)
+		}
+		if req.Method != "" {
+			fmt.Fprintf(b, "METHOD: %s\n", req.Method)
+		}
+		if req.Scope != "" {
+			fmt.Fprintf(b, "SCOPE: %s\n", req.Scope)
+		}
+		if req.Check != "" {
+			fmt.Fprintf(b, "CHECK: %s\n", req.Check)
+		}
 	}
 	if len(req.Sources) > 0 {
 		b.WriteString("ALLOWED SOURCES:\n")

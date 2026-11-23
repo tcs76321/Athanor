@@ -26,7 +26,7 @@ func (g *architectGenerator) Complete(ctx context.Context, prompt string) (strin
 	model := g.fallback.Model
 	family := g.fallback.Family
 	contextTarget := g.fallback.ContextTarget
-	if g.selector != nil && g.selector.Pool != nil && poolHasScores(g.selector.Pool) {
+	if g.selector != nil && g.selector.Pool != nil && g.selector.Pool.HasScores() {
 		if c, ok := g.selector.Pool.Choose(composition.Request{
 			Phase: "architect", Capability: composition.CapabilityInstruction,
 			Stance: composition.StanceSynthesize, MinContext: 16384, PreferQuality: true,

@@ -191,8 +191,8 @@ func TestOnboardingIntentRendersOneGoalField(t *testing.T) {
 	if strings.Contains(string(body), "Acceptance criteria") {
 		t.Fatal("new intake still renders an acceptance-criteria field")
 	}
-	if !strings.Contains(string(body), "Goal") || !strings.Contains(string(body), "Limits") {
-		t.Fatal("intake page is missing the goal/limits surface")
+	if !strings.Contains(string(body), "Goal") || !strings.Contains(string(body), "Limits") || !strings.Contains(string(body), "Sources Athanor may read") {
+		t.Fatal("intake page is missing the goal/limits/sources surface")
 	}
 }
 
@@ -207,7 +207,7 @@ func TestOnboardingPlanStageRendersSelectedPlan(t *testing.T) {
 		t.Fatalf("status = %d", resp.StatusCode)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	for _, want := range []string{"Chosen plan", "Approve plan and start", "Smallest slice"} {
+	for _, want := range []string{"Chosen plan", "Approve plan and start", "Smallest slice", "plan_title", "Athanor plan editor", "Ask Athanor to revise"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("plan page missing %q", want)
 		}

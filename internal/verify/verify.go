@@ -111,7 +111,8 @@ type capabilityVerifier interface {
 
 // Default is the in-tree verifier set: code gets the real test run, the
 // linter, and (when required) the documentation-presence gate; text/document
-// get structural checks and any operator-declared checks; data gets a
+// get structural checks, a narrow planning-narration guard, and any
+// operator-declared checks; data always gets a JSON-format gate and a
 // JSON-Schema check when the project declares one (M9-T3); media has no
 // deterministic verifier yet (deferred), so its candidates are decided by the
 // LLM judge.
@@ -121,7 +122,9 @@ func Default() *Registry {
 		lintVerifier{},
 		docsVerifier{},
 		structureVerifier{},
+		narrationVerifier{},
 		dataVerifier{},
+		dataFormatVerifier{},
 		dataChecksVerifier{},
 		checksVerifier{},
 	)

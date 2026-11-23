@@ -23,6 +23,29 @@ func sampleOptions() []Option {
 	}
 }
 
+func TestValidateRequiresInitialDirectionsAndHorizon(t *testing.T) {
+	opts := sampleOptions()
+	for i := range opts {
+		opts[i].Horizon = "initial"
+	}
+	opts[5].Horizon = "later"
+	opts[4].Horizon = "later"
+	if _, err := Validate(opts); err != nil {
+		t.Fatalf("4 initial + 2 later rejected: %v", err)
+	}
+	for i := 0; i < 4; i++ {
+		opts[i].Horizon = "later"
+	}
+	if _, err := Validate(opts); err == nil || !strings.Contains(err.Error(), "initial") {
+		t.Fatalf("portfolio with 2 initial directions accepted: %v", err)
+	}
+	opts = sampleOptions()
+	opts[0].Horizon = "someday"
+	if _, err := Validate(opts); err == nil || !strings.Contains(err.Error(), "horizon") {
+		t.Fatalf("unknown horizon accepted: %v", err)
+	}
+}
+
 func TestParseToleratesProseAndFence(t *testing.T) {
 	raw := "Here are ideas:\n```json\n[{\"title\":\"A\",\"one_liner\":\"b\"}]\n```\n"
 	opts, err := Parse(raw)

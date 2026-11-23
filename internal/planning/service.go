@@ -321,6 +321,125 @@ func (s *Service) Get(ctx context.Context, projectID string) (Session, bool, err
 	return s.store.Get(ctx, projectID)
 }
 
+// Reset discards the project's planning history.
+func (s *Service) Reset(ctx context.Context, projectID string) error {
+	return s.store.Reset(ctx, projectID)
+}
+
+// Revise runs one bounded plan-editor call against a candidate and stores the
+// resulting immutable revision. It never approves or starts work.
+func (s *Service) Revise(ctx context.Context, projectID, candidateID, instruction string, req Request) (Revision, error) {
+	if s.gen == nil {
+		return Revision{}, fmt.Errorf("planning: no generator configured")
+	}
+	sess, ok, err := s.store.Get(ctx, projectID)
+	if err != nil {
+		return Revision{}, err
+	}
+	if !ok {
+		return Revision{}, fmt.Errorf("planning: no session for project")
+	}
+	var current *Candidate
+	for i := range sess.Candidates {
+		if sess.Candidates[i].ID == candidateID {
+			c := sess.Candidates[i]
+			current = &c
+			break
+		}
+	}
+	if current == nil {
+		return Revision{}, fmt.Errorf("planning: candidate %s is not in this session", candidateID)
+	}
+	req.Phase = "revise"
+	req.Current = current
+	req.Instruction = instruction
+	req.Model = sess.Model
+	if req.Goal == "" {
+		req.Goal = current.Title
+	}
+	var revised Candidate
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			req.Repair = lastErr.Error()
+		}
+		callCtx, cancel := context.WithTimeout(ctx, expandCallTimeout)
+		raw, genErr := s.gen.Generate(callCtx, req)
+		cancel()
+		if genErr != nil {
+			return Revision{}, genErr
+		}
+		parsed, parseErr := ParseOne(raw)
+		if parseErr == nil {
+			parsed, parseErr = ValidateRevision(parsed)
+		}
+		if parseErr == nil {
+			revised = parsed
+			lastErr = nil
+			break
+		}
+		lastErr = parseErr
+	}
+	if lastErr != nil {
+		return Revision{}, lastErr
+	}
+	rev, err := s.store.SaveRevision(ctx, sess.ID, candidateID, sess.SelectedRevisionID,
+		"assistant", instruction, sess.Model, revised)
+	if err != nil {
+		return Revision{}, err
+	}
+	_ = s.store.AddMessage(ctx, sess.ID, candidateID, "user", instruction, "")
+	_ = s.store.AddMessage(ctx, sess.ID, candidateID, "assistant",
+		"Proposed a revised plan. Review the diff before applying it.", rev.ID)
+	return rev, nil
+}
+
+// Revisions lists a candidate's revision history.
+func (s *Service) Revisions(ctx context.Context, candidateID string) ([]Revision, error) {
+	return s.store.ListRevisions(ctx, candidateID)
+}
+
+// SaveRevision stores a manual edit as a new immutable revision.
+func (s *Service) SaveRevision(ctx context.Context, projectID, candidateID string, c Candidate) (Revision, error) {
+	sess, ok, err := s.store.Get(ctx, projectID)
+	if err != nil {
+		return Revision{}, err
+	}
+	if !ok {
+		return Revision{}, fmt.Errorf("planning: no session for project")
+	}
+	c, err = ValidateRevision(c)
+	if err != nil {
+		return Revision{}, err
+	}
+	return s.store.SaveRevision(ctx, sess.ID, candidateID, sess.SelectedRevisionID, "user", "", "", c)
+}
+
+// Messages lists the candidate's editor conversation.
+func (s *Service) Messages(ctx context.Context, candidateID string) ([]EditMessage, error) {
+	return s.store.Messages(ctx, candidateID)
+}
+
+// ApplyRevision promotes an existing revision to the candidate's working copy
+// without creating another revision.
+func (s *Service) ApplyRevision(ctx context.Context, projectID, revisionID string) (Revision, error) {
+	rev, err := s.store.Revision(ctx, revisionID)
+	if err != nil {
+		return Revision{}, err
+	}
+	sess, ok, err := s.store.Get(ctx, projectID)
+	if err != nil {
+		return Revision{}, err
+	}
+	if !ok || sess.ID != rev.SessionID {
+		return Revision{}, fmt.Errorf("planning: revision %s is not in this project", revisionID)
+	}
+	if err := s.store.SetWorkingRevision(ctx, sess.ID, rev.CandidateID, rev); err != nil {
+		return Revision{}, err
+	}
+	return rev, nil
+}
+
 func (s *Service) Select(ctx context.Context, projectID string, index int) error {
 	return s.store.Select(ctx, projectID, index)
 }

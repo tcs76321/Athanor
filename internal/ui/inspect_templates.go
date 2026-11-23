@@ -60,7 +60,13 @@ const eventsBody = inspectTabs + `
 
 const artifactIndexBody = inspectTabs + `
 <h1>Artifacts</h1>
-<p class="sub">Every artifact the Core has produced, newest first, whatever its status.</p>
+<p class="sub">Accepted deliverables by default. Every artifact is available in the filters below.</p>
+<div class="tabs" role="tablist">
+  <a href="/ui/artifacts?filter=deliverables" {{if eq .Filter "deliverables"}}aria-current="page"{{end}}>Deliverables</a>
+  <a href="/ui/artifacts?filter=candidates" {{if eq .Filter "candidates"}}aria-current="page"{{end}}>Candidates</a>
+  <a href="/ui/artifacts?filter=rejected" {{if eq .Filter "rejected"}}aria-current="page"{{end}}>Rejected</a>
+  <a href="/ui/artifacts?filter=all" {{if eq .Filter "all"}}aria-current="page"{{end}}>All</a>
+</div>
 {{if .Artifacts}}
 <table><thead><tr><th>Kind</th><th>Version</th><th>Status</th><th>Project</th><th>Job</th><th>Created</th><th></th></tr></thead><tbody>
 {{range .Artifacts}}<tr>

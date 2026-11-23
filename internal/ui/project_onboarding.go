@@ -13,41 +13,100 @@ import (
 	"time"
 
 	"github.com/tcs76321/athanor/internal/discovery"
+	"github.com/tcs76321/athanor/internal/gateway"
 	"github.com/tcs76321/athanor/internal/hitl"
 	"github.com/tcs76321/athanor/internal/intake"
+	"github.com/tcs76321/athanor/internal/netgrant"
 	"github.com/tcs76321/athanor/internal/planning"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/store"
 )
 
-// sourceStatus is the allowlist state of one human-supplied research URL.
+// sourceStatus is the allowlist and syntax state of one source URL.
 type sourceStatus struct {
-	URL     string
-	Host    string
-	Allowed bool
+	URL       string
+	Host      string
+	Local     bool
+	Valid     bool
+	Error     string
+	Allowed   bool
+	AllowedBy string
+	ExpiresAt string
 }
 
-// sourceStatusesForConfig is the concrete helper the handlers use.
+// sourceStatuses is the concrete helper the handlers use. Global allowlist
+// entries and active project grants both count as allowed.
+func (u *UI) sourceStatuses(ctx context.Context, projectID string, sources []string) []sourceStatus {
+	var allow []string
+	if u.deps.Config != nil {
+		allow = u.deps.Config.Network.AllowList
+	}
+	var grants []netgrant.Grant
+	if projectID != "" && u.deps.Store != nil {
+		if list, err := netgrant.NewRepo(u.deps.Store).ActiveForProject(ctx, projectID, time.Now()); err == nil {
+			grants = list
+		}
+	}
+	return sourceStatusesWithPolicy(sources, allow, grants)
+}
+
+// sourceStatusesForConfig is retained for pages that have no project scope
+// (for example a preview before creation). It checks the global allowlist.
 func (u *UI) sourceStatusesForConfig(sources []string) []sourceStatus {
 	var allow []string
 	if u.deps.Config != nil {
 		allow = u.deps.Config.Network.AllowList
 	}
-	return sourceStatusesWithAllow(sources, allow)
+	return sourceStatusesWithPolicy(sources, allow, nil)
 }
 
-func sourceStatusesWithAllow(sources, allow []string) []sourceStatus {
+func sourceStatusesWithPolicy(sources, allow []string, grants []netgrant.Grant) []sourceStatus {
 	out := make([]sourceStatus, 0, len(sources))
+	now := time.Now()
 	for _, raw := range sources {
 		raw = strings.TrimSpace(raw)
 		if raw == "" {
 			continue
 		}
-		host := ""
-		if u, err := url.Parse(raw); err == nil {
-			host = strings.ToLower(u.Hostname())
+		st := sourceStatus{URL: raw}
+		src, err := project.ParseSource(raw)
+		if err != nil {
+			st.Error = err.Error()
+			out = append(out, st)
+			continue
 		}
-		out = append(out, sourceStatus{URL: raw, Host: host, Allowed: host != "" && hostAllowed(host, allow)})
+		st.Valid = true
+		st.URL = src.URL
+		st.Host = src.Host
+		st.Local = src.Local
+		if src.Local {
+			st.Allowed = true
+			st.AllowedBy = "local source file"
+			out = append(out, st)
+			continue
+		}
+		if hostAllowed(src.Host, allow) {
+			st.Allowed = true
+			st.AllowedBy = "global allowlist"
+			out = append(out, st)
+			continue
+		}
+		u, _ := url.Parse(src.URL)
+		for _, g := range grants {
+			var expiry time.Time
+			if g.ExpiresAt != nil {
+				expiry = *g.ExpiresAt
+			}
+			if (gateway.Grant{Scheme: g.Scheme, Host: g.Host, PathPrefix: g.PathPrefix, ExpiresAt: expiry}).Matches(u, now) {
+				st.Allowed = true
+				st.AllowedBy = "project grant"
+				if g.ExpiresAt != nil {
+					st.ExpiresAt = g.ExpiresAt.UTC().Format("2006-01-02 15:04 UTC")
+				}
+				break
+			}
+		}
+		out = append(out, st)
 	}
 	return out
 }
@@ -90,7 +149,7 @@ func (u *UI) renderOnboarding(w http.ResponseWriter, r *http.Request, status int
 	if selected != nil {
 		previewProject := st.Project
 		allowed := make([]string, 0, len(previewProject.Sources))
-		for _, s := range u.sourceStatusesForConfig(previewProject.Sources) {
+		for _, s := range u.sourceStatuses(r.Context(), st.Project.ID, previewProject.Sources) {
 			if s.Allowed {
 				allowed = append(allowed, s.URL)
 			}
@@ -106,14 +165,31 @@ func (u *UI) renderOnboarding(w http.ResponseWriter, r *http.Request, status int
 			selectedPlan = &st.Plan.Candidates[0]
 		}
 	}
+	var planRevisions []planning.Revision
+	var planMessages []planning.EditMessage
+	if selectedPlan != nil {
+		planRevisions, _ = u.deps.Intake.PlanRevisions(r.Context(), selectedPlan.ID)
+		planMessages, _ = u.deps.Intake.PlanMessages(r.Context(), selectedPlan.ID)
+	}
+	planTasks := []planning.Task{}
+	if selectedPlan != nil {
+		planTasks = append(planTasks, selectedPlan.Tasks...)
+	}
+	planTasks = append(planTasks, planning.Task{Capability: "text"})
 	modelIssue, modelSetupURL, modelReady := u.intakeModelStatus(r.Context())
+	sourceStatuses := u.sourceStatuses(r.Context(), st.Project.ID, st.Project.Sources)
 	data := map[string]any{
 		"Project": st.Project, "State": st, "Stage": string(st.Stage),
 		"Selected": selected, "PlanPreview": planPreview,
-		"Sources":      u.sourceStatusesForConfig(st.Project.Sources),
-		"SelectedPlan": selectedPlan,
-		"Requested":    r.URL.Query().Get("requested") != "",
-		"ModelIssue":   modelIssue, "ModelSetupURL": modelSetupURL, "ModelReady": modelReady,
+		"Sources":       sourceStatuses,
+		"SourcesEditor": sourceEditorView{ProjectID: st.Project.ID, Sources: sourceStatuses},
+		"SelectedPlan":  selectedPlan,
+		"PlanTasks":     planTasks,
+		"PlanRevisions": planRevisions,
+		"PlanMessages":  planMessages,
+		"Capabilities":  []string{"code", "data", "document", "text", "media"},
+		"Requested":     r.URL.Query().Get("requested") != "",
+		"ModelIssue":    modelIssue, "ModelSetupURL": modelSetupURL, "ModelReady": modelReady,
 		"ActionError": actionError, "LimitsEditor": limitsEditor(st.Project.Boundaries),
 	}
 	if status == http.StatusOK {
@@ -235,6 +311,21 @@ func (u *UI) handleProjectOnboardingPost(w http.ResponseWriter, r *http.Request)
 			u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
 			return
 		}
+	case "select_directions":
+		opts := r.Form["option"]
+		if len(opts) == 0 {
+			u.renderOnboarding(w, r, http.StatusBadRequest, "choose at least one direction")
+			return
+		}
+		if err := u.deps.Intake.SelectDirections(ctx, projectID, opts, r.FormValue("mode")); err != nil {
+			u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
+	case "queue_direction":
+		if err := u.deps.Intake.QueueDirection(ctx, projectID, r.FormValue("option")); err != nil {
+			u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
 	case "generate_plans":
 		if err := u.deps.Intake.StartPlans(ctx, projectID, strings.TrimSpace(r.FormValue("mode"))); err != nil {
 			u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
@@ -251,6 +342,27 @@ func (u *UI) handleProjectOnboardingPost(w http.ResponseWriter, r *http.Request)
 				u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
 				return
 			}
+		}
+	case "save_revision":
+		c := planCandidateFromForm(r)
+		if err := u.deps.Intake.SavePlanRevision(ctx, projectID, r.FormValue("candidate"), c); err != nil {
+			u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
+	case "plan_chat":
+		msg := strings.TrimSpace(r.FormValue("message"))
+		if msg == "" {
+			u.renderOnboarding(w, r, http.StatusBadRequest, "Write an instruction for the plan editor.")
+			return
+		}
+		if _, err := u.deps.Intake.RevisePlan(ctx, projectID, r.FormValue("candidate"), msg); err != nil {
+			u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
+	case "apply_revision":
+		if err := u.deps.Intake.ApplyPlanRevision(ctx, projectID, r.FormValue("revision")); err != nil {
+			u.renderOnboarding(w, r, http.StatusBadRequest, err.Error())
+			return
 		}
 	case "cancel_discovery", "cancel_planning":
 		u.deps.Intake.Cancel(projectID)
@@ -272,7 +384,7 @@ func intentFromForm(r *http.Request) project.Intent {
 		Goal:           strings.TrimSpace(r.FormValue("goal")),
 		RepositoryPath: strings.TrimSpace(r.FormValue("repository_path")),
 		Boundaries:     formBoundaries(r),
-		Sources:        splitCriteria(r.FormValue("sources")),
+		Sources:        formSources(r),
 		OnRamp:         strings.TrimSpace(r.FormValue("onramp")),
 	}
 }
@@ -303,6 +415,65 @@ func formBoundaries(r *http.Request) string {
 	return strings.TrimSpace(r.FormValue("boundaries"))
 }
 
+// formSources normalizes the source URL list editor and its legacy textarea.
+func formSources(r *http.Request) []string {
+	if vals, ok := r.Form["sources"]; ok {
+		out := make([]string, 0, len(vals))
+		seen := map[string]bool{}
+		for _, v := range vals {
+			v = strings.TrimSpace(v)
+			if v == "" || seen[v] {
+				continue
+			}
+			seen[v] = true
+			out = append(out, v)
+			if len(out) >= 20 {
+				break
+			}
+		}
+		return out
+	}
+	return splitCriteria(r.FormValue("sources"))
+}
+
+// planCandidateFromForm rebuilds the selected plan from the editor's repeated
+// task fields. Blank task rows are ignored; validation is in planning.
+func planCandidateFromForm(r *http.Request) planning.Candidate {
+	c := planning.Candidate{
+		Title:   strings.TrimSpace(r.FormValue("plan_title")),
+		Summary: strings.TrimSpace(r.FormValue("plan_summary")),
+	}
+	titles := r.Form["task_title"]
+	for i, title := range titles {
+		title = strings.TrimSpace(title)
+		if title == "" {
+			continue
+		}
+		task := planning.Task{Title: title}
+		if vals := r.Form["task_key"]; i < len(vals) {
+			task.Key = strings.TrimSpace(vals[i])
+		}
+		if vals := r.Form["task_description"]; i < len(vals) {
+			task.Description = strings.TrimSpace(vals[i])
+		}
+		if vals := r.Form["task_capability"]; i < len(vals) {
+			task.Capability = strings.TrimSpace(vals[i])
+		}
+		if vals := r.Form["task_criteria"]; i < len(vals) {
+			task.Criteria = splitCriteria(vals[i])
+		}
+		if vals := r.Form["task_depends"]; i < len(vals) {
+			for _, dep := range strings.Split(vals[i], ",") {
+				if dep = strings.TrimSpace(dep); dep != "" {
+					task.DependsOn = append(task.DependsOn, dep)
+				}
+			}
+		}
+		c.Tasks = append(c.Tasks, task)
+	}
+	return c
+}
+
 // handleProjectAccessRequest files a network-access HITL request without
 // invalidating the main intake form. It saves the submitted intent first so
 // the operator's unsaved edits survive the redirect.
@@ -317,11 +488,13 @@ func (u *UI) handleProjectAccessRequest(w http.ResponseWriter, r *http.Request) 
 	}
 	projectID := r.PathValue("id")
 	source := strings.TrimSpace(r.FormValue("source"))
-	host := ""
-	if parsed, perr := url.Parse(source); perr == nil {
-		host = strings.ToLower(parsed.Hostname())
+	parsed, perr := project.ParseSource(source)
+	if perr != nil || parsed.Local {
+		u.renderOnboarding(w, r, http.StatusBadRequest, "A valid http or https source URL is required.")
+		return
 	}
-	if source == "" || host == "" {
+	host := parsed.Host
+	if host == "" {
 		u.renderOnboarding(w, r, http.StatusBadRequest, "A valid source URL is required.")
 		return
 	}
@@ -335,12 +508,12 @@ func (u *UI) handleProjectAccessRequest(w http.ResponseWriter, r *http.Request) 
 	}
 	scheme := "https"
 	prefix := "/"
-	if parsed, perr := url.Parse(source); perr == nil {
-		if parsed.Scheme == "http" || parsed.Scheme == "https" {
-			scheme = parsed.Scheme
+	if u, uerr := url.Parse(parsed.URL); uerr == nil {
+		if u.Scheme == "http" || u.Scheme == "https" {
+			scheme = u.Scheme
 		}
-		if parsed.Path != "" {
-			prefix = parsed.Path
+		if u.Path != "" {
+			prefix = u.Path
 		}
 	}
 	payload, _ := json.Marshal(map[string]any{
