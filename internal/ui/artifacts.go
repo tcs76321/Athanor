@@ -79,7 +79,8 @@ func (u *UI) handleArtifact(w http.ResponseWriter, r *http.Request) {
 		contentText = ""
 	}
 	externalSources := externalSourceCount(ctx, u, a.JobID)
-	candidate := a.Kind == artifact.KindProposal || (a.Status != artifact.StatusAccepted && a.Status != artifact.StatusSuperseded)
+	candidate := a.Kind == artifact.KindProposal || a.Status == artifact.StatusDraft || a.Status == artifact.StatusCandidate
+	rejected := a.Status == artifact.StatusRejected || a.Status == artifact.StatusQuarantine
 	// A failed job leaves its candidates behind for diagnosis. The artifact
 	// page must explain that instead of presenting them as deliverables.
 	jobState, failureEvent, failure := "", "", ""
@@ -116,7 +117,7 @@ func (u *UI) handleArtifact(w http.ResponseWriter, r *http.Request) {
 		"Exported": r.URL.Query().Get("exported") != "", "CanExport": u.exporter != nil && a.Status == artifact.StatusAccepted,
 		"Mode": string(mode), "Files": files, "Size": size, "Branch": artifactBranch(a, p),
 		"DownloadName": downloadName(a),
-		"Candidate":    candidate, "JobState": jobState,
+		"Candidate":    candidate, "Rejected": rejected, "JobState": jobState,
 		"FailureEvent": failureEvent, "Failure": failure,
 		"Evaluations": evaluations, "FormatNotice": formatNotice,
 		"Reviewable": a.Status == artifact.StatusAccepted,

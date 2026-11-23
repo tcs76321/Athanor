@@ -466,6 +466,9 @@ func (s *Store) SelectMany(ctx context.Context, projectID string, optionIDs []st
 	if mode != "single" && mode != "compose" {
 		mode = "single"
 	}
+	if len(optionIDs) == 1 {
+		mode = "single"
+	}
 	if mode == "single" && len(optionIDs) > 1 {
 		optionIDs = optionIDs[:1]
 	}

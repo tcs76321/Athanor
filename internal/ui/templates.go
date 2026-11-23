@@ -862,6 +862,7 @@ const artifactBody = `
 </p>
 {{if .ExternalDerived}}<div class="notice">External-derived: this artifact used {{.ExternalSources}} fetched source(s). Treat its claims as grounded in those sources; review them before relying on the output.</div>{{end}}
 {{if .Candidate}}<div class="notice bad"><b>Candidate, not a deliverable.</b> This is a divergence proposal{{if eq .JobState "failed"}} from a failed job{{end}}. It was never accepted. Open the <a href="/ui/jobs/{{.Artifact.JobID}}/trace">job trace</a> to see the evaluation and the failure.</div>{{end}}
+{{if .Rejected}}<div class="notice bad"><b>Rejected, not a deliverable.</b> This artifact was rejected during evaluation. Open the <a href="/ui/jobs/{{.Artifact.JobID}}/trace">job trace</a> for the reason.</div>{{end}}
 {{if .FormatNotice}}<div class="notice bad">{{.FormatNotice}}</div>{{end}}
 {{if .Failure}}<div class="notice bad"><b>{{if eq .FailureEvent "job_cancelled"}}Job cancelled{{else}}Job failed{{end}}:</b> {{.Failure}}</div>{{end}}
 {{if .Exported}}<div class="notice">Export written to the workspace <code>exports/</code> directory.</div>{{end}}
@@ -900,10 +901,10 @@ const artifactBody = `
     {{end}}
   </div>
   <div>
-    {{if .Candidate}}
+    {{if or .Candidate .Rejected}}
     <div class="card">
       <h2>Why this exists</h2>
-      <p class="muted">The engine stores every divergence candidate, even when the job fails, so the decision is auditable. This one is diagnostic only. It cannot be accepted, exported, or reviewed from here.</p>
+      <p class="muted">The engine stores every candidate and rejected artifact, even when the job fails, so the decision is auditable. This one is diagnostic only. It cannot be accepted, exported, or reviewed from here.</p>
       <div class="actions"><a class="btn secondary" href="/ui/jobs/{{.Artifact.JobID}}/trace">Open the job trace</a></div>
     </div>
     {{else}}
