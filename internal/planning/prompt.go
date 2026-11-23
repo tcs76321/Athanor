@@ -182,7 +182,7 @@ func buildRevisePrompt(req Request) string {
 	b.WriteString("\n\nReturn ONLY one JSON object: {title, summary, tasks:[{key, title, description, capability, depends_on:[...], criteria:[...]}], risks:[...], assumptions:[...]}.\n")
 	b.WriteString("RULES:\n")
 	b.WriteString("- Preserve the plan's intent unless the instruction changes it. Keep task keys stable when possible; update depends_on consistently.\n")
-	b.WriteString("- Keep 2–10 tasks. Every task needs a title, a concrete description, a valid capability, and at least one acceptance criterion.\n")
+	b.WriteString("- Keep 1–10 tasks. Every task needs a title, a concrete description, a valid capability, and at least one acceptance criterion.\n")
 	b.WriteString("- capability must be one of: code, data, document, text, media.\n")
 	b.WriteString("- The task graph must be acyclic. Do not invent facts, URLs, citations, or scope the operator did not request.\n")
 	b.WriteString("- If the instruction is to trim to an MVP, keep the smallest verifiable slice and move the rest into assumptions or risks.\n")

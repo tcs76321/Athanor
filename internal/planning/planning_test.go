@@ -421,8 +421,12 @@ func TestValidateRevision(t *testing.T) {
 	c = Candidate{Title: "MVP", Summary: "A small plan.", Tasks: []Task{
 		{Key: "a", Title: "A", Description: "do a", Capability: "text", Criteria: []string{"a exists"}},
 	}}
+	if _, err := ValidateRevision(c); err != nil {
+		t.Fatalf("one-task MVP rejected: %v", err)
+	}
+	c.Tasks = nil
 	if _, err := ValidateRevision(c); err == nil {
-		t.Fatal("one-task revision accepted")
+		t.Fatal("empty revision accepted")
 	}
 }
 

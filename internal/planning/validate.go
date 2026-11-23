@@ -153,8 +153,8 @@ func ValidateRevision(c Candidate) (Candidate, error) {
 	if strings.TrimSpace(c.Title) == "" || strings.TrimSpace(c.Summary) == "" {
 		return Candidate{}, fmt.Errorf("planning: a revision needs a title and summary")
 	}
-	if len(c.Tasks) < 2 || len(c.Tasks) > 10 {
-		return Candidate{}, fmt.Errorf("planning: a revision has %d tasks (want 2–10)", len(c.Tasks))
+	if len(c.Tasks) < 1 || len(c.Tasks) > 10 {
+		return Candidate{}, fmt.Errorf("planning: a revision has %d tasks (want 1–10)", len(c.Tasks))
 	}
 	keys := map[string]bool{}
 	for i := range c.Tasks {

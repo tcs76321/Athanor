@@ -930,7 +930,7 @@
     if (!value.includes("://")) {
       // A declared local source path under the source root.
       const clean = value.replace(/\\/g, "/");
-      return clean !== "" && !clean.startsWith("/") && !clean.split("/").includes("..") && !/\s/.test(clean);
+      return clean !== "" && !clean.includes(":") && !clean.startsWith("/") && !clean.split("/").includes("..") && !/\s/.test(clean);
     }
     try {
       const u = new URL(value);

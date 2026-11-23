@@ -259,7 +259,7 @@ const projectOnboardingBody = `
       <label>Plan summary
         <textarea name="plan_summary" rows="2" data-refine-field="plan.summary">{{.SelectedPlan.Summary}}</textarea>
       </label>
-      <p class="field-help">Edit the plan directly, or ask Athanor below. Only tasks with a title are saved. Use plain task keys and comma-separated dependencies.</p>
+      <p class="field-help">Edit the plan directly, then save a revision. Approval uses the last saved revision.</p>
       {{range .PlanTasks}}
       <fieldset class="form-section plan-task">
         <legend>Task</legend>
