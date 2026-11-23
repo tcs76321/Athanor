@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/tcs76321/athanor/internal/assist"
@@ -28,6 +29,7 @@ func (u *UI) handleAssist(w http.ResponseWriter, r *http.Request) {
 		Field            string            `json:"field"`
 		Text             string            `json:"text"`
 		Mode             string            `json:"mode"`
+		Model            string            `json:"model"`
 		ProjectID        string            `json:"project_id"`
 		Context          map[string]string `json:"context"`
 		Pass             int               `json:"pass"`
@@ -38,9 +40,21 @@ func (u *UI) handleAssist(w http.ResponseWriter, r *http.Request) {
 		writeAssistError(w, http.StatusBadRequest, "invalid refinement request")
 		return
 	}
+	if req.Model = strings.TrimSpace(req.Model); req.Model != "" {
+		models, err := u.refineModels(r.Context())
+		if err != nil {
+			writeAssistError(w, http.StatusServiceUnavailable, "the installed-model catalog is unavailable")
+			return
+		}
+		if !hasString(models, req.Model) {
+			writeAssistError(w, http.StatusBadRequest, "the selected refinement model is not installed")
+			return
+		}
+	}
 	ac := assist.Context{
 		Runtime: u.deps.Runtime, Version: u.deps.Version, Fields: map[string]string{},
 		Pass: req.Pass, Origin: req.Origin, PriorAssumptions: req.PriorAssumptions,
+		Model: req.Model,
 	}
 	for k, v := range req.Context {
 		k = strings.TrimSpace(k)
@@ -80,6 +94,44 @@ func (u *UI) handleAssist(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(res)
+}
+
+// refineModels lists installed chat models that the refine bar may select.
+func (u *UI) refineModels(ctx context.Context) ([]string, error) {
+	models, err := u.modelCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(models))
+	for _, m := range models {
+		if isChatSetupModel(m) {
+			out = append(out, m.Name)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func hasString(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+// handleAssistModels returns the installed chat models for the refine bar.
+func (u *UI) handleAssistModels(w http.ResponseWriter, r *http.Request) {
+	models, err := u.refineModels(r.Context())
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": "the installed-model catalog is unavailable"})
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"models": models})
 }
 
 func writeAssistError(w http.ResponseWriter, status int, msg string) {

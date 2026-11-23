@@ -50,8 +50,7 @@ const projectOnboardingBody = `
             </div>
 
             <div class="form-section">
-              <label for="boundaries">Limits (optional, one per line)</label>
-              <textarea id="boundaries" name="boundaries" rows="3" data-refine-field="project.boundaries" placeholder="No external publishing without review, no outbound messages, no new services.">{{.Project.Boundaries}}</textarea>
+              {{template "list-editor" .LimitsEditor}}
             </div>
 
             <div class="form-section">

@@ -1172,7 +1172,66 @@ details[open] summary { margin-bottom: var(--space-2); }
 /* ---------- field refinement ---------- */
 .refine-wrap { position: relative; }
 .refine-wrap textarea,
-.refine-wrap input[type="text"] { padding-right: 8.5rem; }
+.refine-wrap input[type="text"] { padding-right: 12.5rem; }
+.refine-model {
+  max-width: 9.5rem;
+  font: inherit;
+  font-size: .72rem;
+  line-height: 1;
+  padding: 4px 6px;
+  border: var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel-2);
+  color: var(--text);
+}
+.list-editor {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.list-editor legend {
+  padding: 0;
+  font-weight: 600;
+  color: var(--text);
+}
+.list-rows { display: flex; flex-direction: column; gap: var(--space-2); }
+.list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+}
+.list-row .refine-wrap { min-width: 0; }
+.list-row .refine-wrap input[type="text"] { padding-right: 12.5rem; }
+.list-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+.list-add input { width: 100%; }
+.list-status {
+  min-height: 1.1em;
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+.list-status.ok { color: var(--ok); }
+.list-status.bad { color: var(--bad); }
+.icon-btn {
+  font: inherit;
+  line-height: 1;
+  padding: 6px 9px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-btn:hover { color: var(--bad); border-color: var(--bad); }
 .refine-bar {
   position: absolute;
   top: 6px;
@@ -1214,3 +1273,13 @@ details[open] summary { margin-bottom: var(--space-2); }
 }
 .refine-questions ul { margin: 6px 0; padding-left: 20px; }
 .refine-questions li { margin: 4px 0; }
+
+@media (max-width: 720px) {
+  .refine-bar { position: static; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
+  .refine-wrap textarea,
+  .refine-wrap input[type="text"],
+  .list-row .refine-wrap input[type="text"] { padding-right: 8px; }
+  .refine-model { max-width: 100%; }
+  .list-add { grid-template-columns: 1fr; }
+  .list-add button { width: 100%; }
+}

@@ -68,7 +68,9 @@ func (u *UI) handleProjects(w http.ResponseWriter, r *http.Request) {
 // small: the full project interview (F3) is still to-build, but a human can
 // create a project without touching the CLI.
 func (u *UI) handleNewProject(w http.ResponseWriter, r *http.Request) {
-	u.render(w, "New project", newProjectBody, map[string]any{"Start": true})
+	u.render(w, "New project", newProjectBody, map[string]any{
+		"Start": true, "LimitsEditor": limitsEditor(""),
+	})
 }
 
 // handleProjectCreate creates a project from the UI form, applies the optional
@@ -90,6 +92,7 @@ func (u *UI) handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 	values := map[string]any{
 		"Name": name, "Goal": goal, "RepositoryPath": repo,
 		"Boundaries": boundaries, "Sources": r.FormValue("sources"), "OnRamp": onRamp,
+		"LimitsEditor": limitsEditor(boundaries),
 	}
 	if goal == "" {
 		values["Error"] = "a goal is required"
@@ -193,7 +196,7 @@ func (u *UI) handleProject(w http.ResponseWriter, r *http.Request) {
 		"ArtifactsTotal": artsTotal, "CorrectionsTotal": corrTotal,
 		"CanPush": u.deps.Pusher != nil, "PushRequested": r.URL.Query().Get("push") == "requested",
 		"IndexRun": u.indexView(p.ID), "HasIndexer": u.deps.Indexer != nil,
-		"Scheduled": scheduled,
+		"Scheduled": scheduled, "LimitsEditor": limitsEditor(p.Boundaries),
 	})
 }
 

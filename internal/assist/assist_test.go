@@ -30,6 +30,65 @@ func (f *fakeGen) Generate(ctx context.Context, system, user string) (string, er
 	return f.out, f.err
 }
 
+type fakeModelGen struct {
+	fakeGen
+	model string
+}
+
+func (f *fakeModelGen) GenerateModel(ctx context.Context, system, user, model string) (string, error) {
+	f.model = model
+	return f.Generate(ctx, system, user)
+}
+
+func TestCheckLimitAcceptsConcreteConstraint(t *testing.T) {
+	gen := &fakeGen{out: `{"text":"No external publishing without review.","notes":["concrete and observable"],"needs_clarification":false}`}
+	res, err := New(gen).Refine(context.Background(), "project.limit", "No publishing without review", "check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.NeedsClarification || res.Text != "No external publishing without review." {
+		t.Fatalf("result = %+v", res)
+	}
+	if res.Mode != "check" || res.Field != "project.limit" {
+		t.Fatalf("metadata = %+v", res)
+	}
+}
+
+func TestCheckLimitRejectsVagueConstraint(t *testing.T) {
+	gen := &fakeGen{out: `{"text":"","notes":["not observable"],"needs_clarification":true,"questions":["What exactly must not happen?"]}`}
+	res, err := New(gen).Refine(context.Background(), "project.limit", "be careful", "check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.NeedsClarification || len(res.Questions) != 1 {
+		t.Fatalf("result = %+v", res)
+	}
+}
+
+func TestCheckLimitSeesExistingLimits(t *testing.T) {
+	gen := &fakeGen{out: `{"text":"","needs_clarification":true,"questions":["That limit is already listed."]}`}
+	_, err := New(gen).RefineContext(context.Background(), "project.limit", "No external publishing.", "check",
+		Context{Fields: map[string]string{"limits": "No external publishing."}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(gen.users[0], "EXISTING LIMITS:") || !strings.Contains(gen.users[0], "No external publishing.") {
+		t.Fatalf("check prompt lost existing limits: %q", gen.users[0])
+	}
+}
+
+func TestRefineHonorsExplicitModel(t *testing.T) {
+	gen := &fakeModelGen{fakeGen: fakeGen{out: `{"text":"Build a clear project goal that names the outcome, the input source, and the daily report.","notes":["ok"]}`}}
+	_, err := New(gen).RefineContext(context.Background(), "project.goal", "make a clear project goal", "improve",
+		Context{Model: "gemma4:e4b-mlx"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gen.model != "gemma4:e4b-mlx" {
+		t.Fatalf("model = %q, want the explicit selection", gen.model)
+	}
+}
+
 func TestRefineParsesStructuredProposal(t *testing.T) {
 	gen := &fakeGen{out: `{"text":"Build a tested CSV parser that handles empty rows and reports each failure with the row number.","notes":["made the outcome explicit"],"added_assumptions":["empty rows are in scope"]}`}
 	s := New(gen)

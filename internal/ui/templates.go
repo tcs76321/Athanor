@@ -11,7 +11,7 @@ package ui
 // unescaped into <title>, and (b) let a name containing "{{" panic
 // template.Must or evaluate as an action — both closed by keeping it in data.
 func document(body string) string {
-	return `<!doctype html>
+	return componentDefs + `<!doctype html>
 <html lang="en" data-theme="{{.Theme}}" data-base-theme="{{.Theme}}" data-density="{{.Density}}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -436,7 +436,7 @@ const newProjectBody = `
     <label>Name <input name="name" value="{{.Name}}" placeholder="derived from the goal"></label>
     <label>Repository path <input name="repository_path" value="{{.RepositoryPath}}" placeholder="/absolute/path/to/repo"></label>
     <div class="field-help">Core Pod: the repository must be visible inside the Core. The installer mounts <code>~/athanor/repos</code> at the same host path.</div>
-    <label>Limits (one per line) <textarea name="boundaries" rows="3" data-refine-field="project.boundaries">{{.Boundaries}}</textarea></label>
+    {{template "list-editor" .LimitsEditor}}
     <label>Sources Athanor may read (one URL per line) <textarea name="sources" rows="2">{{.Sources}}</textarea></label>
   </details>
   <label>Path
@@ -636,7 +636,7 @@ const projectBody = `
       <label>Repository path <input name="repository_path" value="{{.Project.RepositoryPath}}" placeholder="/absolute/path/to/repo"></label>
     </div>
     <label>Goal <textarea name="goal" rows="3" data-refine-field="project.goal">{{.Project.Goal}}</textarea></label>
-    <label>Limits (one per line) <textarea name="boundaries" rows="3" data-refine-field="project.boundaries">{{.Project.Boundaries}}</textarea></label>
+    {{template "list-editor" .LimitsEditor}}
     <label>Sources (one URL per line) <textarea name="sources" rows="2">{{join .Project.Sources}}</textarea></label>
     <div class="actions"><button class="primary">Save project intent</button></div>
   </form>

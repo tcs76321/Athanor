@@ -23,6 +23,7 @@ GET /ui/artifacts
 GET /ui/artifacts/{id}
 GET /ui/artifacts/{id}/diff
 GET /ui/artifacts/{id}/download
+GET /ui/assist/models
 GET /ui/assets/
 GET /ui/compare
 GET /ui/corrections

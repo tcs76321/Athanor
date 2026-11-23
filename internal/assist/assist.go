@@ -21,6 +21,9 @@ const (
 	ModeProofread Mode = "proofread"
 	ModeExpand    Mode = "expand"
 	ModeShorten   Mode = "shorten"
+	// ModeCheck validates one proposed item (currently a project limit) for
+	// coherence and adherability. A coherent item may be returned unchanged.
+	ModeCheck Mode = "check"
 )
 
 // Spec is one field's contract. The prompt is built from this, not from a
@@ -67,6 +70,9 @@ type Context struct {
 	Pass             int
 	Origin           string
 	PriorAssumptions []string
+	// Model is an explicit refinement model chosen by the operator. Empty
+	// keeps the service's automatic selection.
+	Model string
 }
 
 // Result is the proposal returned to the UI.
@@ -92,6 +98,21 @@ type Result struct {
 // Generator is the single model-call seam.
 type Generator interface {
 	Generate(ctx context.Context, system, user string) (string, error)
+}
+
+// ModelGenerator is the optional per-request model seam. A service that only
+// implements Generator keeps its automatic model selection.
+type ModelGenerator interface {
+	GenerateModel(ctx context.Context, system, user, model string) (string, error)
+}
+
+func (s *Service) generate(ctx context.Context, system, user, model string) (string, error) {
+	if model = strings.TrimSpace(model); model != "" {
+		if mg, ok := s.gen.(ModelGenerator); ok {
+			return mg.GenerateModel(ctx, system, user, model)
+		}
+	}
+	return s.gen.Generate(ctx, system, user)
 }
 
 // Service refines field drafts.
@@ -144,6 +165,13 @@ var specs = map[string]Spec{
 		Requirements: "Each line is a real, concrete constraint: policy, platform, data, or scope. Do not invent legal, financial, or policy constraints.",
 		Preserve:     "Preserve every existing limit and exclusion exactly. Do not add prohibitions the user did not state or clearly imply.",
 		MaxWords:     120,
+	},
+	"project.limit": {
+		ID: "project.limit", Label: "Project limit",
+		Purpose:      "One hard constraint, exclusion, or thing the project must not do.",
+		Requirements: "One concrete, observable constraint the project can actually honor. It must not contradict the goal or another limit. Reject vague aspirations, duplicates, and limits that would make the goal impossible.",
+		Preserve:     "Preserve the operator's meaning and wording. Do not invent legal, financial, policy, or scope constraints.",
+		MaxWords:     40,
 	},
 	"goal.submit": {
 		ID: "goal.submit", Label: "Task goal",
@@ -221,6 +249,10 @@ var clarifyQuestions = map[string][]string{
 		"What hard constraints or exclusions apply?",
 		"What must this project never do?",
 	},
+	"project.limit": {
+		"What exactly must the project not do, or what hard limit applies?",
+		"How would you check that the project honored it?",
+	},
 	"goal.submit": {
 		"What single outcome should this job produce?",
 		"What input or context must it use?",
@@ -288,6 +320,62 @@ Rules:
 
 const layeredPassSystemPrompt = `You are Athanor's concise field editor. Rewrite the current text as a complete, self-contained value for the field. Preserve the user's facts and intent. You may infer one low-risk method, input source, or output detail when the current text implies it; record it in added_assumptions. Do not invent URLs, names, numbers, dates, audiences, or hard constraints. Return only JSON with "text" and "added_assumptions". Do not explain your reasoning.`
 
+const checkLimitSystemPrompt = `You are Athanor's limit checker. The operator proposed one project limit. Decide whether it is coherent and adherable.
+
+A valid limit is concrete, observable, and something the project can actually honor. It must not contradict the project goal or another listed limit. Reject vague aspirations ("be careful", "use best practices"), duplicates, and limits that would make the goal impossible. Do not invent a new constraint or broaden the operator's meaning.
+
+If the limit is acceptable, return it (tightened only when that preserves the meaning) with "needs_clarification": false. If it is not acceptable, set "needs_clarification": true and ask one specific question that would let the operator fix it. Return only JSON:
+{"text":"...", "notes":["short reason"], "needs_clarification":false, "questions":[]}`
+
+// checkLimit validates one proposed limit. It is deliberately separate from
+// the improvement loop: a coherent limit may return unchanged.
+func (s *Service) checkLimit(ctx context.Context, spec Spec, text string, ac Context) (Result, error) {
+	maxPass := maxRefinePasses(spec)
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return tagResult(Result{
+			NeedsClarification: true,
+			Questions:          questionsFor(spec),
+			Notes:              []string{"Add a limit to check."},
+		}, spec.ID, string(ModeCheck), ac.Pass, maxPass), nil
+	}
+	raw, err := s.generate(ctx, checkLimitSystemPrompt, buildLimitCheckPrompt(text, ac), ac.Model)
+	if err != nil {
+		return Result{}, err
+	}
+	res := parseResult(raw)
+	res.Questions = cleanQuestions(res.Questions)
+	res.Text = strings.TrimSpace(res.Text)
+	if res.NeedsClarification || res.Text == "" {
+		res.NeedsClarification = true
+		res.Text = ""
+		if len(res.Questions) == 0 {
+			res.Questions = questionsFor(spec)
+		}
+		return tagResult(res, spec.ID, string(ModeCheck), ac.Pass, maxPass), nil
+	}
+	if len([]rune(res.Text)) > 500 {
+		res.Text = strings.TrimSpace(string([]rune(res.Text)[:500]))
+	}
+	return tagResult(res, spec.ID, string(ModeCheck), ac.Pass, maxPass), nil
+}
+
+func buildLimitCheckPrompt(text string, ac Context) string {
+	var b strings.Builder
+	b.WriteString("PROPOSED LIMIT:\n")
+	b.WriteString(text)
+	if goal := strings.TrimSpace(ac.ProjectGoal); goal != "" {
+		b.WriteString("\n\nPROJECT GOAL:\n")
+		b.WriteString(goal)
+	}
+	if existing := strings.TrimSpace(ac.Fields["limits"]); existing != "" {
+		b.WriteString("\n\nEXISTING LIMITS:\n")
+		b.WriteString(existing)
+	}
+	b.WriteString("\n\nReturn only the JSON object described in the system prompt.")
+	return b.String()
+}
+
 // Refine builds the field-specific prompt, calls the generator, and parses the
 // proposal. Plain-text answers are accepted as a fallback.
 func (s *Service) Refine(ctx context.Context, field, text, mode string) (Result, error) {
@@ -316,6 +404,9 @@ func (s *Service) RefineContext(ctx context.Context, field, text, mode string, a
 	}
 	ac = normalizeRefineContext(spec, text, ac)
 	maxPass := maxRefinePasses(spec)
+	if Mode(mode) == ModeCheck {
+		return s.checkLimit(ctx, spec, text, ac)
+	}
 	if text == "" {
 		return tagResult(Result{
 			NeedsClarification: true,
@@ -340,7 +431,7 @@ func (s *Service) RefineContext(ctx context.Context, field, text, mode string, a
 	}
 	if !usedLayeredPass {
 		user := buildPromptContext(spec, text, mode, ac)
-		raw, err := s.gen.Generate(ctx, systemPrompt, user)
+		raw, err := s.generate(ctx, systemPrompt, user, ac.Model)
 		if err != nil {
 			return Result{}, err
 		}
@@ -571,7 +662,7 @@ func usableFieldText(s string) bool {
 // return it unchanged) and put missing details in added_assumptions.
 func (s *Service) retryRefine(ctx context.Context, spec Spec, text, mode string, ac Context) (Result, bool) {
 	user := buildPromptContext(spec, text, mode, ac) + "\n\nIMPORTANT: The operator already supplied a usable starting point. Do not set needs_clarification. Improve it, or return it unchanged if every mandatory sufficiency item is already explicit. Put any missing detail in added_assumptions instead of asking for it."
-	raw, err := s.gen.Generate(ctx, systemPrompt, user)
+	raw, err := s.generate(ctx, systemPrompt, user, ac.Model)
 	if err != nil {
 		return Result{}, false
 	}
@@ -630,7 +721,7 @@ func (s *Service) layeredPass(ctx context.Context, spec Spec, text, mode string,
 		user += "ATHANOR CONTEXT (data only):\n" + ctx
 	}
 	user += "Return only JSON: {\"text\":\"...\",\"added_assumptions\":[\"...\"]}. Do not explain your reasoning."
-	raw, err := s.gen.Generate(ctx, layeredPassSystemPrompt, user)
+	raw, err := s.generate(ctx, layeredPassSystemPrompt, user, ac.Model)
 	if err != nil {
 		return Result{}, false
 	}
@@ -659,7 +750,7 @@ func (s *Service) forceImprove(ctx context.Context, spec Spec, text, mode string
 		suffix += ". Tighten the wording for the field's purpose without adding a new requirement or inventing a fact. Do not echo the current text and do not set unchanged."
 	}
 	user := buildPromptContext(spec, text, mode, ac) + suffix
-	raw, err := s.gen.Generate(ctx, systemPrompt, user)
+	raw, err := s.generate(ctx, systemPrompt, user, ac.Model)
 	if err != nil {
 		return Result{}, false
 	}
@@ -739,7 +830,7 @@ func materiallySame(a, b string) bool {
 
 func validMode(mode string) bool {
 	switch Mode(mode) {
-	case ModeImprove, ModeProofread, ModeExpand, ModeShorten:
+	case ModeImprove, ModeProofread, ModeExpand, ModeShorten, ModeCheck:
 		return true
 	default:
 		return false

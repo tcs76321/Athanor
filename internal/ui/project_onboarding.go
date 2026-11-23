@@ -114,7 +114,7 @@ func (u *UI) renderOnboarding(w http.ResponseWriter, r *http.Request, status int
 		"SelectedPlan": selectedPlan,
 		"Requested":    r.URL.Query().Get("requested") != "",
 		"ModelIssue":   modelIssue, "ModelSetupURL": modelSetupURL, "ModelReady": modelReady,
-		"ActionError": actionError,
+		"ActionError": actionError, "LimitsEditor": limitsEditor(st.Project.Boundaries),
 	}
 	if status == http.StatusOK {
 		u.render(w, "Onboarding "+st.Project.Name, projectOnboardingBody, data)

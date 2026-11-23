@@ -33,24 +33,34 @@ func poolHasScores(p *composition.Pool) bool {
 }
 
 func (g *assistGenerator) Generate(ctx context.Context, system, user string) (string, error) {
+	return g.GenerateModel(ctx, system, user, "")
+}
+
+// GenerateModel runs one refinement with an explicit model when the operator
+// chose one; an empty model keeps the automatic pool/tall selection.
+func (g *assistGenerator) GenerateModel(ctx context.Context, system, user, requested string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	model := g.fallback.Model
-	family := g.fallback.Family
+	model := strings.TrimSpace(requested)
+	family := ""
 	contextTarget := g.fallback.ContextTarget
-	// The pool is authoritative only after it has measurements. On a fresh
-	// install the catalog may be populated with no qualification scores; in
-	// that case the large-model tie-break can select a 30B reasoning model that
-	// is slow and weak at strict JSON. The configured tall persona is the
-	// safer editor until the pool has evidence.
-	if g.selector != nil && g.selector.Pool != nil && poolHasScores(g.selector.Pool) {
-		if c, ok := g.selector.Pool.Choose(composition.Request{
-			Phase: "assist", Capability: composition.CapabilityInstruction,
-			Stance: composition.StanceSynthesize, MinContext: 8192, PreferQuality: true,
-		}); ok && c.Model != "" {
-			model = c.Model
-			family = c.Family
-			contextTarget = c.ContextTarget
+	if model == "" {
+		model = g.fallback.Model
+		family = g.fallback.Family
+		// The pool is authoritative only after it has measurements. On a fresh
+		// install the catalog may be populated with no qualification scores; in
+		// that case the large-model tie-break can select a 30B reasoning model that
+		// is slow and weak at strict JSON. The configured tall persona is the
+		// safer editor until the pool has evidence.
+		if g.selector != nil && g.selector.Pool != nil && poolHasScores(g.selector.Pool) {
+			if c, ok := g.selector.Pool.Choose(composition.Request{
+				Phase: "assist", Capability: composition.CapabilityInstruction,
+				Stance: composition.StanceSynthesize, MinContext: 8192, PreferQuality: true,
+			}); ok && c.Model != "" {
+				model = c.Model
+				family = c.Family
+				contextTarget = c.ContextTarget
+			}
 		}
 	}
 	if model == "" {

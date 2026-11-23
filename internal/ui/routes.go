@@ -14,6 +14,7 @@ func (u *UI) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /ui/models/qualify", u.handleModelsQualify)
 	mux.HandleFunc("POST /ui/models/qualify/deep", u.handleModelsQualifyDeep)
 	mux.HandleFunc("POST /ui/assist", u.handleAssist)
+	mux.HandleFunc("GET /ui/assist/models", u.handleAssistModels)
 	mux.HandleFunc("GET /ui", u.handleDashboard)
 	mux.HandleFunc("GET /ui/events/stream", u.handleDashboardStream)
 	mux.HandleFunc("GET /ui/projects", u.handleProjects)

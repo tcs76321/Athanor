@@ -10,6 +10,21 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Project intake: limits editor and refine-model control (2026-11-22)
+
+- **Project intake is two-column and one valid form.** The stepper moved to a
+  rail, the form fills the main column, and source access uses `formaction`
+  instead of nested forms, so Generate directions submits correctly and keeps
+  unsaved edits. Intake also warns when no configured model is installed and
+  disables generation with a link to the Models step.
+- **Limits are individual rows.** Each limit has its own refine and delete
+  control; a blank draft row runs a coherence/adherability check before adding.
+  The server accepts repeated `limits` fields and still reads the legacy
+  `boundaries` textarea. [ADR-0105 addendum](docs/adr/0105-field-authoring-assist.md).
+- **Refine model is selectable.** Every refine bar has an `Auto`/installed-model
+  selector, persisted in the browser; the server validates the choice against
+  the installed chat catalog.
+
 ### Coverage floors for the runtime surfaces (2026-11-22)
 
 - **`cover-check` now guards `intake`, `planning`, and `readmodel`.** Floors are

@@ -194,7 +194,7 @@ func (u *UI) renderPartial(w http.ResponseWriter, body string, data map[string]a
 	if data == nil {
 		data = map[string]any{}
 	}
-	t := cachedTemplate("partial", body)
+	t := cachedTemplate("partial", componentDefs+body)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := t.Execute(w, data); err != nil {
 		slog.Error("ui: rendering partial", "err", err)

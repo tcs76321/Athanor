@@ -163,6 +163,21 @@ clamps the pass and derives the minimum and maximum from the field contract.
 Tests cover the two-click news-report example, forced improvement, idealization
 after the minimum pass, non-layered fields, and pass clamping.
 
+## Addendum (2026-11-22) — explicit editor model and the limit check
+
+The refine bar now carries a model selector. `Auto` keeps the existing choice
+(measured pool for instruction/synthesis when scores exist, otherwise `tall`,
+then `main`). Choosing an installed chat model pins that request; the UI stores
+the choice in `localStorage`, and the server rejects any model that is not in
+the installed catalog. The assistant context carries the model through to the
+generator, which never receives an unvalidated name.
+
+A new `project.limit` field and `check` mode support the per-item limits editor.
+Check mode is deliberately outside the improvement loop: a concrete, adherable
+limit may return `unchanged`, while a vague, contradictory, or duplicate limit
+returns `needs_clarification` with one specific question. The add button uses
+this mode; a server-side normalization still deduplicates and bounds the list.
+
 ## Open questions
 
 - Should accepted rewrites be attributed to the editor model in the strategy

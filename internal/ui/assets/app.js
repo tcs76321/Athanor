@@ -560,6 +560,21 @@
     return m && m[1] !== "new" ? decodeURIComponent(m[1]) : "";
   }
 
+  let refineModelsPromise = null;
+  function loadRefineModels() {
+    if (!refineModelsPromise) {
+      refineModelsPromise = fetch("/ui/assist/models")
+        .then((r) => (r.ok ? r.json() : { models: [] }))
+        .then((d) => (Array.isArray(d.models) ? d.models : []))
+        .catch(() => []);
+    }
+    return refineModelsPromise;
+  }
+
+  function savedRefineModel() {
+    try { return localStorage.getItem("athanor.refineModel") || ""; } catch (_) { return ""; }
+  }
+
   function refineContext(field) {
     const context = {};
     const form = field.closest("form");
@@ -594,7 +609,35 @@
       revert.className = "refine-btn secondary";
       revert.textContent = "Revert";
       revert.disabled = true;
-      bar.append(wand, revert);
+      const modelSelect = document.createElement("select");
+      modelSelect.className = "refine-model";
+      modelSelect.setAttribute("aria-label", "Refinement model");
+      modelSelect.title = "Model used for field refinement";
+      const auto = document.createElement("option");
+      auto.value = "";
+      auto.textContent = "Auto model";
+      modelSelect.append(auto);
+      modelSelect.value = savedRefineModel();
+      modelSelect.addEventListener("change", () => {
+        try {
+          if (modelSelect.value) localStorage.setItem("athanor.refineModel", modelSelect.value);
+          else localStorage.removeItem("athanor.refineModel");
+        } catch (_) { /* storage unavailable */ }
+      });
+      bar.append(wand, revert, modelSelect);
+      loadRefineModels().then((names) => {
+        names.forEach((name) => {
+          const o = document.createElement("option");
+          o.value = name;
+          o.textContent = name;
+          modelSelect.append(o);
+        });
+        if (modelSelect.value && !names.includes(modelSelect.value)) {
+          modelSelect.value = "";
+          try { localStorage.removeItem("athanor.refineModel"); } catch (_) { /* ignore */ }
+        }
+        if (!names.length) modelSelect.hidden = true;
+      });
 
       const status = document.createElement("div");
       status.className = "refine-status";
@@ -642,6 +685,7 @@
               field: field.dataset.refineField,
               text,
               mode: field.dataset.refineMode || "improve",
+              model: modelSelect.value,
               project_id: refineProjectID(),
               context: refineContext(field),
               pass: nextPass,
@@ -731,6 +775,144 @@
     });
   }
 
+  /* ---------- list editors (limits) ---------- */
+  function listStatus(editor, msg, cls) {
+    const status = editor.querySelector("[data-list-status]");
+    if (!status) return;
+    status.textContent = msg || "";
+    status.className = "list-status" + (cls ? " " + cls : "");
+  }
+
+  function listRow(name, refineField, value, label) {
+    const row = document.createElement("div");
+    row.className = "list-row";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.name = name;
+    input.value = value;
+    input.setAttribute("data-refine-field", refineField);
+    input.setAttribute("aria-label", label);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "icon-btn";
+    del.dataset.listDelete = "";
+    del.setAttribute("aria-label", "Remove " + label);
+    del.textContent = "×";
+    row.append(input, del);
+    return { row, input };
+  }
+
+  function addListValue(editor, value) {
+    const name = editor.dataset.listName;
+    const refineField = editor.dataset.refineField;
+    const rows = editor.querySelector("[data-list-rows]");
+    const label = (rows && rows.dataset.label) || "limit";
+    const { row, input } = listRow(name, refineField, value, label);
+    rows.append(row);
+    wireRefiners();
+    input.focus();
+    return input;
+  }
+
+  function wireListEditors() {
+    $$("[data-list-editor]").forEach((editor) => {
+      if (editor.dataset.listReady) return;
+      editor.dataset.listReady = "1";
+      const name = editor.dataset.listName;
+      const refineField = editor.dataset.refineField;
+      const max = parseInt(editor.dataset.max || "20", 10);
+      const rows = editor.querySelector("[data-list-rows]");
+      const draft = editor.querySelector("[data-list-draft]");
+      const check = editor.querySelector("[data-list-check]");
+      const addAnyway = editor.querySelector("[data-list-add-anyway]");
+      if (!rows || !draft || !check) return;
+      rows.dataset.label = editor.querySelector("legend")?.textContent?.toLowerCase() || "item";
+
+      editor.addEventListener("click", (e) => {
+        const del = e.target.closest("[data-list-delete]");
+        if (!del) return;
+        const row = del.closest(".list-row");
+        if (row) row.remove();
+        listStatus(editor, "Removed.", "ok");
+        draft.focus();
+      });
+
+      const addDraft = (value, msg) => {
+        addListValue(editor, value);
+        draft.value = "";
+        if (addAnyway) addAnyway.hidden = true;
+        listStatus(editor, msg || "Added.", "ok");
+      };
+
+      const addDraftWithoutCheck = () => {
+        const value = draft.value.trim();
+        if (!value) {
+          listStatus(editor, "Type a limit first.", "bad");
+          draft.focus();
+          return;
+        }
+        addDraft(value, "Added without a model check.");
+      };
+      if (addAnyway) addAnyway.addEventListener("click", addDraftWithoutCheck);
+
+      const checkAndAdd = async () => {
+        const value = draft.value.trim();
+        if (!value) {
+          listStatus(editor, "Type a limit first.", "bad");
+          draft.focus();
+          return;
+        }
+        if (rows.querySelectorAll(".list-row").length >= max) {
+          listStatus(editor, "At the " + max + "-item maximum.", "bad");
+          return;
+        }
+        const siblings = Array.from(rows.querySelectorAll("input[name='" + name + "']"))
+          .map((i) => i.value.trim())
+          .filter(Boolean)
+          .join("\n");
+        check.disabled = true;
+        if (addAnyway) addAnyway.hidden = true;
+        listStatus(editor, "Checking…");
+        try {
+          const resp = await fetch("/ui/assist", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              field: refineField,
+              text: value,
+              mode: "check",
+              model: savedRefineModel(),
+              project_id: refineProjectID(),
+              context: { limits: siblings },
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(data.error || "Check failed (" + resp.status + ")");
+          if (data.needs_clarification) {
+            const questions = (data.questions || []).join(" ");
+            const notes = (data.notes || []).join(" · ");
+            listStatus(editor, (notes || "That limit is not concrete or adherable.") + (questions ? " " + questions : ""), "bad");
+            return;
+          }
+          addDraft((data.text || value).trim(), "Checked and added.");
+        } catch (err) {
+          listStatus(editor, (err.message || "Check failed") + " You can add it without a check.", "bad");
+          if (addAnyway) addAnyway.hidden = false;
+        } finally {
+          check.disabled = false;
+        }
+      };
+
+      check.addEventListener("click", checkAndAdd);
+      draft.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          checkAndAdd();
+        }
+      });
+    });
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     markNav();
@@ -739,6 +921,7 @@
     wirePalette();
     wireSubmitOnce();
     wireRefiners();
+    wireListEditors();
     wireLiveCards();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

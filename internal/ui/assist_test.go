@@ -3,12 +3,14 @@ package ui
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/tcs76321/athanor/internal/assist"
+	"github.com/tcs76321/athanor/internal/config"
 )
 
 type fakeAssist struct {
@@ -20,6 +22,46 @@ type fakeAssist struct {
 func (f *fakeAssist) Refine(ctx context.Context, field, text, mode string) (assist.Result, error) {
 	f.gotField, f.gotText, f.gotMode = field, text, mode
 	return f.result, f.err
+}
+
+func TestAssistRejectsUninstalledModel(t *testing.T) {
+	ollama := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/tags":
+			_, _ = io.WriteString(w, `{"models":[{"name":"granite4.2:3b","size":1,"details":{"family":"granite"}}]}`)
+		case "/api/show":
+			_, _ = io.WriteString(w, `{"model_info":{}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(ollama.Close)
+	fa := &fakeAssist{result: assist.Result{Text: "No publishing.", Field: "project.limit", Mode: "check"}}
+	u := New(Deps{Assist: fa, Config: &config.Config{Inference: config.Inference{OllamaURL: ollama.URL}}})
+	mux := http.NewServeMux()
+	u.Register(mux)
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+
+	post := func(model string) *http.Response {
+		body := strings.NewReader(`{"field":"project.limit","text":"No publishing","mode":"check","model":"` + model + `"}`)
+		resp, err := http.Post(ts.URL+"/ui/assist", "application/json", body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	bad := post("missing:1b")
+	defer func() { _ = bad.Body.Close() }()
+	if bad.StatusCode != http.StatusBadRequest {
+		t.Fatalf("uninstalled model status = %d, want 400", bad.StatusCode)
+	}
+	good := post("granite4.2:3b")
+	defer func() { _ = good.Body.Close() }()
+	if good.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(good.Body)
+		t.Fatalf("installed model status = %d: %s", good.StatusCode, b)
+	}
 }
 
 func TestAssistHandler(t *testing.T) {
@@ -128,6 +170,8 @@ func TestRefineAssetCarriesPassState(t *testing.T) {
 		"Press ✨ again for a deeper pass.",
 		"Idealized — text unchanged.",
 		"Edit the field to refine again.",
+		"refine-model",
+		"/ui/assist/models",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("refine asset missing %q", want)

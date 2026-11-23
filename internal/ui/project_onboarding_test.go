@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
@@ -243,6 +244,7 @@ func setupOnboardingIntent(t *testing.T) (*fixtures, *fakeDiscovery) {
 	fx := setup(t)
 	p, err := fx.ui.deps.Projects.CreateGuided(context.Background(), project.Intent{
 		Goal: "Write a daily news brief from approved sources.", OnRamp: project.OnRampExplore,
+		Boundaries: "No external publishing without review.\nNo outbound messages.",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -352,6 +354,46 @@ func TestOnboardingIntentHasOneFormAndTwoColumnLayout(t *testing.T) {
 	}
 	if findButtonValue(form, "discover") == nil {
 		t.Fatal("Generate directions is not inside the intake form")
+	}
+}
+
+func TestOnboardingRendersIndividualLimits(t *testing.T) {
+	fx, _ := setupOnboardingIntent(t)
+	_, body := get(t, fx.ts.URL+"/ui/projects/"+fx.project.ID+"/onboarding")
+	for _, want := range []string{"data-list-editor", `name="limits"`, "Check &amp; add", "No external publishing"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("limits editor missing %q", want)
+		}
+	}
+	if strings.Contains(body, `name="boundaries"`) {
+		t.Fatal("old boundaries textarea is still rendered")
+	}
+	if got := strings.Count(body, `name="limits"`); got < 3 {
+		t.Fatalf("limits inputs = %d, want one per limit plus the draft", got)
+	}
+}
+
+func TestFormBoundariesRepeatedAndLegacy(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(url.Values{
+		"limits": {"  No publishing  ", "", "No publishing", "No outbound messages"},
+	}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if err := req.ParseForm(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := formBoundaries(req), "No publishing\nNo outbound messages"; got != want {
+		t.Fatalf("formBoundaries = %q, want %q", got, want)
+	}
+
+	legacy := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(url.Values{
+		"boundaries": {"one\ntwo"},
+	}.Encode()))
+	legacy.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if err := legacy.ParseForm(); err != nil {
+		t.Fatal(err)
+	}
+	if got := formBoundaries(legacy); got != "one\ntwo" {
+		t.Fatalf("legacy boundaries = %q", got)
 	}
 }
 
