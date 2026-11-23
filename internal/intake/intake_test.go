@@ -148,6 +148,80 @@ func TestApproveDirectDeterministicPlan(t *testing.T) {
 	}
 }
 
+func TestMultiDirectionSelectionAndQueue(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := store.Migrate(st.DB(), migrations.FS, ""); err != nil {
+		t.Fatal(err)
+	}
+	repo := project.NewRepo(st)
+	p, err := repo.CreateGuided(context.Background(), project.Intent{
+		Goal: "Write a daily brief.", OnRamp: project.OnRampExplore,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	disc := &multiDiscovery{sess: discovery.Session{
+		ID: "s1", ProjectID: p.ID, Status: "ready", SelectionMode: "single",
+		Options: []discovery.Option{
+			{ID: "o1", Title: "Lead", Horizon: "initial"},
+			{ID: "o2", Title: "Companion", Horizon: "initial"},
+			{ID: "o3", Title: "Later", Horizon: "later"},
+		},
+	}}
+	svc := New(Deps{Projects: repo, Jobs: job.NewRepository(st), Discovery: disc, Events: st})
+	if err := svc.SelectDirections(context.Background(), p.ID, []string{"o1", "o2"}, "compose"); err != nil {
+		t.Fatalf("SelectDirections: %v", err)
+	}
+	stt, err := svc.State(context.Background(), p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stt.SelectionMode != "compose" || len(stt.SelectedOptions) != 2 {
+		t.Fatalf("state = %+v", stt)
+	}
+	if err := svc.QueueDirection(context.Background(), p.ID, "o3"); err != nil {
+		t.Fatalf("QueueDirection: %v", err)
+	}
+	if len(disc.backlog) != 1 || disc.backlog[0].SourceOptionID != "o3" {
+		t.Fatalf("backlog = %+v", disc.backlog)
+	}
+	if err := svc.SelectDirections(context.Background(), p.ID, []string{"o1", "o2", "o3", "o1"}, "compose"); err == nil {
+		t.Fatal("more than three directions accepted")
+	}
+}
+
+type multiDiscovery struct {
+	sess    discovery.Session
+	backlog []discovery.BacklogItem
+}
+
+func (m *multiDiscovery) Generate(context.Context, string, discovery.Request) (discovery.Session, error) {
+	return m.sess, nil
+}
+func (m *multiDiscovery) Get(context.Context, string) (discovery.Session, bool, error) {
+	return m.sess, true, nil
+}
+func (m *multiDiscovery) Select(_ context.Context, _, id string) error {
+	m.sess.SelectedID = id
+	return nil
+}
+func (m *multiDiscovery) SelectMany(_ context.Context, _ string, ids []string, mode string) error {
+	m.sess.SelectedIDs, m.sess.SelectionMode = ids, mode
+	return nil
+}
+func (m *multiDiscovery) Queue(_ context.Context, projectID, optionID string) (discovery.BacklogItem, error) {
+	m.backlog = append(m.backlog, discovery.BacklogItem{ProjectID: projectID, SourceOptionID: optionID})
+	return m.backlog[len(m.backlog)-1], nil
+}
+func (m *multiDiscovery) Backlog(context.Context, string) ([]discovery.BacklogItem, error) {
+	return m.backlog, nil
+}
+func (m *multiDiscovery) Reset(context.Context, string) error { return nil }
+
 func TestBuildDeterministicPlanUsesCheckAsCriteria(t *testing.T) {
 	_, specs := BuildDeterministicPlan(project.Project{
 		Name: "Brief", Goal: "Write a daily brief.", Capabilities: []string{project.CapabilityDocument},

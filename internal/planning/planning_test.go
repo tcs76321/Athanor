@@ -219,6 +219,10 @@ func (g *pipelineGenerator) Generate(_ context.Context, req Request) (string, er
 			Risks: []string{"source gaps"}, Assumptions: []string{"sources are reachable"},
 		}
 		return string(mustJSON(c)), nil
+	case "revise":
+		c := candidate("Revised plan")
+		c.Stance = ""
+		return string(mustJSON(c)), nil
 	}
 	return "", fmt.Errorf("unexpected phase %q", req.Phase)
 }
@@ -429,5 +433,60 @@ func TestRevisedPromptCarriesCurrentPlan(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("revise prompt missing %q:\n%s", want, got)
 		}
+	}
+}
+
+func TestRevisionSaveReviseApplyAndReset(t *testing.T) {
+	_, ps := openPlanStore(t)
+	ctx := context.Background()
+	sess, err := ps.Begin(ctx, "p1", "o1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.Complete(ctx, sess.ID, []Candidate{candidate("Original")}); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := ps.Get(ctx, "p1")
+	if err != nil || !ok || len(got.Candidates) != 1 {
+		t.Fatalf("session = %+v, %v, %v", got, ok, err)
+	}
+	candidateID := got.Candidates[0].ID
+	svc := NewService(&pipelineGenerator{}, ps)
+
+	manual, err := svc.SaveRevision(ctx, "p1", candidateID, candidate("Manual edit"))
+	if err != nil {
+		t.Fatalf("SaveRevision: %v", err)
+	}
+	if manual.Author != "user" || manual.Title != "Manual edit" {
+		t.Fatalf("manual revision = %+v", manual)
+	}
+	revised, err := svc.Revise(ctx, "p1", candidateID, "make it smaller", Request{Goal: "goal"})
+	if err != nil {
+		t.Fatalf("Revise: %v", err)
+	}
+	if revised.Author != "assistant" || revised.Title != "Revised plan" {
+		t.Fatalf("revised = %+v", revised)
+	}
+	history, err := svc.Revisions(ctx, candidateID)
+	if err != nil || len(history) != 2 {
+		t.Fatalf("history = %+v, %v; want two revisions", history, err)
+	}
+	msgs, err := svc.Messages(ctx, candidateID)
+	if err != nil || len(msgs) != 2 {
+		t.Fatalf("messages = %+v, %v; want user+assistant", msgs, err)
+	}
+	applied, err := svc.ApplyRevision(ctx, "p1", manual.ID)
+	if err != nil || applied.ID != manual.ID {
+		t.Fatalf("ApplyRevision = %+v, %v", applied, err)
+	}
+	got, ok, _ = ps.Get(ctx, "p1")
+	if !ok || got.Candidates[0].Title != "Manual edit" {
+		t.Fatalf("working candidate = %+v, want the applied manual revision", got.Candidates)
+	}
+	if err := svc.Reset(ctx, "p1"); err != nil {
+		t.Fatalf("Reset: %v", err)
+	}
+	if _, ok, _ := svc.Get(ctx, "p1"); ok {
+		t.Fatal("plan session survived Reset")
 	}
 }
