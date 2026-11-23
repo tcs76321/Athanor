@@ -32,6 +32,23 @@ func poolHasScores(p *composition.Pool) bool {
 	return false
 }
 
+// smallestUsableProfile picks the least expensive installed pool model before
+// qualification scores exist. It skips models the pool already marked unusable
+// or too large.
+func smallestUsableProfile(p *composition.Pool) (composition.Profile, bool) {
+	var best composition.Profile
+	found := false
+	for _, prof := range p.Profiles() {
+		if prof.Name == "" || prof.Unusable || prof.TooLarge {
+			continue
+		}
+		if !found || prof.SizeBytes < best.SizeBytes {
+			best, found = prof, true
+		}
+	}
+	return best, found
+}
+
 func (g *assistGenerator) Generate(ctx context.Context, system, user string) (string, error) {
 	return g.GenerateModel(ctx, system, user, "")
 }
@@ -47,19 +64,29 @@ func (g *assistGenerator) GenerateModel(ctx context.Context, system, user, reque
 	if model == "" {
 		model = g.fallback.Model
 		family = g.fallback.Family
-		// The pool is authoritative only after it has measurements. On a fresh
-		// install the catalog may be populated with no qualification scores; in
-		// that case the large-model tie-break can select a 30B reasoning model that
-		// is slow and weak at strict JSON. The configured tall persona is the
-		// safer editor until the pool has evidence.
-		if g.selector != nil && g.selector.Pool != nil && poolHasScores(g.selector.Pool) {
-			if c, ok := g.selector.Pool.Choose(composition.Request{
-				Phase: "assist", Capability: composition.CapabilityInstruction,
-				Stance: composition.StanceSynthesize, MinContext: 8192, PreferQuality: true,
-			}); ok && c.Model != "" {
-				model = c.Model
-				family = c.Family
-				contextTarget = c.ContextTarget
+		// The pool is authoritative when it has measurements. Before scores
+		// exist, the large-model tie-break can pick a 30B model that is slow and
+		// weak at strict JSON, so use the smallest usable pool model instead.
+		// This also avoids the configured tall model on a fresh install where
+		// that model was never pulled. A pool model is installed by definition.
+		if g.selector != nil && g.selector.Pool != nil {
+			pool := g.selector.Pool
+			switch {
+			case poolHasScores(pool):
+				if c, ok := pool.Choose(composition.Request{
+					Phase: "assist", Capability: composition.CapabilityInstruction,
+					Stance: composition.StanceSynthesize, MinContext: 8192, PreferQuality: true,
+				}); ok && c.Model != "" {
+					model = c.Model
+					family = c.Family
+					contextTarget = c.ContextTarget
+				}
+			default:
+				if p, ok := smallestUsableProfile(pool); ok {
+					model = p.Name
+					family = p.Family
+					contextTarget = p.ContextTarget
+				}
 			}
 		}
 	}
