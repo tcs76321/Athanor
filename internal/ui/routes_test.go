@@ -77,6 +77,7 @@ POST /ui/models/qualify/deep
 POST /ui/new/approve
 POST /ui/new/message
 POST /ui/projects
+POST /ui/projects/{id}/access
 POST /ui/projects/{id}/corrections
 POST /ui/projects/{id}/cycles
 POST /ui/projects/{id}/execution

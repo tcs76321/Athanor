@@ -35,6 +35,7 @@ func (u *UI) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /ui/cycles/{id}/start", u.handleCycleStart)
 	mux.HandleFunc("GET /ui/projects/{id}/onboarding", u.handleProjectOnboarding)
 	mux.HandleFunc("POST /ui/projects/{id}/onboarding", u.handleProjectOnboardingPost)
+	mux.HandleFunc("POST /ui/projects/{id}/access", u.handleProjectAccessRequest)
 	mux.HandleFunc("POST /ui/projects/{id}/intent", u.handleProjectIntent)
 	mux.HandleFunc("POST /ui/projects/{id}/goals", u.handleGoalCreate)
 	mux.HandleFunc("POST /ui/projects/{id}/index", u.handleProjectIndex)

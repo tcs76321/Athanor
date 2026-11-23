@@ -10,7 +10,7 @@ const projectOnboardingBody = `
 
 {{if eq .Stage "intent"}}
   <div class="grid onboard-grid">
-    <div class="card">
+    <aside class="onboard-rail">
       <div class="eyebrow">Project intake</div>
       <div class="stepper">
         <div class="step current"><span class="num">1</span><span><span class="t">Goal</span><span class="d">One sentence, plus optional limits</span></span></div>
@@ -20,56 +20,84 @@ const projectOnboardingBody = `
         <div class="step"><span class="num">{{if eq .Project.OnRamp "explore"}}3{{else}}2{{end}}</span><span><span class="t">Plan</span><span class="d">Approve and start</span></span></div>
       </div>
       <p class="muted">{{if eq .Project.OnRamp "explore"}}This goal is ambiguous enough to explore. Athanor will propose a small portfolio of directions; you choose one.{{else}}This goal is precise enough to plan directly. Athanor will draft one plan for you to approve.{{end}}</p>
-      <form method="post" action="/ui/projects/{{.Project.ID}}/onboarding">
-        <label for="goal">Goal</label>
-        <textarea id="goal" name="goal" rows="3" required data-refine-field="project.goal">{{.Project.Goal}}</textarea>
-        <div class="field-help">One sentence is enough. Refine it if you want a sharper outcome.</div>
+      {{if .ModelIssue}}
+      <div class="notice bad small" id="model-issue">
+        {{.ModelIssue}}
+        <a href="{{.ModelSetupURL}}">Set up models</a>
+      </div>
+      {{end}}
+      <div class="rail-note">
+        <b>What happens next</b>
+        <p class="muted">{{if eq .Project.OnRamp "explore"}}Athanor proposes a few directions, you choose one, then you approve a plan. Nothing starts before approval.{{else}}Athanor drafts one concrete plan. Nothing starts before you approve it.{{end}}</p>
+      </div>
+    </aside>
 
-        <details {{if or .Project.Boundaries .Project.Sources .Project.RepositoryPath}}open{{end}}>
-          <summary>Add limits, sources, or a repository (optional)</summary>
-          <label for="name">Name <input id="name" name="name" value="{{.Project.Name}}" placeholder="derived from the goal"></label>
-          <label for="repository_path">Repository path (optional) <input id="repository_path" name="repository_path" value="{{.Project.RepositoryPath}}" placeholder="/absolute/path/to/repo"></label>
-          <div class="field-help">Core Pod: the repository must be visible inside the Core. The installer mounts <code>~/athanor/repos</code> at the same host path.</div>
-          <label for="boundaries">Limits (optional, one per line) <textarea id="boundaries" name="boundaries" rows="3" data-refine-field="project.boundaries" placeholder="No external publishing without review, no outbound messages, no new services.">{{.Project.Boundaries}}</textarea></label>
-          <label for="sources">Sources Athanor may read (optional, one URL per line) <textarea id="sources" name="sources" rows="2" placeholder="https://example.com/feed">{{join .Project.Sources}}</textarea></label>
-          {{if .Sources}}
-          <div class="stack">
-            {{range .Sources}}
-            <div class="row row-middle">
-              <span class="mono wrap">{{.URL}}</span>
-              {{if .Allowed}}<span class="pill ok">allowed</span>{{else}}<span class="pill warn">needs access</span>{{end}}
-              {{if not .Allowed}}
-              <form method="post" action="/ui/projects/{{$.Project.ID}}/onboarding" class="inline-form">
-                <input type="hidden" name="action" value="request_access">
-                <input type="hidden" name="source" value="{{.URL}}">
-                <button class="small secondary">Request access</button>
-              </form>
+    <section class="onboard-main">
+      <div class="card intake-card">
+        <form method="post" action="/ui/projects/{{.Project.ID}}/onboarding" data-submit-once>
+          <div class="form-section">
+            <label for="goal">Goal</label>
+            <textarea id="goal" name="goal" rows="4" required data-refine-field="project.goal">{{.Project.Goal}}</textarea>
+            <div class="field-help">One sentence is enough. Refine it if you want a sharper outcome.</div>
+          </div>
+
+          <details class="form-section" {{if or .Project.Boundaries .Project.Sources .Project.RepositoryPath}}open{{end}}>
+            <summary>Add limits, sources, or a repository (optional)</summary>
+            <div class="form-section">
+              <label for="name">Name <input id="name" name="name" value="{{.Project.Name}}" placeholder="derived from the goal"></label>
+              <label for="repository_path">Repository path (optional) <input id="repository_path" name="repository_path" value="{{.Project.RepositoryPath}}" placeholder="/absolute/path/to/repo"></label>
+              <div class="field-help">Core Pod: the repository must be visible inside the Core. The installer mounts <code>~/athanor/repos</code> at the same host path.</div>
+            </div>
+
+            <div class="form-section">
+              <label for="boundaries">Limits (optional, one per line)</label>
+              <textarea id="boundaries" name="boundaries" rows="3" data-refine-field="project.boundaries" placeholder="No external publishing without review, no outbound messages, no new services.">{{.Project.Boundaries}}</textarea>
+            </div>
+
+            <div class="form-section">
+              <label for="sources">Sources Athanor may read (optional, one URL per line)</label>
+              <textarea id="sources" name="sources" rows="2" placeholder="https://example.com/feed">{{join .Project.Sources}}</textarea>
+              {{if .Sources}}
+              <div class="source-list">
+                {{range .Sources}}
+                <div class="source-row">
+                  <span class="mono wrap">{{.URL}}</span>
+                  {{if .Allowed}}<span class="pill ok">allowed</span>{{else}}<span class="pill warn">needs access</span>{{end}}
+                  {{if not .Allowed}}
+                  <button type="submit" class="small secondary"
+                          formaction="/ui/projects/{{$.Project.ID}}/access"
+                          name="source" value="{{.URL}}">Request access</button>
+                  {{end}}
+                </div>
+                {{end}}
+              </div>
               {{end}}
             </div>
+          </details>
+
+          <div class="form-section">
+            <label for="onramp">Path</label>
+            <select id="onramp" name="onramp">
+              <option value="" {{if eq .Project.OnRamp ""}}selected{{end}}>Infer from the goal ({{.Project.OnRamp}})</option>
+              <option value="direct" {{if eq .Project.OnRamp "direct"}}selected{{end}}>Direct plan — I know what to build</option>
+              <option value="explore" {{if eq .Project.OnRamp "explore"}}selected{{end}}>Explore directions — help me choose</option>
+            </select>
+          </div>
+
+          <div class="actions form-actions">
+            <button type="submit" name="action" value="save_intent" class="secondary" data-busy-label="Saving…">Save</button>
+            {{if eq .Project.OnRamp "explore"}}
+            <button type="submit" name="action" value="discover" class="primary" data-busy-label="Starting directions…" {{if not .ModelReady}}disabled aria-describedby="model-issue"{{end}}>Generate directions</button>
+            {{else}}
+            <button type="submit" name="action" value="save_and_plan" class="primary" data-busy-label="Drafting the plan…" {{if not .ModelReady}}disabled aria-describedby="model-issue"{{end}}>Draft the plan</button>
             {{end}}
           </div>
-          {{end}}
-        </details>
-
-        <label for="onramp">Path</label>
-        <select id="onramp" name="onramp">
-          <option value="" {{if eq .Project.OnRamp ""}}selected{{end}}>Infer from the goal ({{.Project.OnRamp}})</option>
-          <option value="direct" {{if eq .Project.OnRamp "direct"}}selected{{end}}>Direct plan — I know what to build</option>
-          <option value="explore" {{if eq .Project.OnRamp "explore"}}selected{{end}}>Explore directions — help me choose</option>
-        </select>
-
-        <div class="actions">
-          <button name="action" value="save_intent" class="secondary">Save</button>
-          {{if eq .Project.OnRamp "explore"}}
-          <button name="action" value="discover" class="primary">Generate directions</button>
-          {{else}}
-          <button name="action" value="save_and_plan" class="primary">Draft the plan</button>
-          {{end}}
-        </div>
-      </form>
-      {{if .State.DirectionError}}<div class="notice bad">{{.State.DirectionError}}</div>{{end}}
-      {{if .State.PlanError}}<div class="notice bad">{{.State.PlanError}}</div>{{end}}
-    </div>
+        </form>
+        {{if .ActionError}}<div class="notice bad">{{.ActionError}}</div>{{end}}
+        {{if .State.DirectionError}}<div class="notice bad">{{.State.DirectionError}}</div>{{end}}
+        {{if .State.PlanError}}<div class="notice bad">{{.State.PlanError}}</div>{{end}}
+      </div>
+    </section>
   </div>
 {{else if eq .Stage "directions"}}
   <div class="card" data-live-card="intake" data-live-interval="2000">

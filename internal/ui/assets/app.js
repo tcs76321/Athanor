@@ -529,6 +529,31 @@
   });
   document.addEventListener("htmx:sendError", () => toast("Network error", "bad"));
 
+  /* ---------- submit-once forms ---------- */
+  function wireSubmitOnce() {
+    $$("form[data-submit-once]").forEach((form) => {
+      if (form.dataset.submitOnceReady) return;
+      form.dataset.submitOnceReady = "1";
+      form.addEventListener("submit", (e) => {
+        const btn = e.submitter;
+        if (!btn || !btn.dataset.busyLabel) return;
+        if (form.dataset.submitting === "1") {
+          e.preventDefault();
+          return;
+        }
+        form.dataset.submitting = "1";
+        btn.dataset.originalLabel = btn.textContent;
+        btn.textContent = btn.dataset.busyLabel;
+        btn.classList.add("is-busy");
+        window.addEventListener("pageshow", () => {
+          delete form.dataset.submitting;
+          btn.textContent = btn.dataset.originalLabel || btn.textContent;
+          btn.classList.remove("is-busy");
+        }, { once: true });
+      });
+    });
+  }
+
   /* ---------- field refinement ---------- */
   function refineProjectID() {
     const m = location.pathname.match(/^\/ui\/projects\/([^/]+)/);
@@ -712,6 +737,7 @@
     wireDashboard();
     wireWatch();
     wirePalette();
+    wireSubmitOnce();
     wireRefiners();
     wireLiveCards();
   }

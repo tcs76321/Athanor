@@ -8,25 +8,34 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/tcs76321/athanor/internal/discovery"
+	"github.com/tcs76321/athanor/internal/hitl"
 	"github.com/tcs76321/athanor/internal/intake"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/planning"
 	"github.com/tcs76321/athanor/internal/project"
+	"golang.org/x/net/html"
 )
 
 type fakeDiscovery struct {
-	mu   sync.Mutex
-	sess discovery.Session
-	has  bool
+	mu       sync.Mutex
+	sess     discovery.Session
+	has      bool
+	done     chan struct{}
+	doneOnce sync.Once
 }
 
 func (f *fakeDiscovery) Generate(_ context.Context, projectID string, _ discovery.Request) (discovery.Session, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.has = true
-	return f.sess, nil
+	sess := f.sess
+	f.mu.Unlock()
+	if f.done != nil {
+		f.doneOnce.Do(func() { close(f.done) })
+	}
+	return sess, nil
 }
 
 func (f *fakeDiscovery) Get(_ context.Context, _ string) (discovery.Session, bool, error) {
@@ -226,6 +235,180 @@ func TestApproveSelectedPlanCreatesGraph(t *testing.T) {
 	}
 	if len(tasks) != 2 {
 		t.Fatalf("tasks = %d, want the plan's 2 tasks", len(tasks))
+	}
+}
+
+func setupOnboardingIntent(t *testing.T) (*fixtures, *fakeDiscovery) {
+	t.Helper()
+	fx := setup(t)
+	p, err := fx.ui.deps.Projects.CreateGuided(context.Background(), project.Intent{
+		Goal: "Write a daily news brief from approved sources.", OnRamp: project.OnRampExplore,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	disc := &fakeDiscovery{done: make(chan struct{})}
+	fx.ui.deps.Intake = intake.New(intake.Deps{
+		Projects: fx.ui.deps.Projects, Jobs: job.NewRepository(fx.ui.deps.Store),
+		Discovery: disc, Planning: &fakePlanning{}, Events: fx.ui.deps.Store,
+	})
+	fx.project = p
+	return fx, disc
+}
+
+func findClass(n *html.Node, class string) *html.Node {
+	if n.Type == html.ElementNode {
+		for _, a := range n.Attr {
+			if a.Key == "class" {
+				for _, c := range strings.Fields(a.Val) {
+					if c == class {
+						return n
+					}
+				}
+			}
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if got := findClass(c, class); got != nil {
+			return got
+		}
+	}
+	return nil
+}
+
+func elementChildren(n *html.Node) []*html.Node {
+	var out []*html.Node
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func findForm(n *html.Node, action string) *html.Node {
+	if n.Type == html.ElementNode && n.Data == "form" {
+		for _, a := range n.Attr {
+			if a.Key == "action" && a.Val == action {
+				return n
+			}
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if got := findForm(c, action); got != nil {
+			return got
+		}
+	}
+	return nil
+}
+
+func countNestedForms(n *html.Node) int {
+	count := 0
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && c.Data == "form" {
+			count++
+		}
+		count += countNestedForms(c)
+	}
+	return count
+}
+
+func findButtonValue(n *html.Node, value string) *html.Node {
+	if n.Type == html.ElementNode && n.Data == "button" {
+		for _, a := range n.Attr {
+			if a.Key == "value" && a.Val == value {
+				return n
+			}
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if got := findButtonValue(c, value); got != nil {
+			return got
+		}
+	}
+	return nil
+}
+
+func TestOnboardingIntentHasOneFormAndTwoColumnLayout(t *testing.T) {
+	fx, _ := setupOnboardingIntent(t)
+	_, body := get(t, fx.ts.URL+"/ui/projects/"+fx.project.ID+"/onboarding")
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	grid := findClass(doc, "onboard-grid")
+	if grid == nil {
+		t.Fatal("intake layout is missing the onboard grid")
+	}
+	if n := len(elementChildren(grid)); n != 2 {
+		t.Fatalf("onboard grid has %d direct children, want rail + main", n)
+	}
+	form := findForm(doc, "/ui/projects/"+fx.project.ID+"/onboarding")
+	if form == nil {
+		t.Fatal("intake form not found")
+	}
+	if n := countNestedForms(form); n != 0 {
+		t.Fatalf("intake form contains %d nested forms; Generate directions cannot submit", n)
+	}
+	if findButtonValue(form, "discover") == nil {
+		t.Fatal("Generate directions is not inside the intake form")
+	}
+}
+
+func TestOnboardingDiscoverStartsDirections(t *testing.T) {
+	fx, disc := setupOnboardingIntent(t)
+	form := url.Values{
+		"action": {"discover"}, "onramp": {"explore"},
+		"goal": {"Write a daily news brief from approved sources."},
+	}
+	resp := postFormNoRedirect(t, fx.ts.URL+"/ui/projects/"+fx.project.ID+"/onboarding", form)
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusSeeOther {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status = %d, want 303: %s", resp.StatusCode, b)
+	}
+	select {
+	case <-disc.done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("discovery was not started")
+	}
+}
+
+func TestAccessRequestSavesIntentAndFilesRequest(t *testing.T) {
+	fx := setupIntake(t)
+	form := url.Values{
+		"goal":   {"Updated daily brief goal."},
+		"source": {"https://example.com/feed"},
+		"onramp": {"explore"},
+	}
+	resp := postFormNoRedirect(t, fx.ts.URL+"/ui/projects/"+fx.project.ID+"/access", form)
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusSeeOther {
+		b, _ := io.ReadAll(resp.Body)
+		t.Fatalf("status = %d, want 303: %s", resp.StatusCode, b)
+	}
+	if loc := resp.Header.Get("Location"); !strings.Contains(loc, "requested=1") {
+		t.Fatalf("redirect = %q, want requested notice", loc)
+	}
+	p, err := fx.ui.deps.Projects.Get(context.Background(), fx.project.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Goal != "Updated daily brief goal." {
+		t.Fatalf("goal = %q, want the access request to save the edit", p.Goal)
+	}
+	pending, err := fx.repo.Pending(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, req := range pending {
+		if req.Type == hitl.TypeNetworkAccess {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no network access request in %+v", pending)
 	}
 }
 

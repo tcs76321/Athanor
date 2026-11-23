@@ -319,8 +319,54 @@ pre code { background: none; border: 0; padding: 0; }
 .mb-3 { margin-bottom: var(--space-3); }
 .mb-4 { margin-bottom: var(--space-4); }
 .mb-5 { margin-bottom: var(--space-5); }
-.onboard-grid { grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
-@media (max-width: 1000px) { .onboard-grid { grid-template-columns: 1fr; } }
+.onboard-grid { grid-template-columns: 260px minmax(0, 1fr); align-items: start; gap: var(--space-5); }
+.onboard-rail {
+  position: sticky;
+  top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.onboard-main { min-width: 0; }
+.intake-card { max-width: 920px; padding: clamp(20px, 3vw, 36px); }
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+}
+.form-section:last-of-type { margin-bottom: var(--space-4); }
+.form-section > label { margin: 0; }
+.form-actions {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--line);
+}
+.rail-note {
+  border-top: var(--line);
+  padding-top: var(--space-3);
+}
+.rail-note p { margin: var(--space-1) 0 0; }
+.source-list { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.source-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.source-row .mono { flex: 1 1 220px; min-width: 0; }
+.notice.bad { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 35%, var(--border)); color: var(--bad); }
+.notice.ok { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); color: var(--ok); }
+.notice.small { font-size: var(--step--1); padding: var(--space-2) var(--space-3); }
+@media (max-width: 1000px) {
+  .onboard-grid { grid-template-columns: 1fr; }
+  .onboard-rail { position: static; }
+  .intake-card { max-width: none; }
+}
 progress.progress {
   display: block;
   width: 100%;
@@ -740,6 +786,7 @@ button.primary, .btn.primary {
   color: var(--accent-ink);
 }
 button.primary:hover, .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+.btn.is-busy, button.is-busy { opacity: .7; cursor: progress; }
 button.secondary, .btn.secondary {
   background: transparent;
   border-color: var(--border-strong);

@@ -83,7 +83,7 @@ func (u *UI) handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.FormValue("name"))
 	goal := strings.TrimSpace(r.FormValue("goal"))
 	repo := strings.TrimSpace(r.FormValue("repository_path"))
-	boundaries := strings.TrimSpace(r.FormValue("boundaries"))
+	boundaries := formBoundaries(r)
 	sources := splitCriteria(r.FormValue("sources"))
 	onRamp := strings.TrimSpace(r.FormValue("onramp"))
 
