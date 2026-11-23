@@ -30,6 +30,10 @@ GO_TAGS="-tags sqlite_fts5"
 # absent: their orchestration is exercised by the engine integration suite, so
 # the package-local number (only same-package tests) understates the real
 # coverage. Their pure helpers have focused package tests.
+#
+# 2026-11-22: intake/planning/readmodel were added after the engine and UI
+# read-model refactors stabilized their interfaces (ADR-0145). Baselines at
+# measurement: intake 57.3, planning 53.2, readmodel 74.6, ui 70.2, assist 82.5.
 FLOORS="
 internal/airlock/paths:60
 internal/airlock/ingress:60
@@ -50,14 +54,17 @@ internal/config:75
 internal/mce:75
 internal/scheduler:70
 internal/api:60
-internal/ui:65
+internal/ui:67
 internal/project:55
 internal/evaluation:55
 internal/composition:65
-internal/assist:75
+internal/assist:79
 internal/operator:80
 internal/onboard:80
 internal/finetune:65
+internal/intake:54
+internal/planning:50
+internal/readmodel:71
 "
 
 status=0

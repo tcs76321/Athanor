@@ -10,6 +10,14 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Coverage floors for the runtime surfaces (2026-11-22)
+
+- **`cover-check` now guards `intake`, `planning`, and `readmodel`.** Floors are
+  conservative (measured − ~3 points): intake 54, planning 50, readmodel 71;
+  `ui` rose to 67 and `assist` to 79. `internal/ci` now fails on a floor that
+  names a missing package. The new tests cover intake's plan/stage/run paths and
+  every read-model query.
+
 ### Concurrency load evidence (2026-11-22)
 
 - **Admission is measured, not assumed.** `make test-load` runs 12 jobs at a

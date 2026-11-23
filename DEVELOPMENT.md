@@ -105,14 +105,17 @@ binary is diagnostic only (ADR-0126), the Core Pod is the supported runtime.
 
 ### Coverage floor
 
-`make cover-check` (the `coverage` CI job) enforces a conservative per-package
-statement-coverage floor on the security-critical packages — `internal/airlock/paths`,
-`internal/gateway`, `internal/toolenvelope`, `internal/internalapi`, and
-`internal/mce/division` — because the whole-tree `make cover` number can hide a
+`make cover-check` (the `coverage` CI job) enforces conservative per-package
+statement-coverage floors — starting with the security-critical packages
+(`internal/airlock/paths`, `internal/gateway`, `internal/toolenvelope`,
+`internal/internalapi`, `internal/mce/division`) and now including the
+runtime surfaces (`internal/ui`, `internal/intake`, `internal/planning`, and
+`internal/readmodel`) — because the whole-tree `make cover` number can hide a
 regression in one weak package behind a strong one (`internal/gate` has no
-statements and is intentionally absent). Bump a floor deliberately when
+statements and is intentionally absent). Floors ratchet upward: bump one when
 coverage improves; lowering one belongs in the commit message. `make cover`
-still reports the whole tree with no aggregate floor.
+still reports the whole tree with no aggregate floor. `internal/ci` fails if a
+floor names a package that does not exist.
 
 ## Per-phase budgets
 

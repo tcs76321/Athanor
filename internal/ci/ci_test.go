@@ -181,6 +181,30 @@ func TestConcurrencyLoadIsWired(t *testing.T) {
 	}
 }
 
+// TestCoverageFloorsNameRealPackages catches a stale or misspelled package in
+// scripts/cover-check.sh; the script would otherwise report "no coverage" only
+// when that gate runs.
+func TestCoverageFloorsNameRealPackages(t *testing.T) {
+	root, err := findModuleRoot()
+	if err != nil {
+		t.Fatalf("finding module root: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "scripts", "cover-check.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "internal/") || !strings.Contains(line, ":") {
+			continue
+		}
+		pkg := strings.SplitN(line, ":", 2)[0]
+		if _, err := os.Stat(filepath.Join(root, pkg)); err != nil {
+			t.Errorf("coverage floor names missing package %q: %v", pkg, err)
+		}
+	}
+}
+
 // TestMakefileIntegrationTargetCoversBothPackages asserts that the
 // `test-integration` recipe runs BOTH probe packages. A regression to
 // `./internal/jobpod/...` alone would silently drop the M4 gateway probes.
