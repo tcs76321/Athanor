@@ -216,6 +216,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | The workbench shows reports, sources, grants, coverage, and the next run | ADR-0143 | `internal/ui/workbench.go`; `TestWorkbenchShowsGrantsCoverageAndSources`, `TestRevokeRejectsForeignGrant` | **proven** |
 | The UI has no direct database access | ADR-0145 | `internal/gate/gate_ui_data_test.go`; `TestGateUINoDirectDatabaseAccess` | **proven** |
 | The UI's composite reads are typed and error-returning | ADR-0145 | `internal/readmodel`; `TestProjectCountAndSearch`, `TestNilModelIsEmpty` | **proven** |
+| A persistence write cannot silently discard its error | ADR-0146 | `internal/gate/gate_persistence_errors_test.go`; `TestGatePersistenceErrorsAreChecked` | **proven** |
 
 ## Rule
 

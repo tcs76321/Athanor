@@ -3,6 +3,7 @@ package internalapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -330,7 +331,7 @@ func (a *API) auditReject(ctx context.Context, jobID string, tool toolenvelope.T
 	if a.events == nil {
 		return
 	}
-	_, _ = a.events.AppendEvent(ctx, store.Event{
+	if _, err := a.events.AppendEvent(ctx, store.Event{
 		Category: "jobs",
 		JobID:    jobID,
 		Data: map[string]any{
@@ -338,7 +339,9 @@ func (a *API) auditReject(ctx context.Context, jobID string, tool toolenvelope.T
 			"tool":   string(tool),
 			"reason": reason,
 		},
-	})
+	}); err != nil {
+		slog.Error("internalapi: appending rejection event", "job", jobID, "err", err)
+	}
 }
 
 // auditAllow records a successful envelope check, just before the
@@ -347,7 +350,7 @@ func (a *API) auditAllow(ctx context.Context, jobID string, tool toolenvelope.To
 	if a.events == nil {
 		return
 	}
-	_, _ = a.events.AppendEvent(ctx, store.Event{
+	if _, err := a.events.AppendEvent(ctx, store.Event{
 		Category: "jobs",
 		JobID:    jobID,
 		Data: map[string]any{
@@ -356,7 +359,9 @@ func (a *API) auditAllow(ctx context.Context, jobID string, tool toolenvelope.To
 			"detail": detail,
 			"at":     time.Now().UTC().Format(time.RFC3339Nano),
 		},
-	})
+	}); err != nil {
+		slog.Error("internalapi: appending tool-call event", "job", jobID, "err", err)
+	}
 }
 
 // itoaLen is a tiny non-allocating length-to-string for audit

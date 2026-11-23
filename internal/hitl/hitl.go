@@ -13,6 +13,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/ids"
@@ -304,9 +305,11 @@ func (r *Repo) ExpireOverdue(ctx context.Context, now time.Time) ([]Request, err
 }
 
 func (r *Repo) audit(ctx context.Context, projectID, jobID string, data map[string]any) {
-	_, _ = r.store.AppendEvent(ctx, store.Event{
+	if _, err := r.store.AppendEvent(ctx, store.Event{
 		Category: "jobs", ProjectID: projectID, JobID: jobID, Data: data,
-	})
+	}); err != nil {
+		slog.Error("hitl: appending audit event", "job", jobID, "err", err)
+	}
 }
 
 func nullIfEmpty(s string) any {

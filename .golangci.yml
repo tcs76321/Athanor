@@ -9,6 +9,12 @@
 #
 # `linters.default: standard` preserves the previous behavior (the
 # recommended linter set) while making it deliberate.
+#
+# Blank persistence errors are not caught by errcheck's default settings: an
+# explicit `_ =` is treated as a decision. The focused structural gate
+# internal/gate/gate_persistence_errors_test.go closes that gap for writes
+# (AppendEvent, ExecContext, Put, Transition, …) without flagging legitimate
+# Close/Rollback/cleanup calls.
 version: "2"
 
 linters:

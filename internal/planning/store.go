@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/ids"
@@ -100,7 +101,7 @@ func (s *Store) SaveSeeds(ctx context.Context, sessionID string, seeds []Seed) e
 
 // Progress persists the live run stage, model, sizes, tail, and heartbeat.
 func (s *Store) Progress(ctx context.Context, sessionID, stage, model string, promptBytes, responseBytes int, tail string, tokens int) {
-	_, _ = s.db.DB().ExecContext(ctx, `
+	if _, err := s.db.DB().ExecContext(ctx, `
 		UPDATE plan_sessions SET
 			stage = CASE WHEN ? <> '' THEN ? ELSE stage END,
 			model = CASE WHEN ? <> '' THEN ? ELSE model END,
@@ -110,14 +111,18 @@ func (s *Store) Progress(ctx context.Context, sessionID, stage, model string, pr
 			total_tokens = total_tokens + ?,
 			heartbeat_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
 		WHERE id = ?`,
-		stage, stage, model, model, promptBytes, responseBytes, tail, tail, tokens, sessionID)
+		stage, stage, model, model, promptBytes, responseBytes, tail, tail, tokens, sessionID); err != nil {
+		slog.Warn("planning: persisting progress", "session", sessionID, "err", err)
+	}
 }
 
 // MarkExpanding marks one seed as being expanded.
 func (s *Store) MarkExpanding(ctx context.Context, sessionID string, index int) {
-	_, _ = s.db.DB().ExecContext(ctx,
+	if _, err := s.db.DB().ExecContext(ctx,
 		`UPDATE plan_candidates SET status = 'expanding', error = ''
-		  WHERE session_id = ? AND sort_order = ?`, sessionID, index)
+		  WHERE session_id = ? AND sort_order = ?`, sessionID, index); err != nil {
+		slog.Warn("planning: marking candidate expanding", "session", sessionID, "index", index, "err", err)
+	}
 }
 
 // SaveExpanded replaces one seed row with its complete plan.
@@ -133,18 +138,22 @@ func (s *Store) SaveExpanded(ctx context.Context, sessionID string, index int, c
 		c.Stance, c.Title, c.Summary, string(tasks), string(risks), string(assumptions), sessionID, index); err != nil {
 		return fmt.Errorf("saving expanded plan: %w", err)
 	}
-	_, _ = s.db.DB().ExecContext(ctx, `
+	if _, err := s.db.DB().ExecContext(ctx, `
 		UPDATE plan_sessions SET expanded_count =
 			(SELECT COUNT(*) FROM plan_candidates WHERE session_id = ? AND status = 'ready'),
-			heartbeat_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`, sessionID, sessionID)
+			heartbeat_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`, sessionID, sessionID); err != nil {
+		return fmt.Errorf("updating expanded plan count: %w", err)
+	}
 	return nil
 }
 
 // FailCandidate marks one expansion failed; the other plans remain usable.
 func (s *Store) FailCandidate(ctx context.Context, sessionID string, index int, msg string) {
-	_, _ = s.db.DB().ExecContext(ctx,
+	if _, err := s.db.DB().ExecContext(ctx,
 		`UPDATE plan_candidates SET status = 'failed', error = ?
-		  WHERE session_id = ? AND sort_order = ?`, msg, sessionID, index)
+		  WHERE session_id = ? AND sort_order = ?`, msg, sessionID, index); err != nil {
+		slog.Warn("planning: marking candidate failed", "session", sessionID, "index", index, "err", err)
+	}
 }
 
 // Finish marks the run done when at least one plan expanded; otherwise it
@@ -212,9 +221,11 @@ func (s *Store) InterruptStale(ctx context.Context, olderThan time.Duration) err
 }
 
 func (s *Store) Fail(ctx context.Context, sessionID, msg string) {
-	_, _ = s.db.DB().ExecContext(ctx,
+	if _, err := s.db.DB().ExecContext(ctx,
 		`UPDATE plan_sessions SET status = 'failed', error = ?, stop_reason = 'failed',
-		 stage = 'failed', heartbeat_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`, msg, sessionID)
+		 stage = 'failed', heartbeat_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`, msg, sessionID); err != nil {
+		slog.Error("planning: marking session failed", "session", sessionID, "err", err)
+	}
 }
 
 func (s *Store) Get(ctx context.Context, projectID string) (Session, bool, error) {

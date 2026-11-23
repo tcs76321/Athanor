@@ -168,7 +168,9 @@ func (e *Engine) Run(ctx context.Context, jobID string) {
 		// `RecoveryFlag` is now solely the engine's "interrupted
 		// after a crash" annotation; clearing it is unconditional.
 		if j.RecoveryFlag != "" {
-			_ = e.jobs.SetRecoveryFlag(ctx, jobID, "")
+			if err := e.jobs.SetRecoveryFlag(ctx, jobID, ""); err != nil {
+				slog.Warn("engine: clearing recovery flag", "job", jobID, "err", err)
+			}
 		}
 	}
 }

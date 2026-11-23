@@ -19,6 +19,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/ids"
@@ -168,13 +169,15 @@ func (s *Service) Raise(ctx context.Context, in Alarm) (Alarm, error) {
 	in.ID = id
 	in.Status = "active"
 
-	_, _ = s.store.AppendEvent(ctx, store.Event{
+	if _, err := s.store.AppendEvent(ctx, store.Event{
 		Category: "alarms", ProjectID: in.ProjectID, JobID: in.JobID,
 		Data: map[string]any{
 			"event": "alarm_raised", "alarm_id": id,
 			"category": string(in.Category), "level": string(in.Level), "message": in.Message,
 		},
-	})
+	}); err != nil {
+		slog.Error("alarms: appending raise event", "alarm", id, "err", err)
+	}
 
 	if in.Level == LevelCritical && s.freezer != nil && !s.freezer.Frozen() {
 		if err := s.freezer.Freeze(ctx); err != nil {
@@ -192,7 +195,11 @@ func (s *Service) Resolve(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("alarms: resolving: %w", err)
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("alarms: resolving: %w", err)
+	}
+	if n == 0 {
 		// Either unknown or already resolved; distinguish for the caller.
 		if _, err := s.Get(ctx, id); err != nil {
 			return err

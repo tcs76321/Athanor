@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -407,7 +408,9 @@ func (u *UI) handleSetupPersonas(w http.ResponseWriter, r *http.Request) {
 		for role, pc := range updates {
 			data[role] = pc.Model
 		}
-		_, _ = u.deps.Store.AppendEvent(r.Context(), store.Event{Category: "inference", Data: data})
+		if _, err := u.deps.Store.AppendEvent(r.Context(), store.Event{Category: "inference", Data: data}); err != nil {
+			slog.Error("ui: appending persona event", "err", err)
+		}
 	}
 	if u.deps.Restart != nil {
 		u.writeRestartPage(w, "/ui/setup?applied=personas")

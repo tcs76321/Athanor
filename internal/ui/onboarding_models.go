@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/config"
@@ -172,7 +173,9 @@ func (u *UI) applyPersonas(ctx context.Context) error {
 		for _, a := range assignments {
 			data[a.Role] = a.Model
 		}
-		_, _ = u.deps.Store.AppendEvent(cctx, store.Event{Category: "inference", Data: data})
+		if _, err := u.deps.Store.AppendEvent(cctx, store.Event{Category: "inference", Data: data}); err != nil {
+			slog.Error("ui: appending onboarding persona event", "err", err)
+		}
 	}
 	return nil
 }

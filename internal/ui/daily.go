@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -131,10 +132,12 @@ func (u *UI) handleProjectPriority(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.deps.Store != nil {
-		_, _ = u.deps.Store.AppendEvent(r.Context(), store.Event{
+		if _, err := u.deps.Store.AppendEvent(r.Context(), store.Event{
 			Category: "projects", ProjectID: projectID,
 			Data: map[string]any{"event": "project_priority_updated", "priority": priority},
-		})
+		}); err != nil {
+			slog.Error("ui: appending priority event", "project", projectID, "err", err)
+		}
 	}
 	http.Redirect(w, r, "/ui/projects/"+projectID+"#settings", http.StatusSeeOther)
 }
@@ -175,10 +178,12 @@ func (u *UI) handleProjectExecution(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.deps.Store != nil {
-		_, _ = u.deps.Store.AppendEvent(r.Context(), store.Event{
+		if _, err := u.deps.Store.AppendEvent(r.Context(), store.Event{
 			Category: "projects", ProjectID: p.ID,
 			Data: map[string]any{"event": "project_execution_updated", "test_command": ex.TestCommand},
-		})
+		}); err != nil {
+			slog.Error("ui: appending execution event", "project", p.ID, "err", err)
+		}
 	}
 	http.Redirect(w, r, "/ui/projects/"+p.ID+"#settings", http.StatusSeeOther)
 }

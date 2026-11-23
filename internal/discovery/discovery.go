@@ -14,6 +14,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -350,8 +351,10 @@ func (s *Store) Complete(ctx context.Context, sessionID string, opts []Option) e
 
 // Fail marks a generating session failed with a bounded, user-facing reason.
 func (s *Store) Fail(ctx context.Context, sessionID, msg string) {
-	_, _ = s.db.DB().ExecContext(ctx,
-		`UPDATE discovery_sessions SET status = 'failed', error = ? WHERE id = ?`, msg, sessionID)
+	if _, err := s.db.DB().ExecContext(ctx,
+		`UPDATE discovery_sessions SET status = 'failed', error = ? WHERE id = ?`, msg, sessionID); err != nil {
+		slog.Error("discovery: marking session failed", "session", sessionID, "err", err)
+	}
 }
 
 // Save is the convenience path used by tests and callers that already hold a

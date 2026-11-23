@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/tcs76321/athanor/internal/store"
@@ -151,11 +152,13 @@ func (ix *Indexer) RunOnce(ctx context.Context, opts IndexOptions) (IndexResult,
 		modelCalls += out.summarized + out.embedded
 		if ierr != nil {
 			res.Failed++
-			_ = ix.manifest.Put(ctx, SourceRow{
+			if err := ix.manifest.Put(ctx, SourceRow{
 				ProjectID: opts.ProjectID, RelPath: f.RelPath, Lang: f.Lang,
 				Size: f.Size, MTimeUnix: f.MTimeUnix, SourceHash: out.sourceHash,
 				Chunks: out.chunks, Status: "failed", Error: ierr.Error(),
-			})
+			}); err != nil {
+				slog.Error("mce: recording failed source", "source", f.RelPath, "err", err)
+			}
 			ix.audit(ctx, opts.ProjectID, map[string]any{
 				"event": "source_index_failed", "source": f.RelPath, "error": ierr.Error(),
 			})
@@ -404,5 +407,7 @@ func embeddingDigest(e IndexEntry, content []byte, maxBytes int) string {
 
 // audit appends a `context` event under the indexing surface.
 func (ix *Indexer) audit(ctx context.Context, projectID string, data map[string]any) {
-	_, _ = ix.chunks.db.AppendEvent(ctx, store.Event{Category: "context", ProjectID: projectID, Data: data})
+	if _, err := ix.chunks.db.AppendEvent(ctx, store.Event{Category: "context", ProjectID: projectID, Data: data}); err != nil {
+		slog.Error("mce: appending index event", "project", projectID, "err", err)
+	}
 }

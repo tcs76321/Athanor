@@ -116,13 +116,15 @@ func CreateDraft(ctx context.Context, deps Deps, cycles *cycle.Repo, in ApproveI
 	}
 	res.Cycle = c
 	if deps.Events != nil {
-		_, _ = deps.Events.AppendEvent(ctx, store.Event{
+		if _, err := deps.Events.AppendEvent(ctx, store.Event{
 			Category: "projects", ProjectID: p.ID,
 			Data: map[string]any{
 				"event": "cycle_drafted", "cycle": c.ID, "kind": string(kind),
 				"blocks": len(graph.Blocks),
 			},
-		})
+		}); err != nil {
+			slog.Error("firstuse: appending cycle draft event", "cycle", c.ID, "err", err)
+		}
 	}
 	return res, nil
 }
@@ -188,14 +190,16 @@ func StartDraft(ctx context.Context, deps Deps, cycles *cycle.Repo, starter Star
 	}
 	res.Cycle, _ = cycles.Get(ctx, c.ID)
 	if deps.Events != nil {
-		_, _ = deps.Events.AppendEvent(ctx, store.Event{
+		if _, err := deps.Events.AppendEvent(ctx, store.Event{
 			Category: "projects", ProjectID: p.ID,
 			Data: map[string]any{
 				"event": "cycle_started", "cycle": c.ID, "kind": string(c.Kind),
 				"blocks": len(graph.Blocks), "goal": goalID,
 				"jobs": len(res.JobIDs), "started": starter != nil,
 			},
-		})
+		}); err != nil {
+			slog.Error("firstuse: appending cycle start event", "cycle", c.ID, "err", err)
+		}
 	}
 	return res, nil
 }

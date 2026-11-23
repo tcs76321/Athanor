@@ -262,7 +262,11 @@ func applyOne(db *sql.DB, m migration) error {
 	}
 	// Best-effort re-enable on every exit path; a second call after a
 	// successful Commit is harmless.
-	defer func() { _, _ = db.Exec(`PRAGMA foreign_keys = ON`) }()
+	defer func() {
+		if _, err := db.Exec(`PRAGMA foreign_keys = ON`); err != nil {
+			slog.Error("store: re-enabling foreign keys after migration", "err", err)
+		}
+	}()
 
 	tx, err := db.Begin()
 	if err != nil {

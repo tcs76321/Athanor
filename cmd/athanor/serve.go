@@ -205,7 +205,9 @@ func run(configPath, addr, stateDir string, container bool) error {
 	}
 	// A restart consumed any saved config; the new process reads it at boot.
 	// The UI sets this key when it writes config and cannot hot-reload.
-	_, _ = st.DB().Exec(`DELETE FROM system_state WHERE key = 'ui:restart_required'`)
+	if _, err := st.DB().Exec(`DELETE FROM system_state WHERE key = 'ui:restart_required'`); err != nil {
+		slog.Warn("serve: clearing restart marker", "err", err)
+	}
 	// ADR-0082: a crash can leave per-job repository snapshots behind. They
 	// are disposable; a recovered job re-stages one before its next pod start.
 	if err := ClearScratch(stateDir); err != nil {

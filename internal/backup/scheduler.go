@@ -120,12 +120,14 @@ func (s *Scheduler) RunNow(ctx context.Context) (string, error) {
 		s.log.Warn("backup: prune failed", "err", err)
 	}
 	if s.events != nil {
-		_, _ = s.events.AppendEvent(ctx, store.Event{
+		if _, err := s.events.AppendEvent(ctx, store.Event{
 			Category: "backup",
 			Data: map[string]any{
 				"event": "backup_created", "path": path, "pruned": len(removed),
 			},
-		})
+		}); err != nil {
+			s.log.Warn("backup: appending audit event", "err", err)
+		}
 	}
 	return path, nil
 }

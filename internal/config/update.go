@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -237,9 +238,13 @@ func writeConfigFile(path string, out, original []byte) error {
 			return fmt.Errorf("replacing config (mounted file): %w", werr)
 		}
 	}
-	// Keep the backup timestamped for the audit trail.
+	// Keep the backup timestamped for the audit trail. A failed stamp is not
+	// fatal: the unsuffixed .bak is still a valid recovery file, so report it
+	// without claiming the config write failed.
 	stamped := fmt.Sprintf("%s.%s", backup, time.Now().UTC().Format("20060102T150405Z"))
-	_ = os.Rename(backup, stamped)
+	if err := os.Rename(backup, stamped); err != nil {
+		slog.Warn("config: keeping the backup at its unsuffixed path", "backup", backup, "err", err)
+	}
 	return nil
 }
 

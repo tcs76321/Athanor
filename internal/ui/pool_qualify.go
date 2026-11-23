@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -866,7 +867,9 @@ func (u *UI) recordPoolQualification(ctx context.Context, models []string, ladde
 			p.SetMeasured(model, "stance:verify", judge.successes, judge.trials)
 		}
 	}
-	_ = p.Save(ctx)
+	if err := p.Save(ctx); err != nil {
+		slog.Error("ui: saving qualified pool", "err", err)
+	}
 }
 
 // ollamaUnload asks Ollama to evict a model immediately. It is best-effort: a

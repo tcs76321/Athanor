@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 
 	"github.com/tcs76321/athanor/internal/ids"
 	"github.com/tcs76321/athanor/internal/store"
@@ -98,8 +99,12 @@ func (r *Repo) Get(ctx context.Context, id string) (Review, error) {
 		return Review{}, err
 	}
 	out.Accepted, out.Blinded = accepted != 0, blinded != 0
-	_ = json.Unmarshal([]byte(rubric), &out.Rubric)
-	_ = json.Unmarshal([]byte(prov), &out.Provenance)
+	if err := json.Unmarshal([]byte(rubric), &out.Rubric); err != nil {
+		slog.Warn("review: parsing stored rubric", "review", out.ID, "err", err)
+	}
+	if err := json.Unmarshal([]byte(prov), &out.Provenance); err != nil {
+		slog.Warn("review: parsing stored provenance", "review", out.ID, "err", err)
+	}
 	return out, nil
 }
 
@@ -137,8 +142,12 @@ func (r *Repo) list(ctx context.Context, tail string, args ...any) ([]Review, er
 			return nil, err
 		}
 		rv.Accepted, rv.Blinded = accepted != 0, blinded != 0
-		_ = json.Unmarshal([]byte(rubric), &rv.Rubric)
-		_ = json.Unmarshal([]byte(prov), &rv.Provenance)
+		if err := json.Unmarshal([]byte(rubric), &rv.Rubric); err != nil {
+			slog.Warn("review: parsing stored rubric", "review", rv.ID, "err", err)
+		}
+		if err := json.Unmarshal([]byte(prov), &rv.Provenance); err != nil {
+			slog.Warn("review: parsing stored provenance", "review", rv.ID, "err", err)
+		}
 		out = append(out, rv)
 	}
 	return out, rows.Err()

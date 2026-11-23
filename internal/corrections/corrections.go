@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/ids"
@@ -253,10 +254,12 @@ func (r *Repo) Capture(ctx context.Context, in CaptureInput) (Record, error) {
 	); err != nil {
 		return Record{}, fmt.Errorf("inserting correction: %w", err)
 	}
-	_, _ = r.store.AppendEvent(ctx, store.Event{
+	if _, err := r.store.AppendEvent(ctx, store.Event{
 		Category: "feedback", ProjectID: in.ProjectID, JobID: in.JobID,
 		Data: map[string]any{"event": "correction_created", "correction_id": id, "source": string(in.Source), "severity": severity, "scope": scope},
-	})
+	}); err != nil {
+		slog.Error("corrections: appending audit event", "correction", id, "err", err)
+	}
 	return r.Get(ctx, id)
 }
 

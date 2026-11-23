@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/ids"
@@ -76,10 +77,12 @@ func (r *Repo) Add(ctx context.Context, jobID, note string) (Note, error) {
 	); err != nil {
 		return Note{}, fmt.Errorf("inserting interruption note: %w", err)
 	}
-	_, _ = r.store.AppendEvent(ctx, store.Event{
+	if _, err := r.store.AppendEvent(ctx, store.Event{
 		Category: "jobs", JobID: jobID,
 		Data: map[string]any{"event": "interruption_queued", "note_id": id},
-	})
+	}); err != nil {
+		slog.Error("interruptions: appending queue event", "job", jobID, "err", err)
+	}
 	return r.Get(ctx, id)
 }
 

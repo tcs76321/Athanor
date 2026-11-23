@@ -10,6 +10,13 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Persistence-error audit (2026-11-22)
+
+- **A state-changing write cannot be silently discarded.** A focused AST gate
+  fails on blank `AppendEvent`/`ExecContext`/`Put`/`Transition`/`Save` calls;
+  the real sites now log with their job/session/project. `Close`, `Rollback`,
+  and response writes remain legitimately ignored. [ADR-0146](docs/adr/0146-persistence-error-gate.md).
+
 ### UI read-model boundary (2026-11-22)
 
 - **The UI no longer speaks SQL.** Dashboard counts, run history, search,

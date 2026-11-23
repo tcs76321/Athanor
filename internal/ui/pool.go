@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sort"
 
 	"github.com/tcs76321/athanor/internal/composition"
@@ -101,7 +102,9 @@ func (u *UI) syncPool(ctx context.Context, models []setupModel, budget modelBudg
 	// of the model pages (and inside the 2s qualification poll), so an
 	// unconditional Save rewrote the same row continuously.
 	if _, changed := p.SyncChanged(infos); changed {
-		_ = p.Save(ctx)
+		if err := p.Save(ctx); err != nil {
+			slog.Warn("ui: saving model pool", "err", err)
+		}
 	}
 }
 
