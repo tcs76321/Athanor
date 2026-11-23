@@ -211,6 +211,9 @@ const projectOnboardingBody = `
   {{if .State.PlanError}}
   <div class="notice bad">Plan generation failed: {{.State.PlanError}}</div>
   {{end}}
+  {{if .State.Plan.Tail}}
+  <details class="card"><summary>Most recent raw model output (display only)</summary><pre class="wrap">{{.State.Plan.Tail}}</pre></details>
+  {{end}}
 
   {{if .SelectedPlan}}
   {{if gt (len .State.Plan.Candidates) 1}}
