@@ -10,6 +10,16 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Quality and cost telemetry (2026-11-27)
+
+- **Terminal jobs now have a read-only cost/quality projection.** The new
+  `internal/telemetry` package joins immutable job, event, outcome, evaluation,
+  and artifact rows into one report: tokens by phase and model, wall time,
+  accepted-new vs accepted-previous, grounded score, and the process verdict.
+  It never writes, never calls a model, and never changes acceptance. This is
+  the measurement foundation the 0.0.x compounding loop and auto-tuning will
+  read. ADR-0149.
+
 ### Intake authoring, Plan Studio, and artifact integrity (2026-11-22)
 
 - **The guided intake is the canonical New project flow.** The goal field's
