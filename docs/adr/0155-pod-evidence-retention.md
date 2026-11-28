@@ -51,6 +51,11 @@ raised the phase budget.
    packages are still removed. This ADR retains evidence and identity, not the
    container or its mutable workspace.
 
+7. **A bounded workspace manifest is captured before teardown.** The adapter
+   runs a fixed `find` over `/tmp/work`, records up to 500 paths with sizes in a
+   `pod_workspace_manifest` event, and never copies file contents. This keeps
+   generated coverage/intermediate files visible without retaining the tree.
+
 ## Consequences
 
 - A failing suite can be diagnosed from the retained command output instead of a
@@ -62,5 +67,8 @@ raised the phase budget.
   history for now; a dedicated prune window is a later retention policy.
 - The exact repository snapshot is reproducible from Git even though the staged
   copy is gone.
-- Full mutable workspace state and generated coverage files are still not
-  retained; a future workspace-manifest artifact can add that provenance.
+- Generated workspace files remain absent, but their paths/sizes are visible in
+  the bounded manifest; full contents still require an artifact or a dedicated
+  capture policy.
+- Artifact content is still not part of the SQLite backup; that remains a
+  separate backup-scope decision.

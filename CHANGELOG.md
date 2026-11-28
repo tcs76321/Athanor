@@ -16,8 +16,9 @@ New entries are appended at the top. Do not rewrite history.
   `tool_results` stores exit code, bounded stdout/stderr, truncation flags,
   command, candidate, and duration for `run_tests`, `lint`, and
   `execute_code`; the key is idempotent on `(job_id, step_key)`. Pod teardown
-  now records `pod_started`, `pod_snapshot` (HEAD:tree), `pod_log_tail`, and
-  `pod_stopped`. `execution.tool_wall_time` defaults to 15m and is still capped
+  now records `pod_started`, `pod_snapshot` (HEAD:tree), a bounded
+  `pod_workspace_manifest`, `pod_log_tail`, and `pod_stopped`.
+  `execution.tool_wall_time` defaults to 15m and is still capped
   by the evaluating phase budget, replacing the hidden hard 5m tool cap.
   ADR-0155.
 

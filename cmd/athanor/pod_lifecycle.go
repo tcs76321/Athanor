@@ -237,6 +237,20 @@ func (a *podLifecycleAdapter) Stop(ctx context.Context, jobID string) error {
 	_, hasPod := a.pods.Get(jobID)
 	live := hasPod == nil || started > 0
 	if live {
+		if ex, ok := a.pods.(podExecer); ok {
+			res, xerr := ex.Exec(ctx, jobID, jobpod.ExecSpec{Command: []string{
+				"sh", "-c", "cd " + podWork + " 2>/dev/null && find . -type f -printf '%P\\t%s\\n' | sort | head -500",
+			}})
+			if xerr == nil && res.ExitCode == 0 {
+				manifest := res.Stdout
+				if len(manifest) > 16<<10 {
+					manifest = manifest[:16<<10]
+				}
+				a.audit(ctx, jobID, "pod_workspace_manifest", map[string]any{
+					"bytes": len(manifest), "manifest": manifest,
+				})
+			}
+		}
 		if lg, ok := a.pods.(podLogger); ok {
 			if tail, lerr := lg.Logs(ctx, jobID, 200); lerr == nil && tail != "" {
 				if len(tail) > 16<<10 {
