@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/strategy"
+	"github.com/tcs76321/athanor/internal/telemetry"
 	"github.com/tcs76321/athanor/internal/trigger"
 )
 
@@ -279,6 +281,12 @@ func (u *UI) handleCorrections(w http.ResponseWriter, r *http.Request) {
 // strategy insights (proposed/active/muted).
 func (u *UI) handleStatistics(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	hours := 24
+	if v := r.URL.Query().Get("hours"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 24*30 {
+			hours = n
+		}
+	}
 	var insights []strategy.Insight
 	var outcomes []strategy.Outcome
 	if u.deps.Strategy != nil {
@@ -292,9 +300,11 @@ func (u *UI) handleStatistics(w http.ResponseWriter, r *http.Request) {
 		}
 		tokens += o.TokenCost
 	}
+	until := time.Now()
+	report, _ := telemetry.Build(ctx, u.deps.Store, until.Add(-time.Duration(hours)*time.Hour), until)
 	u.render(w, "Statistics", statisticsBody, map[string]any{
 		"Insights": insights, "Jobs": len(outcomes), "Accepted": accepted, "Tokens": tokens,
-		"Outcomes": outcomes,
+		"Outcomes": outcomes, "Report": report, "Hours": hours,
 	})
 }
 

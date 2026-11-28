@@ -1025,12 +1025,38 @@ const diffBody = `
 
 const statisticsBody = `
 <h1>Statistics</h1>
-<p class="sub">Captured outcomes and the strategy insights mined from them.</p>
+<p class="sub">Captured outcomes, cost/quality telemetry, and the strategy insights mined from them.</p>
 <div class="grid">
   <div class="card stat"><div class="n">{{.Jobs}}</div><div class="l">captured outcomes</div></div>
   <div class="card stat"><div class="n">{{.Accepted}}</div><div class="l">accepted</div></div>
   <div class="card stat"><div class="n">{{.Tokens}}</div><div class="l">tokens spent</div></div>
 </div>
+
+<h2>Cost and quality — last {{.Hours}}h</h2>
+<div class="grid">
+  <div class="card stat"><div class="n">{{.Report.AcceptedNew}}</div><div class="l">accepted new</div></div>
+  <div class="card stat"><div class="n">{{printf "%.0f" .Report.TokensPerAccepted}}</div><div class="l">tokens / accepted</div></div>
+  <div class="card stat"><div class="n">{{printf "%.2f" .Report.AcceptedPer1MTokens}}</div><div class="l">accepted / 1M tokens</div></div>
+  <div class="card stat"><div class="n">{{printf "%.2f" .Report.QualityPer1MTokens}}</div><div class="l">quality / 1M tokens</div></div>
+  <div class="card stat"><div class="n">{{printf "%.2f" .Report.AvgAcceptedScore}}</div><div class="l">avg accepted score</div></div>
+</div>
+{{if .Report.Phases}}
+<h3>Spend by phase</h3>
+<table><thead><tr><th>Phase</th><th>Calls</th><th>Tokens</th><th>Prompt</th><th>Completion</th><th>Reasoning</th></tr></thead><tbody>
+{{range $phase, $cost := .Report.Phases}}<tr>
+  <td>{{$phase}}</td><td>{{$cost.Calls}}</td><td>{{$cost.Tokens}}</td>
+  <td>{{$cost.PromptTokens}}</td><td>{{$cost.CompletionTokens}}</td><td>{{$cost.ReasoningTokens}}</td>
+</tr>{{end}}
+</tbody></table>
+{{end}}
+{{if .Report.Models}}
+<h3>Spend by model</h3>
+<table><thead><tr><th>Model</th><th>Calls</th><th>Tokens</th></tr></thead><tbody>
+{{range $model, $cost := .Report.Models}}<tr><td>{{$model}}</td><td>{{$cost.Calls}}</td><td>{{$cost.Tokens}}</td></tr>{{end}}
+</tbody></table>
+{{end}}
+<p class="muted">Telemetry is read-only and derived from terminal jobs in the window. Missing scores are zero, not inferred. <code>athanor metrics -hours {{.Hours}}</code></p>
+
 <h2>Strategy insights</h2>
 {{if .Insights}}
 <table><thead><tr><th>Polarity</th><th>Status</th><th>Feature</th><th>Cohort</th><th>Accept / baseline</th><th>Statement</th><th></th></tr></thead><tbody>
