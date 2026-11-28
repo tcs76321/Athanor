@@ -181,6 +181,41 @@ func TestStoreRoundTripAndSelect(t *testing.T) {
 	}
 }
 
+func TestSelectManyDeduplicatesOptionIDs(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	if err := store.Migrate(s.DB(), migrations.FS, ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := s.DB().ExecContext(ctx,
+		`INSERT INTO projects (id, name, goal) VALUES ('p1','p1','a daily news brief')`); err != nil {
+		t.Fatal(err)
+	}
+	ds := NewStore(s)
+	sess, err := ds.Save(ctx, "p1", "brief", sampleOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := sess.Options[0].ID
+	if err := ds.SelectMany(ctx, "p1", []string{id, id, ""}, "compose"); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := ds.Get(ctx, "p1")
+	if err != nil || !ok {
+		t.Fatalf("get: ok=%v err=%v", ok, err)
+	}
+	if len(got.SelectedIDs) != 1 || got.SelectedIDs[0] != id {
+		t.Fatalf("selected ids = %v, want one %s", got.SelectedIDs, id)
+	}
+	if got.SelectionMode != "single" {
+		t.Fatalf("mode = %q, want single", got.SelectionMode)
+	}
+}
+
 func TestResetRemovesSessionsAndOptionsForProject(t *testing.T) {
 	s, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {

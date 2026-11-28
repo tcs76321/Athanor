@@ -408,6 +408,9 @@ func (s *Service) SaveRevision(ctx context.Context, projectID, candidateID strin
 	if !ok {
 		return Revision{}, fmt.Errorf("planning: no session for project")
 	}
+	if !candidateInSession(sess, candidateID) {
+		return Revision{}, fmt.Errorf("planning: candidate %s is not in this session", candidateID)
+	}
 	c, err = ValidateRevision(c)
 	if err != nil {
 		return Revision{}, err
@@ -434,10 +437,25 @@ func (s *Service) ApplyRevision(ctx context.Context, projectID, revisionID strin
 	if !ok || sess.ID != rev.SessionID {
 		return Revision{}, fmt.Errorf("planning: revision %s is not in this project", revisionID)
 	}
+	if !candidateInSession(sess, rev.CandidateID) {
+		return Revision{}, fmt.Errorf("planning: revision %s targets a candidate outside this project", revisionID)
+	}
 	if err := s.store.SetWorkingRevision(ctx, sess.ID, rev.CandidateID, rev); err != nil {
 		return Revision{}, err
 	}
 	return rev, nil
+}
+
+// candidateInSession reports whether candidateID is one of the session's
+// candidates. It is the scope check that keeps a crafted form value from
+// attaching a revision to another project's candidate.
+func candidateInSession(sess Session, candidateID string) bool {
+	for i := range sess.Candidates {
+		if sess.Candidates[i].ID == candidateID {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) Select(ctx context.Context, projectID string, index int) error {

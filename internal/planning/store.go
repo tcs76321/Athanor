@@ -401,11 +401,15 @@ func (s *Store) SaveRevision(ctx context.Context, sessionID, candidateID, parent
 		c.Title, c.Summary, string(tasks), string(risks), string(assumptions)); err != nil {
 		return Revision{}, fmt.Errorf("planning: saving revision: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `
+	res, err := tx.ExecContext(ctx, `
 		UPDATE plan_candidates SET title = ?, summary = ?, tasks_json = ?, risks_json = ?, assumptions_json = ?, status = 'ready', error = ''
 		 WHERE id = ? AND session_id = ?`,
-		c.Title, c.Summary, string(tasks), string(risks), string(assumptions), candidateID, sessionID); err != nil {
+		c.Title, c.Summary, string(tasks), string(risks), string(assumptions), candidateID, sessionID)
+	if err != nil {
 		return Revision{}, fmt.Errorf("planning: applying revision: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Revision{}, fmt.Errorf("planning: candidate %s is not in session %s", candidateID, sessionID)
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE plan_sessions SET selected_revision_id = ? WHERE id = ?`, id, sessionID); err != nil {
@@ -480,11 +484,15 @@ func (s *Store) SetWorkingRevision(ctx context.Context, sessionID, candidateID s
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `
+	res, err := tx.ExecContext(ctx, `
 		UPDATE plan_candidates SET title = ?, summary = ?, tasks_json = ?, risks_json = ?, assumptions_json = ?, status = 'ready', error = ''
 		 WHERE id = ? AND session_id = ?`,
-		r.Title, r.Summary, string(tasks), string(risks), string(assumptions), candidateID, sessionID); err != nil {
+		r.Title, r.Summary, string(tasks), string(risks), string(assumptions), candidateID, sessionID)
+	if err != nil {
 		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("planning: candidate %s is not in session %s", candidateID, sessionID)
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE plan_sessions SET selected_revision_id = ? WHERE id = ?`, r.ID, sessionID); err != nil {

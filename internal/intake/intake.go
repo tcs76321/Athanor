@@ -481,9 +481,7 @@ func (s *Service) Approve(ctx context.Context, projectID, candidateID string) (A
 	if strings.TrimSpace(goalText) == "" {
 		goalText = p.Goal
 	}
-	if len(goalText) > 500 {
-		goalText = goalText[:500]
-	}
+	goalText = boundedGoalText(goalText)
 	if len(goalText) < 3 {
 		goalText = p.Goal
 	}
@@ -520,6 +518,16 @@ func (s *Service) Approve(ctx context.Context, projectID, candidateID string) (A
 		"plan": planID, "goal": goalID, "tasks": len(tasks), "jobs": len(res.JobIDs),
 	})
 	return res, nil
+}
+
+// boundedGoalText caps an approved goal at the goals-table 500-character
+// bound without splitting a multibyte character.
+func boundedGoalText(s string) string {
+	r := []rune(s)
+	if len(r) <= 500 {
+		return s
+	}
+	return string(r[:500])
 }
 
 // selectedDirection loads the newest direction session and the selected

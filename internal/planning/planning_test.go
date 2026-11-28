@@ -164,6 +164,87 @@ func TestStoreFailIsDurable(t *testing.T) {
 	}
 }
 
+func TestSaveRevisionRejectsForeignCandidate(t *testing.T) {
+	s, ps := openPlanStore(t)
+	ctx := context.Background()
+	if _, err := s.DB().ExecContext(ctx,
+		`INSERT INTO projects (id, name, goal) VALUES ('p2','p2','a second project goal')`); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ps.Begin(ctx, "p1", "opt1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.Complete(ctx, first.ID, []Candidate{candidate("First A"), candidate("First B"), candidate("First C")}); err != nil {
+		t.Fatal(err)
+	}
+	first, ok, err := ps.Get(ctx, "p1")
+	if err != nil || !ok {
+		t.Fatalf("reload first session: ok=%v err=%v", ok, err)
+	}
+	second, err := ps.Begin(ctx, "p2", "opt2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.Complete(ctx, second.ID, []Candidate{candidate("Second A"), candidate("Second B"), candidate("Second C")}); err != nil {
+		t.Fatal(err)
+	}
+	second, ok, err = ps.Get(ctx, "p2")
+	if err != nil || !ok {
+		t.Fatalf("reload second session: ok=%v err=%v", ok, err)
+	}
+	foreign := second.Candidates[0].ID
+	svc := NewService(nil, ps)
+	if _, err := svc.SaveRevision(ctx, "p1", foreign, candidate("Foreign edit")); err == nil {
+		t.Fatal("a candidate from another project was accepted as a revision target")
+	}
+	if revs, err := ps.ListRevisions(ctx, foreign); err != nil {
+		t.Fatal(err)
+	} else if len(revs) != 0 {
+		t.Fatalf("foreign candidate received %d revisions", len(revs))
+	}
+	// A real candidate still works.
+	if _, err := svc.SaveRevision(ctx, "p1", first.Candidates[0].ID, candidate("First A edited")); err != nil {
+		t.Fatalf("valid revision rejected: %v", err)
+	}
+}
+
+func TestSetWorkingRevisionRejectsForeignSession(t *testing.T) {
+	s, ps := openPlanStore(t)
+	ctx := context.Background()
+	if _, err := s.DB().ExecContext(ctx,
+		`INSERT INTO projects (id, name, goal) VALUES ('p2','p2','a second project goal')`); err != nil {
+		t.Fatal(err)
+	}
+	first, err := ps.Begin(ctx, "p1", "opt1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.Complete(ctx, first.ID, []Candidate{candidate("First A"), candidate("First B"), candidate("First C")}); err != nil {
+		t.Fatal(err)
+	}
+	first, ok, err := ps.Get(ctx, "p1")
+	if err != nil || !ok {
+		t.Fatalf("reload first session: ok=%v err=%v", ok, err)
+	}
+	second, err := ps.Begin(ctx, "p2", "opt2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.Complete(ctx, second.ID, []Candidate{candidate("Second A"), candidate("Second B"), candidate("Second C")}); err != nil {
+		t.Fatal(err)
+	}
+	second, ok, err = ps.Get(ctx, "p2")
+	if err != nil || !ok {
+		t.Fatalf("reload second session: ok=%v err=%v", ok, err)
+	}
+	rev := Revision{ID: "rev-foreign", SessionID: first.ID, CandidateID: second.Candidates[0].ID,
+		Title: "Foreign", Summary: "Foreign", Tasks: candidate("Foreign").Tasks}
+	if err := ps.SetWorkingRevision(ctx, first.ID, second.Candidates[0].ID, rev); err == nil {
+		t.Fatal("a foreign candidate was accepted by SetWorkingRevision")
+	}
+}
+
 func openPlanStore(t *testing.T) (*store.Store, *Store) {
 	t.Helper()
 	s, err := store.Open(filepath.Join(t.TempDir(), "test.db"))

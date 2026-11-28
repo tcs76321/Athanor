@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tcs76321/athanor/internal/discovery"
 	"github.com/tcs76321/athanor/internal/job"
@@ -15,6 +16,19 @@ import (
 	"github.com/tcs76321/athanor/internal/store"
 	"github.com/tcs76321/athanor/migrations"
 )
+
+func TestBoundedGoalTextPreservesUTF8(t *testing.T) {
+	got := boundedGoalText(strings.Repeat("é", 500) + "tail")
+	if !utf8.ValidString(got) {
+		t.Fatal("bounded goal contains invalid UTF-8")
+	}
+	if n := len([]rune(got)); n != 500 {
+		t.Fatalf("bounded goal has %d runes, want 500", n)
+	}
+	if got != strings.Repeat("é", 500) {
+		t.Fatal("bounded goal changed the first 500 runes")
+	}
+}
 
 func TestInferOnRamp(t *testing.T) {
 	if got := project.InferOnRamp("Add pagination to the users endpoint", "/repo", []string{project.CapabilityCode}); got != project.OnRampDirect {

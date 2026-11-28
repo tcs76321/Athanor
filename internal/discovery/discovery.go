@@ -463,6 +463,22 @@ func (s *Store) SelectMany(ctx context.Context, projectID string, optionIDs []st
 	if len(optionIDs) == 0 {
 		return fmt.Errorf("discovery: at least one direction is required")
 	}
+	// A form can repeat an option id. Deduplicate while preserving order so a
+	// crafted request cannot record the same direction twice.
+	seen := make(map[string]bool, len(optionIDs))
+	unique := make([]string, 0, len(optionIDs))
+	for _, id := range optionIDs {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		unique = append(unique, id)
+	}
+	if len(unique) == 0 {
+		return fmt.Errorf("discovery: at least one direction is required")
+	}
+	optionIDs = unique
 	if mode != "single" && mode != "compose" {
 		mode = "single"
 	}

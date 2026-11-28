@@ -10,6 +10,18 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Intake and Plan Studio integrity (2026-11-27)
+
+- **A plan revision cannot target another project's candidate.** The planning
+  service checks candidate ownership before saving or applying a revision, and
+  the store rejects a zero-row candidate update instead of inserting history
+  for a mismatched session. Regression tests cover both paths.
+- **Direction selection deduplicates ids.** A repeated or blank option id is
+  ignored before the one-to-three selection is persisted, so a crafted form
+  cannot record the same direction twice.
+- **Approved goal text is capped by runes.** `intake.boundedGoalText` preserves
+  UTF-8 at the 500-character goals-table bound; a multibyte test pins it.
+
 ### Quality and cost telemetry (2026-11-27)
 
 - **Terminal jobs now have a read-only cost/quality projection.** The new
