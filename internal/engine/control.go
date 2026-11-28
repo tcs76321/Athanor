@@ -352,6 +352,11 @@ func (e *Engine) Recover(ctx context.Context) {
 		if err := e.jobs.SetRecoveryFlag(ctx, j.ID, "interrupted"); err != nil {
 			slog.Error("recovery: marking interrupted", "job", j.ID, "err", err)
 		}
+		if n, serr := e.state.RecoverSteps(ctx, j.ID); serr != nil {
+			slog.Error("recovery: marking uncertain steps", "job", j.ID, "err", serr)
+		} else if n > 0 {
+			e.audit(ctx, j.ID, map[string]any{"event": "steps_recovered", "uncertain": n})
+		}
 		slog.Info("resuming job after restart", "job", j.ID, "state", j.State)
 		e.Enqueue(j.ID)
 	}

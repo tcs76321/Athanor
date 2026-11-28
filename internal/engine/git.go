@@ -6,6 +6,7 @@ import (
 	"path"
 
 	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/engine/jobstate"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/toolenvelope"
 )
@@ -28,6 +29,36 @@ func (e *Engine) recordGitCommit(ctx context.Context, p project.Project, art art
 			"event": "git_commit_skipped", "artifact": art.ID, "reason": "no_repository_path",
 		})
 		return
+	}
+	// ADR-0153: one durable step per artifact commit. A resumed job that sees
+	// the step Done does not repeat the external Git side effect.
+	stepKey := jobstate.StepKey("git", art.ID)
+	step, stepErr := e.state.BeginStep(ctx, art.JobID, "comparing", "git_commit", stepKey, art.ContentHash)
+	if stepErr == nil && step.State == jobstate.StepDone {
+		e.auditCat(ctx, art.JobID, "jobs", map[string]any{
+			"event": "git_commit_reused", "artifact": art.ID, "step": stepKey,
+		})
+		return
+	}
+	finish := func(sha string) {
+		if stepErr != nil {
+			return
+		}
+		if err := e.state.FinishStep(ctx, art.JobID, stepKey, map[string]any{"commit": sha}); err != nil {
+			e.auditCat(ctx, art.JobID, "jobs", map[string]any{
+				"event": "git_step_finish_failed", "artifact": art.ID, "error": err.Error(),
+			})
+		}
+	}
+	fail := func(reason string) {
+		if stepErr != nil {
+			return
+		}
+		if err := e.state.FailStep(ctx, art.JobID, stepKey, reason); err != nil {
+			e.auditCat(ctx, art.JobID, "jobs", map[string]any{
+				"event": "git_step_fail_failed", "artifact": art.ID, "error": err.Error(),
+			})
+		}
 	}
 	content, err := e.artifacts.ReadContent(ctx, art.ID)
 	if err != nil {
@@ -77,17 +108,20 @@ func (e *Engine) recordGitCommit(ctx context.Context, p project.Project, art art
 					e.auditCat(ctx, art.JobID, "jobs", map[string]any{
 						"event": "git_commit_failed", "artifact": art.ID, "branch": branch, "error": cerr.Error(),
 					})
+					fail(cerr.Error())
 					return
 				}
 				if err := e.artifacts.SetGitCommit(ctx, art.ID, sha); err != nil {
 					e.auditCat(ctx, art.JobID, "jobs", map[string]any{
 						"event": "git_commit_record_failed", "artifact": art.ID, "commit": sha, "error": err.Error(),
 					})
+					fail(err.Error())
 					return
 				}
 				e.auditCat(ctx, art.JobID, "jobs", map[string]any{
 					"event": "git_committed", "artifact": art.ID, "commit": sha, "branch": branch, "files": len(implementation),
 				})
+				finish(sha)
 				return
 			}
 		}
@@ -101,15 +135,18 @@ func (e *Engine) recordGitCommit(ctx context.Context, p project.Project, art art
 		e.auditCat(ctx, art.JobID, "jobs", map[string]any{
 			"event": "git_commit_failed", "artifact": art.ID, "branch": branch, "error": err.Error(),
 		})
+		fail(err.Error())
 		return
 	}
 	if err := e.artifacts.SetGitCommit(ctx, art.ID, sha); err != nil {
 		e.auditCat(ctx, art.JobID, "jobs", map[string]any{
 			"event": "git_commit_record_failed", "artifact": art.ID, "commit": sha, "error": err.Error(),
 		})
+		fail(err.Error())
 		return
 	}
 	e.auditCat(ctx, art.JobID, "jobs", map[string]any{
 		"event": "git_committed", "artifact": art.ID, "commit": sha, "branch": branch, "path": rel,
 	})
+	finish(sha)
 }

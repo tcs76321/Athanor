@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Durable step ledger (2026-11-27)
+
+- **External side effects have an idempotency boundary.** Migration 0060 adds
+  `job_steps` (`(job_id, step_key)` unique, state, result, attempts);
+  `jobstate.BeginStep`/`FinishStep`/`FailStep`/`RecoverSteps` own it. Boot
+  recovery marks running steps `uncertain`; a done step is reused, not
+  repeated. The Git-as-undo commit is the first integrated effect: a resumed
+  job sees the done commit and skips the duplicate. ADR-0153.
+
 ### Interactive inference accounting (2026-11-27)
 
 - **Assist, discovery, planning, and architect calls now count against the
