@@ -15,7 +15,7 @@ export CGO_ENABLED
 # tag-less binary can never silently run.
 GO_TAGS = -tags sqlite_fts5
 
-.PHONY: build release test test-race test-load test-integration integration-images vet lint check vuln tidy tidy-check fuzz cover cover-check run clean hooks bench probe-micro probe probe-judge probe-anchor probe-report probe-bundle probe-reconcile probe-measure jobpod-image jobpod-polyglot-image core-image core-smoke bench-core-focused bench-preflight bench-host-smoke bench-anchor-host bench-anchor-core bench-v3-verify bench-v3-run bench-v3-suite bench-v3-paired-report bench-v3-quality bench-v3-quality-report bench-v4-verify bench-v4-cycle bench-v4-baseline bench-v4-report bench-v4-suite fresh install soak soak-mini soak-ladder diagnostic diagnostic-pair diagnostic-cascade diagnostic-categories
+.PHONY: build release test test-race test-load test-integration integration-images vet lint check vuln tidy tidy-check fuzz cover cover-check run clean hooks bench probe-micro probe probe-judge probe-anchor probe-report probe-bundle probe-reconcile probe-measure jobpod-image jobpod-polyglot-image core-image core-smoke e2e bench-core-focused bench-preflight bench-host-smoke bench-anchor-host bench-anchor-core bench-v3-verify bench-v3-run bench-v3-suite bench-v3-paired-report bench-v3-quality bench-v3-quality-report bench-v4-verify bench-v4-cycle bench-v4-baseline bench-v4-report bench-v4-suite fresh install soak soak-mini soak-ladder diagnostic diagnostic-pair diagnostic-cascade diagnostic-categories
 
 build:
 	go build $(GO_TAGS) -o bin/athanor ./cmd/athanor
@@ -60,6 +60,11 @@ fresh: build
 
 core-smoke:
 	sh scripts/core-smoke.sh
+
+# CI-only Playwright smoke against the supported Core Pod (P0-T7). Install the
+# browser once with `(cd e2e && npm install && npx playwright install chromium)`.
+e2e:
+	sh scripts/e2e-core.sh
 
 # Install the binary (and, optionally, a headless service unit): `make install`
 # or `sh scripts/install.sh --service` (M7-T7/T8).

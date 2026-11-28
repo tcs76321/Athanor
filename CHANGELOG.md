@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### CI browser smoke (2026-11-27)
+
+- **The first-use UI now has a browser-level smoke.** `e2e/` is a CI-only
+  Playwright project; `scripts/e2e-core.sh` boots the built Core Pod and points
+  it at `/ui/welcome`. The first flow checks the welcome page, the guided
+  project form's `goal` field, and the absence of the retired `archetype` and
+  `test_command` fields. Node/Playwright are not product dependencies; the CI
+  job is non-blocking until it has one green run. ADR-0151.
+
 ### Experiment ledger (2026-11-27)
 
 - **Arms now have their own evidence ledger.** `migrations/0058` adds

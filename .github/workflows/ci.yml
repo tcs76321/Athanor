@@ -140,8 +140,42 @@ jobs:
       - name: Core Pod smoke
         run: make core-smoke
 
-  # Behavioral integration probes (M2 hardening, M2-T4b exec, M4 gateway).
-  # These bring up real rootless Podman pods and, for the gateway probes,
+  # CI-only Playwright smoke for the supported Core Pod (P0-T7). Node and
+  # Playwright live in CI and on developer machines; they are not product
+  # dependencies. Kept non-blocking until it has one green run on main, then
+  # remove continue-on-error.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.2'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install podman (if absent)
+        run: |
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman
+          fi
+      - name: Build images
+        run: |
+          make build
+          make jobpod-image
+          make core-image
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: Core Pod browser smoke
+        run: sh scripts/e2e-core.sh
+
+  # Behavioral integration probes (M2 hardening, M2-T4b exec, M4 gateway).  # These bring up real rootless Podman pods and, for the gateway probes,
   # reach the real internet, so they are deliberately NOT part of `make
   # check`. They run here on every push and PR.
   #
