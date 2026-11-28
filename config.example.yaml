@@ -245,6 +245,10 @@ execution:
     # ADR-0113: a code repair may ask to read one repository file before
     # rewriting. Read-only and bounded; on by default.
     observation_tools: true
+    # ADR-0154: the read-only observation loop. 1 preserves the single-read
+    # behavior; 2..8 lets a repair inspect a small set of files one at a time.
+    # The engine executes every read; the model never gets a write/exec surface.
+    observation_steps: 1
     # ADR-0112: allow the planning phase to ask the operator a blocking
     # question. Off by default: an unattended run must never park itself.
     allow_clarifications: false

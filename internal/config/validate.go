@@ -238,6 +238,9 @@ func validateRaw(c *Config) error {
 	if v := c.Execution.Policy.MaxDiversityRerolls; v != nil && *v < 0 {
 		return fmt.Errorf("execution.policy.max_diversity_rerolls must be >= 0, got %d", *v)
 	}
+	if v := c.Execution.Policy.ObservationSteps; v != nil && (*v < 0 || *v > 8) {
+		return fmt.Errorf("execution.policy.observation_steps must be within 0–8, got %d", *v)
+	}
 	switch p := c.Network.DefaultPolicy; p {
 	case "", "deny", "allow":
 	default:

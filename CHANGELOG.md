@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Bounded read-only observation loop (2026-11-27)
+
+- **A code repair can inspect more than one file, one at a time.** The
+  observation path now loops up to `execution.policy.observation_steps`
+  (default 1; 0–8) and each read is a durable `job_steps` record. Only
+  `read_file` is reachable; duplicates, empty paths, parse failures, and budget
+  exhaustion end the loop. The default cost and behavior are unchanged.
+  ADR-0154.
+
 ### Durable step ledger (2026-11-27)
 
 - **External side effects have an idempotency boundary.** Migration 0060 adds

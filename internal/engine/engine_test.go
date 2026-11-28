@@ -72,6 +72,10 @@ type countingOllama struct {
 	// synthesizing phase. Tests use it to degrade a passing candidate and
 	// prove the synthesis fallback keeps the candidate bytes.
 	synthesisContent string
+	// genericSequence, when non-empty, supplies successive non-planning
+	// responses. The bounded observation loop uses it to answer one read at
+	// a time.
+	genericSequence []string
 }
 
 func newCountingOllama(t *testing.T) *countingOllama {
@@ -128,7 +132,11 @@ func newCountingOllama(t *testing.T) *countingOllama {
 		if phase == "PLANNING" && o.planningContent != "" {
 			content = o.planningContent
 		}
-		if o.genericContent != "" && phase != "PLANNING" {
+		if len(o.genericSequence) > 0 && phase != "PLANNING" {
+			content = o.genericSequence[0]
+			o.genericSequence = o.genericSequence[1:]
+		}
+		if o.genericContent != "" && phase != "PLANNING" && len(o.genericSequence) == 0 {
 			content = o.genericContent
 		}
 		if phase == "SYNTHESIS" && o.synthesisContent != "" {
@@ -250,6 +258,14 @@ func (o *countingOllama) setGeneric(content string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.genericContent = content
+}
+
+// setGenericSequence configures successive non-planning responses. The
+// bounded observation loop consumes one per turn.
+func (o *countingOllama) setGenericSequence(contents ...string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.genericSequence = append([]string(nil), contents...)
 }
 
 // setSynthesis configures only the synthesizing response, so a test can make

@@ -541,6 +541,11 @@ type PolicyConfig struct {
 	// before rewriting (ADR-0113). It is a single bounded LLM call and a
 	// read-only tool; default true.
 	ObservationTools *bool `yaml:"observation_tools"`
+	// ObservationSteps bounds the read-only observation loop. The default 1
+	// preserves the single-read ADR-0113 behavior; 0 disables reads and 2..8
+	// lets a repair inspect a small set of files one at a time. The engine
+	// executes every read; the model never receives a write/exec surface.
+	ObservationSteps *int `yaml:"observation_steps"`
 	// OneShotFirst starts a job with one candidate and escalates to the full
 	// candidate count only after the first attempt fails (ADR-0118). It is the
 	// cost-aware operating policy; the benchmark's `full` arm leaves it off
@@ -645,6 +650,22 @@ func (e *Execution) PairwiseJudgeEnabled() bool {
 // ObservationToolsEnabled resolves observation_tools (default true).
 func (e *Execution) ObservationToolsEnabled() bool {
 	return Val(e.Policy.ObservationTools, true)
+}
+
+// ObservationStepsValue resolves observation_steps (default 1). The engine
+// clamps to the closed 0..8 range; 1 preserves the single-read behavior.
+func (e *Execution) ObservationStepsValue() int {
+	if e.Policy.ObservationSteps == nil {
+		return 1
+	}
+	n := *e.Policy.ObservationSteps
+	if n < 0 {
+		return 0
+	}
+	if n > 8 {
+		return 8
+	}
+	return n
 }
 
 // ClarificationsEnabled resolves allow_clarifications (default false: an
