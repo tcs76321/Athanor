@@ -1852,6 +1852,14 @@ Local token accounting includes:
 - Usage by persona.
 - Daydreaming usage (tracked separately for cost-benefit analysis).
 
+> **Implementation status (ADR-0149).** `internal/telemetry` projects the
+> immutable job/event/outcome/evaluation/artifact rows into one cost and
+> quality report: prompt/completion/reasoning tokens, wall time, spend by phase
+> and model, accepted-new vs accepted-previous, and grounded scores. It is
+> read-only and model-free. The report is exposed at `GET /metrics?hours=N`,
+> `athanor metrics`, and the Statistics view; `telemetry.enabled` hides the
+> surface without stopping the audit. Energy (joules) is a later additive field.
+
 ---
 
 ## 29. Configuration Reference
