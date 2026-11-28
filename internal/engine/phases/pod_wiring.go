@@ -11,6 +11,7 @@ import (
 
 	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/job"
+	"github.com/tcs76321/athanor/internal/llm"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/toolenvelope"
 )
@@ -132,6 +133,7 @@ func (d *Deps) runCodeInPod(ctx context.Context, j job.Job, p project.Project, t
 		return false, fmt.Errorf("executing code in pod: %w", err)
 	}
 	_ = start
+	d.recordToolResult(ctx, j, p, t, string(llm.PhaseEvaluating), "execute_code", "", 0, res, nil)
 
 	if _, err := d.Artifacts.CreateDraftFor(ctx, p.ID, t.ID, j.ID, artifact.KindCode, jsonMarshalExecuteResult(res)); err != nil {
 		return false, fmt.Errorf("persisting code execution artifact: %w", err)

@@ -464,6 +464,10 @@ type Execution struct {
 	// the 0.7 default when the field is nil.
 	MinJudgeConfidence   *float64            `yaml:"min_judge_confidence"`
 	PhaseWallTimeBudgets map[string]Duration `yaml:"phase_wall_time_budgets"`
+	// ToolWallTime bounds one pod command (execute_code, run_tests, lint).
+	// It is additionally capped by the evaluating phase budget. The default
+	// is 15m; a large repository test suite can exceed the old hard 5m cap.
+	ToolWallTime *Duration `yaml:"tool_wall_time,omitempty"`
 	// M6-T1 DAG decomposition bounds (ADR-0032). The pure validator in
 	// internal/dag rejects a graph that exceeds any of these. Zero is
 	// replaced by a default in defaults.go; a non-positive value after
@@ -774,6 +778,15 @@ func (e *Execution) MinJudge() float64 {
 		return 0.7
 	}
 	return *e.MinJudgeConfidence
+}
+
+// ToolWallTimeValue resolves tool_wall_time (default 15m). The phase budget
+// still applies as a tighter bound at the call site.
+func (e *Execution) ToolWallTimeValue() time.Duration {
+	if e.ToolWallTime == nil {
+		return 15 * time.Minute
+	}
+	return e.ToolWallTime.D()
 }
 
 // PhaseBudget returns the wall-time budget for a phase, falling back to the

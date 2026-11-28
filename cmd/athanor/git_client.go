@@ -88,6 +88,21 @@ func (gitClient) Commit(ctx context.Context, repoPath, branch, relPath string, c
 // carries .git. Secret-shaped files are skipped, symlinks/devices are skipped
 // (a repository symlink must not become a host escape), and the archive is
 // size-capped. The caller owns dest and removes it at terminal state.
+// SnapshotIdentity records the exact HEAD commit and tree the snapshot was
+// taken from. The snapshot itself is removed at teardown; this identity is the
+// reproducible reference for a later rerun.
+func (gitClient) SnapshotIdentity(ctx context.Context, repoPath string) (string, error) {
+	head, err := gitOutput(ctx, repoPath, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	tree, err := gitOutput(ctx, repoPath, "rev-parse", "HEAD^{tree}")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(head) + ":" + strings.TrimSpace(tree), nil
+}
+
 func (gitClient) Snapshot(ctx context.Context, repoPath, dest string) error {
 	if repoPath == "" || dest == "" {
 		return errors.New("git snapshot: repoPath and dest are required")

@@ -7,18 +7,34 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
+	"time"
 
 	"github.com/tcs76321/athanor/internal/config"
 	"github.com/tcs76321/athanor/internal/engine"
 	"github.com/tcs76321/athanor/internal/jobpod"
 	"github.com/tcs76321/athanor/internal/operator"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/store"
 )
 
 // repoSnapshotter stages a project repository for a Job Pod (ADR-0082).
 // The production implementation is gitClient.Snapshot in git_client.go.
 type repoSnapshotter interface {
 	Snapshot(ctx context.Context, repoPath, dest string) error
+}
+
+// snapshotIdentifier is the optional identity half of a snapshot. The
+// production gitClient returns HEAD and tree hashes; a fake snapshotter may
+// omit it and the adapter simply records no identity.
+type snapshotIdentifier interface {
+	SnapshotIdentity(ctx context.Context, repoPath string) (string, error)
+}
+
+// podLogger is the optional container-log half of the manager. It is
+// type-asserted so a test fake without Logs still satisfies podManager.
+type podLogger interface {
+	Logs(ctx context.Context, jobID string, tail int) (string, error)
 }
 
 // projectGetter is the narrow project lookup the lifecycle adapter needs.
@@ -53,6 +69,12 @@ type podLifecycleAdapter struct {
 	stateDir       string
 	scratchHostDir string
 	snap           repoSnapshotter
+	// events records pod lifecycle/log/snapshot evidence. nil is valid.
+	events *store.Store
+	mu     sync.Mutex
+	// started is the in-memory start time used for the stop duration. It is
+	// best-effort; a daemon restart loses it and records duration 0.
+	started map[string]time.Time
 	// mode is optional; Lite halves the pod's CPU ceiling so user-started work
 	// cannot saturate the machine.
 	mode func() operator.Mode
@@ -61,10 +83,52 @@ type podLifecycleAdapter struct {
 // SetModeProvider wires the household mode into pod sizing.
 func (a *podLifecycleAdapter) SetModeProvider(fn func() operator.Mode) { a.mode = fn }
 
+// SetEvents wires the podman-category evidence sink. nil keeps the adapter
+// silent (tests and a host-only deployment).
+func (a *podLifecycleAdapter) SetEvents(st *store.Store) { a.events = st }
+
 var _ engine.PodLifecycle = (*podLifecycleAdapter)(nil)
 
 func newPodLifecycle(pods podManager, cfg *config.Config, projects projectGetter, stateDir, scratchHostDir string, snap repoSnapshotter) *podLifecycleAdapter {
-	return &podLifecycleAdapter{pods: pods, cfg: cfg, projects: projects, stateDir: stateDir, scratchHostDir: scratchHostDir, snap: snap}
+	return &podLifecycleAdapter{
+		pods: pods, cfg: cfg, projects: projects, stateDir: stateDir,
+		scratchHostDir: scratchHostDir, snap: snap, started: map[string]time.Time{},
+	}
+}
+
+func (a *podLifecycleAdapter) audit(ctx context.Context, jobID, event string, data map[string]any) {
+	if a.events == nil {
+		return
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
+	data["event"] = event
+	if _, err := a.events.AppendEvent(ctx, store.Event{
+		Category: "podman", JobID: jobID, Data: data,
+	}); err != nil {
+		slog.Warn("pod lifecycle: audit", "job", jobID, "event", event, "err", err)
+	}
+}
+
+func (a *podLifecycleAdapter) markStarted(jobID string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.started == nil {
+		a.started = map[string]time.Time{}
+	}
+	a.started[jobID] = time.Now()
+}
+
+func (a *podLifecycleAdapter) takeStarted(jobID string) time.Duration {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	start, ok := a.started[jobID]
+	if ok {
+		delete(a.started, jobID)
+		return time.Since(start)
+	}
+	return 0
 }
 
 // Ensure starts the job's pod unless one already exists. If the project has a
@@ -116,6 +180,12 @@ func (a *podLifecycleAdapter) Ensure(ctx context.Context, jobID, projectID strin
 	if err != nil && !errors.Is(err, jobpod.ErrAlreadyExists) {
 		return err
 	}
+	a.markStarted(jobID)
+	a.audit(ctx, jobID, "pod_started", map[string]any{
+		"image": a.cfg.JobPod.Image, "repo": repoDir != "",
+		"pids": limits.PidsLimit, "memory_mb": limits.MemoryMB,
+		"cpus": limits.CPUs, "tmpfs_mb": limits.TmpfsMB,
+	})
 	return nil
 }
 
@@ -143,6 +213,15 @@ func (a *podLifecycleAdapter) stageRepo(ctx context.Context, jobID, projectID st
 		_ = os.RemoveAll(dest)
 		return "", "", fmt.Errorf("%w: staging repository snapshot for %s: %v", engine.ErrRepositorySnapshot, jobID, err)
 	}
+	if si, ok := a.snap.(snapshotIdentifier); ok {
+		if identity, ierr := si.SnapshotIdentity(ctx, p.RepositoryPath); ierr == nil && identity != "" {
+			a.audit(ctx, jobID, "pod_snapshot", map[string]any{
+				"project": p.ID, "identity": identity,
+			})
+		} else if ierr != nil {
+			slog.Warn("pod lifecycle: snapshot identity", "job", jobID, "err", ierr)
+		}
+	}
 	mount := ""
 	if a.scratchHostDir != "" {
 		mount = filepath.Join(a.scratchHostDir, jobID, "repo")
@@ -154,9 +233,29 @@ func (a *podLifecycleAdapter) stageRepo(ctx context.Context, jobID, projectID st
 // unknown job is a no-op. The scratch removal is best-effort; a boot sweep is
 // the backstop.
 func (a *podLifecycleAdapter) Stop(ctx context.Context, jobID string) error {
+	started := a.takeStarted(jobID)
+	_, hasPod := a.pods.Get(jobID)
+	live := hasPod == nil || started > 0
+	if live {
+		if lg, ok := a.pods.(podLogger); ok {
+			if tail, lerr := lg.Logs(ctx, jobID, 200); lerr == nil && tail != "" {
+				if len(tail) > 16<<10 {
+					tail = tail[len(tail)-16<<10:]
+				}
+				a.audit(ctx, jobID, "pod_log_tail", map[string]any{
+					"bytes": len(tail), "tail": tail,
+				})
+			}
+		}
+	}
 	err := a.pods.Stop(ctx, jobID)
 	if err != nil && !errors.Is(err, jobpod.ErrNotFound) {
 		return err
+	}
+	if live {
+		a.audit(ctx, jobID, "pod_stopped", map[string]any{
+			"duration_ms": started.Milliseconds(),
+		})
 	}
 	if a.stateDir != "" {
 		_ = os.RemoveAll(filepath.Join(a.stateDir, "scratch", jobID))

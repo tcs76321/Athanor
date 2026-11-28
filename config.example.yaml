@@ -203,6 +203,10 @@ execution:
     planning: "300s"
     evaluating: "600s"        # must accommodate Job Pod boot + test suite
     default: "300s"
+  # ADR-0155: one pod command (execute_code/run_tests/lint) is bounded by this
+  # and by the evaluating phase budget. 15m keeps a large repository suite from
+  # hitting the old hard 5m cap; raise the evaluating budget too for longer runs.
+  tool_wall_time: "15m"
   # M6-T1 (ADR-0032): bounds the decomposer validator enforces on a task
   # graph before it is persisted.
   dag_max_tasks: 25

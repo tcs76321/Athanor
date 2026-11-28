@@ -305,6 +305,10 @@ func applyDefaults(c *Config) {
 			c.Execution.PhaseWallTimeBudgets[phase] = d
 		}
 	}
+	if c.Execution.ToolWallTime == nil {
+		d := Duration(15 * minute)
+		c.Execution.ToolWallTime = &d
+	}
 
 	setTrue(&c.StrategyAnalysis.Enabled)
 	setInt(&c.StrategyAnalysis.MinCohortSize, 20)

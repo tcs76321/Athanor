@@ -113,11 +113,18 @@ func (s *retentionScheduler) RunNow(ctx context.Context) (retention.Result, erro
 	if err != nil {
 		return res, err
 	}
+	toolResults := int64(0)
+	if r.EventsDays > 0 {
+		toolResults, err = retention.PruneToolResults(ctx, s.st, now.AddDate(0, 0, -r.EventsDays))
+		if err != nil {
+			return res, err
+		}
+	}
 	removed, err := retention.PruneArchives(ctx, s.st, archiveDir, r.ArchiveKeepDays, r.ArchiveMaxBytes)
 	if err != nil {
 		return res, err
 	}
-	if r.Vacuum && (res.Archived > 0 || pruned.Daydream+pruned.BudgetGrants+pruned.BudgetWindows+pruned.Alarms > 0) {
+	if r.Vacuum && (res.Archived > 0 || pruned.Daydream+pruned.BudgetGrants+pruned.BudgetWindows+pruned.Alarms+toolResults > 0) {
 		if _, err := s.st.DB().ExecContext(ctx, `VACUUM`); err != nil {
 			s.log.Warn("retention: vacuum failed", "err", err)
 		}
@@ -134,6 +141,7 @@ func (s *retentionScheduler) RunNow(ctx context.Context) (retention.Result, erro
 			"budget_grants":    pruned.BudgetGrants,
 			"budget_windows":   pruned.BudgetWindows,
 			"alarms":           pruned.Alarms,
+			"tool_results":     toolResults,
 		},
 	}); err != nil {
 		s.log.Warn("retention: audit", "err", err)

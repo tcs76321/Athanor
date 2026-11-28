@@ -59,6 +59,31 @@ func TestPruneAuxRemovesOnlyOldRows(t *testing.T) {
 	}
 }
 
+func TestPruneToolResults(t *testing.T) {
+	st := setup(t)
+	old := time.Now().UTC().AddDate(-2, 0, 0).Format("2006-01-02T15:04:05.000Z")
+	now := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+	if _, err := st.DB().Exec(`INSERT INTO tool_results (id,job_id,phase,tool,step_key,created_at) VALUES
+		('tr-old','j1','evaluating','run_tests','old','` + old + `'),
+		('tr-new','j2','evaluating','run_tests','new','` + now + `')`); err != nil {
+		t.Fatal(err)
+	}
+	n, err := PruneToolResults(context.Background(), st, time.Now().UTC().AddDate(-1, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("removed = %d, want 1", n)
+	}
+	var left int
+	if err := st.ReadDB().QueryRow(`SELECT COUNT(*) FROM tool_results`).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 1 {
+		t.Fatalf("remaining = %d, want 1", left)
+	}
+}
+
 func TestPruneArchivesByAge(t *testing.T) {
 	st := setup(t)
 	old := time.Now().UTC().AddDate(-2, 0, 0).Format("2006-01-02T15:04:05.000Z")

@@ -301,6 +301,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 	artifactStore := artifact.NewStore(st, filepath.Join(stateDir, "artifacts"))
 	projectRepo := project.NewRepo(st)
 	podLife := newPodLifecycle(podMgr, cfg, projectRepo, stateDir, cfg.JobPod.ScratchHostDir, gitClient{})
+	podLife.SetEvents(st)
 	podLife.SetModeProvider(func() operator.Mode { return opCtrl.Status().Mode })
 	// One LLM client shared by the engine and the MCE summarizer, so both
 	// talk to the same Ollama endpoint through the same connection pool.

@@ -118,6 +118,8 @@ func (d *Deps) verifyCandidate(ctx context.Context, j job.Job, p project.Project
 		"event": "substate_exited", "phase": string(llm.PhaseEvaluating),
 		"substate": "running_tests", "candidate": idx, "exit_code": exitCode,
 	})
+	d.recordToolResult(ctx, j, p, t, string(llm.PhaseEvaluating), "run_tests",
+		testCommand, idx, res, runErr)
 
 	// F4-T3: the linter runs only when the project declares one. An empty
 	// command asks the internal API for the closed-set default. A
@@ -138,19 +140,22 @@ func (d *Deps) verifyCandidate(ctx context.Context, j job.Job, p project.Project
 				"event": "lint_run_failed", "candidate": idx, "error": lerr.Error(),
 			})
 		}
+		d.recordToolResult(ctx, j, p, t, string(llm.PhaseEvaluating), "lint",
+			strings.Join(p.Execution.Linters, " "), idx, lres, lerr)
 	}
 	return d.verifierRegistry().Run(in), in, nil
 }
 
 // toolContext bounds a pod tool call (execute_code / run_tests / lint). The
-// cap is the smaller of 5 minutes and the evaluating phase's wall-time budget:
-// no legitimate single-module test takes longer, and a hanging command must be
-// cut quickly rather than eating the whole phase budget. The per-phase budget
-// was previously applied only to LLM calls, so a hanging command could stall a
-// job indefinitely. The returned cancel must be deferred by the caller.
+// cap is the smaller of execution.tool_wall_time (default 15m) and the
+// evaluating phase's wall-time budget. A hanging command is cut rather than
+// eating the whole phase, while a large repository suite is no longer limited
+// by the old hard 5m constant. The returned cancel must be deferred by the
+// caller.
 func (d *Deps) toolContext(parent context.Context) (context.Context, context.CancelFunc) {
-	budget := 5 * time.Minute
+	budget := 15 * time.Minute
 	if d.Cfg != nil {
+		budget = d.Cfg.Execution.ToolWallTimeValue()
 		if b, ok := d.Cfg.Execution.PhaseBudget(string(llm.PhaseEvaluating)); ok && b > 0 && b < budget {
 			budget = b
 		}

@@ -19,6 +19,21 @@ type PruneResult struct {
 	Archives      int
 }
 
+// PruneToolResults removes command evidence older than before. It is separate
+// from PruneAux so the events window (or a future dedicated window) owns the
+// policy; the evidence rows are not part of the job/artifact truth.
+func PruneToolResults(ctx context.Context, st *store.Store, before time.Time) (int64, error) {
+	if before.IsZero() {
+		return 0, nil
+	}
+	res, err := st.DB().ExecContext(ctx, `DELETE FROM tool_results WHERE created_at < ?`,
+		before.UTC().Format("2006-01-02T15:04:05.000Z"))
+	if err != nil {
+		return 0, fmt.Errorf("retention: pruning tool results: %w", err)
+	}
+	return res.RowsAffected()
+}
+
 // PruneAux removes old daydream logs, closed budget windows (and their grants),
 // and resolved alarms. It never touches jobs, artifacts, corrections, or
 // quarantine rows.
