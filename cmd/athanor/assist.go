@@ -18,6 +18,7 @@ type assistGenerator struct {
 	client   *llm.Client
 	selector *composition.Selector
 	fallback llm.Persona
+	budget   interactiveBudget
 }
 
 func (g *assistGenerator) Generate(ctx context.Context, system, user string) (string, error) {
@@ -62,6 +63,7 @@ func (g *assistGenerator) GenerateModel(ctx context.Context, system, user, reque
 		// JSON mode keeps the shape stable.
 		temperature = 0.5
 	}
+	started := time.Now()
 	resp, err := g.client.Chat(ctx, llm.Request{
 		Model: model,
 		Messages: []llm.Message{
@@ -77,6 +79,7 @@ func (g *assistGenerator) GenerateModel(ctx context.Context, system, user, reque
 	if err != nil {
 		return "", fmt.Errorf("refinement model (%s, %s): %w", model, family, err)
 	}
+	g.budget.record(ctx, "assist", "", model, resp, started)
 	slog.Debug("assist: model response", "model", model, "family", family,
 		"prompt_bytes", len(user), "response_bytes", len(resp.Content))
 	return resp.Content, nil

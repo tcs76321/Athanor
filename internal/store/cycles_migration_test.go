@@ -13,7 +13,7 @@ import (
 func TestCyclesMigrationBackfillsLegacyCycle(t *testing.T) {
 	s, _ := openTemp(t)
 	db := s.DB()
-	if err := Migrate(db, migrationsExcept(t, "0048", "0049", "0050", "0051", "0052", "0053", "0054", "0055", "0056", "0057", "0058"), ""); err != nil {
+	if err := Migrate(db, migrationsExcept(t, "0048", "0049", "0050", "0051", "0052", "0053", "0054", "0055", "0056", "0057", "0058", "0059"), ""); err != nil {
 		t.Fatalf("migrate to 47: %v", err)
 	}
 	if got := VersionOf(t, db); got != 47 {

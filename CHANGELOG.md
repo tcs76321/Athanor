@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Interactive inference accounting (2026-11-27)
+
+- **Assist, discovery, planning, and architect calls now count against the
+  horizon window.** Migration 0059 adds `budget_interactive_spend`;
+  `budget.Ledger.SpendInteractive` records kind/project/model/tokens/wall, and
+  `committedIn` includes it so background admission and `Status` see the same
+  total. The calls remain operator-initiated and are not blocked by the
+  background reserve. ADR-0152.
+
 ### CI browser smoke (2026-11-27)
 
 - **The first-use UI now has a browser-level smoke.** `e2e/` is a CI-only

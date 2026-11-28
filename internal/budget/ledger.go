@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/tcs76321/athanor/internal/ids"
 )
 
 // ErrNoWindow is returned when a grant has no matching window row.
@@ -137,6 +139,45 @@ func (l *Ledger) Reserve(ctx context.Context, w Window, s Settings, jobID string
 		Wall: grantWall, State: "reserved"}, true, nil
 }
 
+// SpendInteractive records one operator-initiated model call that is not a
+// job (field assist, discovery, planning, qualification). It draws from the
+// same window as jobs so background admission sees the spend. It is accounting,
+// not admission: the call is already allowed to use the interactive ceiling.
+func (l *Ledger) SpendInteractive(ctx context.Context, w Window, s Settings,
+	kind, projectID, model string, tokens int64, wall time.Duration) error {
+
+	if l == nil || l.db == nil || !s.Enabled() {
+		return nil
+	}
+	if tokens < 0 || wall < 0 {
+		return fmt.Errorf("budget: interactive spend must be non-negative")
+	}
+	if tokens == 0 && wall == 0 {
+		return nil
+	}
+	key := windowKey(w)
+	tx, err := l.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := ensureWindow(ctx, tx, key, w, s); err != nil {
+		return err
+	}
+	var project any
+	if projectID != "" {
+		project = projectID
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO budget_interactive_spend
+			(id, window_start, kind, project_id, model, tokens, wall_ns)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		ids.New(), key, kind, project, model, tokens, int64(wall)); err != nil {
+		return fmt.Errorf("budget: recording interactive spend: %w", err)
+	}
+	return tx.Commit()
+}
+
 // Spend records incremental usage against the job's live grant and returns the
 // remaining tokens (negative means the grant is overdrawn). Accounting must
 // never fail a phase, so callers log and continue on error.
@@ -264,10 +305,15 @@ type querier interface {
 
 func committedIn(ctx context.Context, q querier, key string) (int64, time.Duration, error) {
 	var tokens, wall int64
-	err := q.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(CASE WHEN state = 'reserved' THEN tokens ELSE tokens_spent END), 0),
-		        COALESCE(SUM(CASE WHEN state = 'reserved' THEN wall_ns ELSE wall_ns_spent END), 0)
-		   FROM budget_grants WHERE window_start = ?`, key).Scan(&tokens, &wall)
+	err := q.QueryRowContext(ctx, `
+		SELECT
+		  COALESCE((SELECT SUM(CASE WHEN state = 'reserved' THEN tokens ELSE tokens_spent END)
+		              FROM budget_grants WHERE window_start = ?), 0)
+		  + COALESCE((SELECT SUM(tokens) FROM budget_interactive_spend WHERE window_start = ?), 0),
+		  COALESCE((SELECT SUM(CASE WHEN state = 'reserved' THEN wall_ns ELSE wall_ns_spent END)
+		              FROM budget_grants WHERE window_start = ?), 0)
+		  + COALESCE((SELECT SUM(wall_ns) FROM budget_interactive_spend WHERE window_start = ?), 0)`,
+		key, key, key, key).Scan(&tokens, &wall)
 	return tokens, time.Duration(wall), err
 }
 

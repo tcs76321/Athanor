@@ -81,6 +81,59 @@ func testLedger(t *testing.T) *budget.Ledger {
 	return budget.New(st.DB())
 }
 
+func TestSpendInteractiveCountsAgainstTheWindow(t *testing.T) {
+	ctx := context.Background()
+	l := testLedger(t)
+	s := budget.Settings{
+		Window: 24 * time.Hour, WindowStart: "18:00",
+		Tokens: 1000, ReservePct: 40, BackgroundPct: 60, MaxGrant: 300,
+	}
+	w := budget.Window{Start: time.Date(2026, 10, 29, 18, 0, 0, 0, time.UTC), End: time.Date(2026, 10, 30, 18, 0, 0, 0, time.UTC)}
+
+	if err := l.SpendInteractive(ctx, w, s, "planning", "p1", "m1", 200, 0); err != nil {
+		t.Fatal(err)
+	}
+	st, err := l.Status(ctx, w, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.TokensCommitted != 200 || st.InteractiveLeft != 800 || st.BackgroundLeft != 400 {
+		t.Fatalf("after interactive: %+v", st)
+	}
+	// Background may only use its share minus the interactive spend.
+	if g, ok, err := l.Reserve(ctx, w, s, "job-bg1", budget.Background, 400, 0); err != nil || !ok || g.Tokens != 300 {
+		t.Fatalf("background reserve 1 = %+v ok=%v err=%v", g, ok, err)
+	}
+	if g, ok, err := l.Reserve(ctx, w, s, "job-bg2", budget.Background, 200, 0); err != nil || !ok || g.Tokens != 100 {
+		t.Fatalf("background reserve 2 = %+v ok=%v err=%v", g, ok, err)
+	}
+	if _, ok, err := l.Reserve(ctx, w, s, "job-bg3", budget.Background, 1, 0); err != nil || ok {
+		t.Fatalf("background reserve 3 = ok=%v err=%v, want refusal", ok, err)
+	}
+	if err := l.SpendInteractive(ctx, w, s, "assist", "", "m1", 700, 0); err != nil {
+		t.Fatal(err)
+	}
+	st, err = l.Status(ctx, w, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.TokensCommitted != 1300 || st.InteractiveLeft != 0 || st.BackgroundLeft != 0 {
+		t.Fatalf("over ceiling: %+v", st)
+	}
+}
+
+func TestSpendInteractiveDisabledIsNoop(t *testing.T) {
+	ctx := context.Background()
+	l := testLedger(t)
+	w := budget.Window{Start: time.Now().UTC()}
+	if err := l.SpendInteractive(ctx, w, budget.Settings{}, "planning", "", "", 100, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.SpendInteractive(ctx, w, budget.Settings{Window: time.Hour}, "planning", "", "", -1, 0); err != nil {
+		t.Fatalf("disabled ledger should ignore invalid negative spend: %v", err)
+	}
+}
+
 func TestReserveSettleRelease(t *testing.T) {
 	ctx := context.Background()
 	l := testLedger(t)

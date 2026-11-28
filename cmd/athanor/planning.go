@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/tcs76321/athanor/internal/composition"
 	"github.com/tcs76321/athanor/internal/config"
@@ -16,6 +17,7 @@ type planningGenerator struct {
 	client *llm.Client
 	cfg    *config.Config
 	pool   *composition.Pool
+	budget interactiveBudget
 }
 
 func (g *planningGenerator) Generate(ctx context.Context, req planning.Request) (string, error) {
@@ -47,6 +49,7 @@ func (g *planningGenerator) Generate(ctx context.Context, req planning.Request) 
 	})
 	var streamed int
 	var tail string
+	started := time.Now()
 	resp, err := g.client.Stream(ctx, llm.Request{
 		Model:         model,
 		Messages:      []llm.Message{{Role: "user", Content: prompt}},
@@ -70,6 +73,7 @@ func (g *planningGenerator) Generate(ctx context.Context, req planning.Request) 
 	if err != nil {
 		return "", fmt.Errorf("planning: model call: %w", err)
 	}
+	g.budget.record(ctx, "planning", "", model, resp, started)
 	req.Report(planning.ProgressEvent{
 		Phase: req.Phase, Stage: "response", Detail: "model response received",
 		Model: model, ContextTarget: contextTarget, ResponseBytes: len(resp.Content),

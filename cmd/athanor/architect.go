@@ -18,6 +18,7 @@ type architectGenerator struct {
 	client   *llm.Client
 	selector *composition.Selector
 	fallback llm.Persona
+	budget   interactiveBudget
 }
 
 func (g *architectGenerator) Complete(ctx context.Context, prompt string) (string, error) {
@@ -51,6 +52,7 @@ func (g *architectGenerator) Complete(ctx context.Context, prompt string) (strin
 	if contextTarget < 16384 {
 		contextTarget = 16384
 	}
+	started := time.Now()
 	resp, err := g.client.Chat(ctx, llm.Request{
 		Model: model,
 		Messages: []llm.Message{
@@ -66,6 +68,7 @@ func (g *architectGenerator) Complete(ctx context.Context, prompt string) (strin
 	if err != nil {
 		return "", fmt.Errorf("architect model (%s, %s): %w", model, family, err)
 	}
+	g.budget.record(ctx, "architect", "", model, resp, started)
 	slog.Debug("architect: model response", "model", model, "family", family,
 		"prompt_bytes", len(prompt), "response_bytes", len(resp.Content),
 		"has_json", strings.Contains(resp.Content, "{"))

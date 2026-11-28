@@ -388,12 +388,15 @@ func run(configPath, addr, stateDir string, container bool) error {
 	if assistFallback.Model == "" {
 		assistFallback, _ = registry.Persona(llm.RoleMain)
 	}
-	assistSvc := assist.New(&assistGenerator{client: llmClient, selector: modelSelector, fallback: assistFallback})
+	budgetLedger := budget.New(st.DB())
+	assistSvc := assist.New(&assistGenerator{client: llmClient, selector: modelSelector, fallback: assistFallback,
+		budget: interactiveBudget{ledger: budgetLedger, settings: cfg.BudgetSettings()}})
 	architectFallback, _ := registry.Persona(llm.RoleMain)
 	if architectFallback.Model == "" {
 		architectFallback, _ = registry.Persona(llm.RoleTall)
 	}
-	architectSvc := architect.New(&architectGenerator{client: llmClient, selector: modelSelector, fallback: architectFallback})
+	architectSvc := architect.New(&architectGenerator{client: llmClient, selector: modelSelector, fallback: architectFallback,
+		budget: interactiveBudget{ledger: budgetLedger, settings: cfg.BudgetSettings()}})
 	// Household mode gate: Stopped preempts phases and refuses new work.
 	eng.SetOperatorGate(opCtrl)
 	opCtrl.SetHooks(operator.Hooks{
@@ -479,7 +482,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 	eng.SetDependencies(dependencyOutputs{projects: projectRepo, artifacts: artifactStore})
 	// ADR-0091: horizon budget. The ledger is inert while
 	// budget.tokens_per_window and wall_time_per_window are both 0.
-	eng.SetBudgetLedger(budget.New(st.DB()))
+	eng.SetBudgetLedger(budgetLedger)
 	// M6-T11 (§13.4): promoting a strategy insight is HITL-gated.
 	hitlSvc.SetApprover(hitl.TypeStrategyInsight, insightActivator{repo: strategyRepo}.Approve)
 	srv := server.New(version)
@@ -576,11 +579,13 @@ func run(configPath, addr, stateDir string, container bool) error {
 		slog.Error("planning: marking stale runs interrupted", "err", err)
 	}
 	discoverySvc := discovery.NewService(
-		&discoveryGenerator{client: llmClient, cfg: cfg, pool: modelPool},
+		&discoveryGenerator{client: llmClient, cfg: cfg, pool: modelPool,
+			budget: interactiveBudget{ledger: budgetLedger, settings: cfg.BudgetSettings()}},
 		discovery.NewStore(st),
 	)
 	planningSvc := planning.NewService(
-		&planningGenerator{client: llmClient, cfg: cfg, pool: modelPool},
+		&planningGenerator{client: llmClient, cfg: cfg, pool: modelPool,
+			budget: interactiveBudget{ledger: budgetLedger, settings: cfg.BudgetSettings()}},
 		planningStore,
 	)
 	intakeSvc := intake.New(intake.Deps{

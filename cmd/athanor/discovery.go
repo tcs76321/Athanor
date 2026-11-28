@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/tcs76321/athanor/internal/composition"
 	"github.com/tcs76321/athanor/internal/config"
@@ -18,6 +19,7 @@ type discoveryGenerator struct {
 	client *llm.Client
 	cfg    *config.Config
 	pool   *composition.Pool
+	budget interactiveBudget
 }
 
 func (g *discoveryGenerator) Generate(ctx context.Context, req discovery.Request) (string, error) {
@@ -47,6 +49,7 @@ func (g *discoveryGenerator) Generate(ctx context.Context, req discovery.Request
 
 	var streamed int
 	var tail string
+	started := time.Now()
 	resp, err := g.client.Stream(ctx, llm.Request{
 		Model:         model,
 		Messages:      []llm.Message{{Role: "user", Content: prompt}},
@@ -74,6 +77,7 @@ func (g *discoveryGenerator) Generate(ctx context.Context, req discovery.Request
 	if err != nil {
 		return "", fmt.Errorf("discovery: model call: %w", err)
 	}
+	g.budget.record(ctx, "discovery", "", model, resp, started)
 	if strings.TrimSpace(resp.Content) == "" {
 		if resp.Thinking != "" {
 			return "", fmt.Errorf("discovery: model returned only hidden reasoning (%d chars); thinking is disabled for discovery", len(resp.Thinking))
