@@ -1,0 +1,81 @@
+# ADR 0157 — Capability recipes and the three-key gate
+
+**Status:** accepted · **Date:** 2026-11-28 · **Refs:** ADR-0079 (no plugin
+runtime), ADR-0156 (engine-routed chat); `internal/recipe`
+
+## Context
+
+Athanor's base pod is Python plus the basics. Every other technology — .NET for
+a Godot game, Node for a web project, a data stack, a media toolchain — must be
+addable without turning Athanor into a plugin platform. The operator should not
+have to edit a Dockerfile or trust a third-party "Godot plugin"; Athanor should
+be able to propose a new pod recipe, show the evidence, and let the user decide.
+
+Three trust problems meet here:
+
+1. **Supply chain.** A recipe runs install code and becomes an execution
+   environment. An unpinned base, a `curl | sh` line, or an unofficial mirror
+   defeats the container boundary before the first job.
+2. **Model overreach.** A local model can summarize documentation and notice
+   risks, but it cannot be the authority that approves code execution.
+3. **Consent drift.** A one-time install approval is not an update approval.
+   Capabilities must be re-consented when they change.
+
+## Decision
+
+1. **A recipe is a standard OCI image plus a typed manifest.** It carries no
+   Athanor code and cannot grant tools, network, credentials, or a plugin API.
+   The manifest names the base digest, official sources with hashes/signatures,
+   a closed install method, pinned packages, commands, checks, resources, and
+   capabilities.
+
+2. **The install method set is closed.** `apt`, `dnf`, `apk`, `pip`, `npm`,
+   `nuget`, `cargo`, and `tarball`. There is no `script` method, so `curl | sh`
+   cannot be expressed. A tarball must carry a `sha256:` digest. Brew is a
+   macOS host installer and is not a pod method.
+
+3. **The source policy is an official allowlist.** The default names vendor
+   sites and package registries; the match is on a label boundary, so
+   `evilpython.org` does not match `python.org`. A test-only `AllowAnyHTTPS`
+   escape hatch is explicit and must never be the production default.
+
+4. **The three-key gate.** A recipe becomes usable only when:
+   - the **engine** validates the manifest, source policy, pins, digest,
+     signature, SBOM, CVE/license results, and forge tests;
+   - the **model** provides a cited, structured review (`recommend`,
+     `caution`, `reject`) that binds to the evidence hash; it is advisory and
+     can never approve;
+   - the **user** records a consent for the build and a separate consent for
+     use, each bound to the evidence and review hashes.
+   A deterministic engine failure cannot be overridden; a model "reject" can be
+   overridden only with a recorded reason.
+
+5. **Build and use are separate consents.** Building runs install code in the
+   forge, so it is approved first. Use makes the built image available to
+   projects and requires an approved manifest (`ValidateApproved`: SBOM +
+   image digest) and the build consent. Updates repeat both gates; there is no
+   auto-update.
+
+6. **The manifest and consent types are pure.** `internal/recipe` has no store,
+   model, or filesystem dependency. The forge, evidence fetcher, consent
+   ledger, and UI are later wiring over these validators. This keeps the trust
+   rules testable without a container.
+
+7. **The base pod remains pre-approved.** Python plus the basics is the
+   installed default. Every additional technology is a recipe and a consent,
+   including "just add C#."
+
+## Consequences
+
+- Adding a technology is a governed event, not a config edit or a plugin
+  install.
+- The model can help find the official install method and flag risks, but a
+  hallucinated source fails the evidence fetch and a model verdict never
+  unlocks a recipe.
+- Recipes are versioned and revocable; a project pins a version and an update
+  is a new consent.
+- The forge, package proxy, SBOM/CVE tooling, and consent ledger are the next
+  implementation steps; this ADR fixes their contract.
+- The closed method set means a technology with no official package and no
+  signed tarball cannot be added until the operator chooses a vetted path. That
+  is the intended trade.

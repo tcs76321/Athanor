@@ -10,6 +10,17 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Capability recipe contract (2026-11-28)
+
+- **A recipe is a pinned OCI image plus a typed manifest, not a plugin.** The
+  new pure `internal/recipe` package defines the closed install-method set
+  (`apt`, `dnf`, `apk`, `pip`, `npm`, `nuget`, `cargo`, `tarball`; no
+  `script`/`curl | sh`), the official-source allowlist with label-boundary
+  matching, proposal/approved validation (SBOM + image digest), the cited
+  model review, and the two-stage consent model (build, then use). The
+  three-key rule is explicit: engine pass, model advice, user consent. Brew is
+  documented as a host installer, never a pod method. ADR-0157.
+
 ### Engine-routed chat (2026-11-28)
 
 - **Chat without model-executed actions.** `internal/chat` routes each message

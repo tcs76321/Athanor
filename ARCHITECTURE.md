@@ -1725,6 +1725,16 @@ Tools are constrained, audited, and available only to Job Pods and the Core orch
 > internal API are an **internal contract**, not an external plugin protocol.
 > Untrusted input is scanned and never executed; there is no supported extension
 > path. The historic skill object and rules below are retained for context only.
+>
+> **Capability recipes (ADR-0157).** The supported extension path is a recipe:
+> a pinned OCI image plus a typed manifest (base digest, official sources with
+> hashes/signatures, a closed install method, pinned packages, commands,
+> checks, resources). A recipe carries no Athanor code and cannot grant tools,
+> network, or credentials. It becomes usable only through the three-key gate:
+> the engine validates the manifest/source policy/pins/SBOM/tests, a local
+> model gives a cited advisory review, and the user records separate build and
+> use consents. The base pod (Python plus the basics) is the only pre-approved
+> capability set.
 
 Custom jobs and extensions are Python-first.
 
