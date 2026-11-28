@@ -9,10 +9,10 @@ import (
 // PromptInjectionHeuristic is the in-tree
 // `prompt-injection-heuristic` scanner. It is the cheap,
 // always-on, regex-based layer that catches obvious
-// prompt-injection patterns. The high-leverage scanner
-// (the security-persona classifier) lives behind the
-// Gateway (M4-T5) and is wired in there. The heuristic
-// is the long-prompt and inbox guardrail.
+// prompt-injection patterns. A semantic security-persona
+// classifier is not implemented; the heuristic plus the
+// optional YARA/ClamAV adapters are the current layers.
+// The heuristic is the long-prompt and inbox guardrail.
 //
 // # Design
 //

@@ -14,6 +14,7 @@ import (
 
 	"github.com/tcs76321/athanor/internal/alarms"
 	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/chat"
 	"github.com/tcs76321/athanor/internal/control"
 	"github.com/tcs76321/athanor/internal/corrections"
 	"github.com/tcs76321/athanor/internal/coverage"
@@ -154,6 +155,17 @@ type Alarms interface {
 	Resolve(ctx context.Context, id string) error
 }
 
+// Chat is the engine-routed conversation surface (ADR-0156). The model never
+// selects an operation; the service routes the message, gathers sources, and
+// only then asks the model for prose.
+type Chat interface {
+	Ask(ctx context.Context, in chat.AskInput) (chat.AskResult, error)
+	Conversations(ctx context.Context, scope chat.Scope, projectID string, limit int) ([]chat.Conversation, error)
+	Conversation(ctx context.Context, id string) (chat.Conversation, []chat.Message, error)
+	Sources(ctx context.Context, messageID string) ([]chat.Source, error)
+	Citations(ctx context.Context, messageID string) ([]chat.Citation, error)
+}
+
 // IndexSummary is an indexing pass's counters, also the route's JSON body.
 type IndexSummary struct {
 	Discovered int `json:"discovered"`
@@ -187,6 +199,7 @@ type API struct {
 	strategy    Strategy
 	promoter    StrategyPromoter
 	alarms      Alarms
+	chat        Chat
 	// intake is the guided project-intake service. It is optional so the
 	// existing direct API surface keeps working without a UI wiring.
 	intake *intake.Service
@@ -285,6 +298,10 @@ func (a *API) SetStrategyAutoActivate(enabled bool, opts strategy.AutoActivateOp
 // on the alarm routes.
 func (a *API) SetAlarms(s Alarms) { a.alarms = s }
 
+// SetChat wires the engine-routed conversation surface (ADR-0156). A daemon
+// without one answers 503 on the chat routes.
+func (a *API) SetChat(s Chat) { a.chat = s }
+
 // SetIntake wires the guided project-intake service. A daemon without one
 // keeps the direct create-and-submit surface and answers 503 on intake routes.
 func (a *API) SetIntake(s *intake.Service) { a.intake = s }
@@ -348,6 +365,11 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /metrics", a.handleMetrics)
 	// ADR-0150: the arm/experiment ledger.
 	mux.HandleFunc("GET /experiments", a.handleExperiments)
+	// ADR-0156: engine-routed chat. The model never selects an operation;
+	// these routes only expose the engine's routing and sourced reply.
+	mux.HandleFunc("POST /chat/messages", a.handleChatMessage)
+	mux.HandleFunc("GET /chat/conversations", a.handleChatConversations)
+	mux.HandleFunc("GET /chat/conversations/{id}", a.handleChatConversation)
 }
 
 // writeJSON is the single response writer: always JSON, always UTF-8.

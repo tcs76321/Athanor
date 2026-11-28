@@ -237,6 +237,12 @@ demo. A claim without a proof is either removed or marked as a target.
 | A source row is a validated URL or safe local path; a project grant counts as allowed | ADR-0147 | `internal/project/source.go`; `internal/intake/sources.go`; source tests; `sourceStatuses` grant path | proven |
 | Auto refinement shows the resolved editing model | ADR-0147 | `internal/composition/pool.go.AutoAssistChoice`; `GET /ui/assist/models`; app.js auto label | proven |
 
+| Chat is engine-routed and the model has no action surface | ADR-0156 | `internal/gate/gate_chat_test.go`; `TestRouteMessage`; `llm.Request` reflection test | proven |
+| Chat answers cite only engine-supplied sources | ADR-0156 | `chat.extractCitations`; `TestAskProjectAnswerPersistsCitationAndSources`; `chat_citations` uniqueness | proven |
+| Chat scopes cannot cross | ADR-0156 | `ValidateScope`; `TestAskRejectsCrossScopeConversation` | proven |
+| Chat file reads use the airlock path library and reject traversal | ADR-0156 | `chat.readProjectFile`; `TestAskReadFileAndTraversalRejected` | proven |
+| Chat turns are durable before the model call | ADR-0156 | migration 0062; `TestAskProjectAnswerPersistsCitationAndSources`; `AppendMessage` user-first order | proven |
+
 ## Rule
 
 When a code or behavior change falsifies a row, update the row in the same

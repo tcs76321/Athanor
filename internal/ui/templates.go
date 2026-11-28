@@ -33,6 +33,7 @@ func document(body string) string {
     </a>
     <nav aria-label="Work">
       <a href="/ui"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9h13v-9"/></svg>Dashboard</a>
+      <a href="/ui/chat"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v11H8l-4 3z"/></svg>Chat</a>
       <a href="/ui/notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v12H7l-3 3z"/></svg>Inbox <span class="badge" id="alert-count" hidden></span></a>
       <a href="/ui/projects"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>Projects</a>
       <a href="/ui/artifacts"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v5h4"/></svg>Library</a>
@@ -162,6 +163,71 @@ const reviewsBody = `
 </tr>{{end}}
 </tbody></table>
 {{else}}<div class="empty">No reviews recorded yet.</div>{{end}}
+`
+
+const chatUnavailableBody = `
+<h1>Chat</h1>
+<div class="empty">Chat is not wired on this daemon. Configure a model and restart the Core.</div>
+`
+
+const chatBody = `
+<h1>Chat{{if .ProjectChat}} — {{.Project.Name}}{{end}}</h1>
+<p class="sub">
+  {{if .ProjectChat}}Project-scoped conversation. The engine routes each message and retrieves the evidence; the model writes the answer.
+  {{else}}Global read-only conversation across every project. The engine routes each message and retrieves the evidence; the model writes the answer.{{end}}
+  The model cannot act.
+</p>
+{{if .ActionError}}<div class="banner bad">{{.ActionError}}</div>{{end}}
+<div class="chat-layout">
+  <section class="chat-thread" aria-label="Conversation">
+    {{if .Conversation.ID}}
+      <div class="muted">Thread: {{.Conversation.Title}} · {{.Conversation.CreatedAt | when}}</div>
+    {{end}}
+    {{if .Messages}}
+      {{range .Messages}}
+        <article class="chat-message {{.Role}}">
+          <div class="chat-role">{{if eq .Role "assistant"}}Athanor{{else}}{{.Role}}{{end}}{{if .Intent}} <span class="muted">· {{.Intent}}</span>{{end}}</div>
+          <div class="prose">{{markdown .Content}}</div>
+          {{if .Sources}}
+          <details class="chat-sources">
+            <summary>{{len .Sources}} source{{if ne (len .Sources) 1}}s{{end}}</summary>
+            <ul>
+              {{range .Sources}}<li><span class="pill">{{.Kind}}</span> <span class="mono">{{.SourceID}}</span> {{.Label}}{{if .Ref}} <span class="muted">· {{.Ref}}</span>{{end}}</li>{{end}}
+            </ul>
+          </details>
+          {{end}}
+        </article>
+      {{end}}
+    {{else}}
+      <div class="empty">
+        Ask about {{if .ProjectChat}}this project{{else}}your projects, runs, and artifacts{{end}}.
+        Try “What is this project trying to do?” or “What is the status?”
+      </div>
+    {{end}}
+    <form class="chat-composer" method="post" action="{{if .ProjectChat}}/ui/projects/{{.Project.ID}}/chat{{else}}/ui/chat{{end}}">
+      <input type="hidden" name="conversation_id" value="{{.Conversation.ID}}">
+      <label for="chat-message" class="muted">Message</label>
+      <textarea id="chat-message" name="message" rows="3" placeholder="{{if .ProjectChat}}Ask about this project, or use /read, /search, /status, /jobs, /artifact…{{else}}Ask across projects, or use /status, /jobs, /job, /artifact…{{end}}" required></textarea>
+      <div class="actions">
+        <button type="submit" class="primary">Send</button>
+        {{if .ProjectChat}}<a class="btn secondary small" href="/ui/projects/{{.Project.ID}}">Back to project</a>{{end}}
+      </div>
+    </form>
+  </section>
+  <aside class="chat-side" aria-label="Chat context">
+    <h2>Help</h2>
+    <div class="prose">{{markdown .Help}}</div>
+    <h2>Threads</h2>
+    {{if .Threads}}
+      <ul class="chat-threads">
+      {{range .Threads}}
+        <li><a href="{{if $.ProjectChat}}/ui/projects/{{$.Project.ID}}/chat{{else}}/ui/chat{{end}}?conversation={{.ID}}">{{if .Title}}{{.Title}}{{else}}Untitled{{end}}</a>
+        <span class="muted">{{.UpdatedAt | when}}</span></li>
+      {{end}}
+      </ul>
+    {{else}}<div class="muted">No threads yet.</div>{{end}}
+  </aside>
+</div>
 `
 
 const notificationsBody = `
@@ -459,7 +525,8 @@ const projectBody = `
 <h1>{{.Project.Name}} <span class="pill">{{join .Project.Capabilities}}</span></h1>
 <p class="sub">{{.Project.Goal}}</p>
 <div class="actions">
-  <a class="btn primary" href="/ui/projects/{{.Project.ID}}/workbench">Workbench</a>
+  <a class="btn primary" href="/ui/projects/{{.Project.ID}}/chat">Chat</a>
+  <a class="btn secondary" href="/ui/projects/{{.Project.ID}}/workbench">Workbench</a>
   <a class="btn secondary" href="/ui/projects/{{.Project.ID}}/canvas">Canvas</a>
   <a class="btn secondary" href="/ui/projects/{{.Project.ID}}/cycles/new">New cycle</a>
   <a class="btn" href="/ui/projects/{{.Project.ID}}/onboarding">Onboarding / explore</a>

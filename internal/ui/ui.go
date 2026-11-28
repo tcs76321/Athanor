@@ -20,6 +20,7 @@ import (
 	"github.com/tcs76321/athanor/internal/architect"
 	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/assist"
+	"github.com/tcs76321/athanor/internal/chat"
 	"github.com/tcs76321/athanor/internal/composition"
 	"github.com/tcs76321/athanor/internal/config"
 	"github.com/tcs76321/athanor/internal/corrections"
@@ -113,6 +114,16 @@ type Pusher interface {
 	RequestPush(ctx context.Context, projectID, remote string) (hitl.Request, error)
 }
 
+// Chat is the engine-routed conversation surface (ADR-0156). It is an
+// interface so tests can drive the page without a model.
+type Chat interface {
+	Ask(ctx context.Context, in chat.AskInput) (chat.AskResult, error)
+	Conversations(ctx context.Context, scope chat.Scope, projectID string, limit int) ([]chat.Conversation, error)
+	Conversation(ctx context.Context, id string) (chat.Conversation, []chat.Message, error)
+	Sources(ctx context.Context, messageID string) ([]chat.Source, error)
+	Citations(ctx context.Context, messageID string) ([]chat.Citation, error)
+}
+
 // uiPreindexer adapts the UI's error-only pre-index seam to firstuse's
 // counter-returning one. The UI does not render the counters; the service still
 // audits them.
@@ -186,6 +197,9 @@ type Deps struct {
 	Alarms AlarmResolver
 	// Pusher files a HITL request for a git push. nil hides the push control.
 	Pusher Pusher
+	// Chat is the engine-routed conversation surface (ADR-0156). nil hides the
+	// chat routes.
+	Chat Chat
 	// DefaultTTL is applied to defer decisions made without an explicit
 	// duration.
 	DefaultTTL time.Duration

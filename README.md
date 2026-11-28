@@ -168,6 +168,13 @@ Then watch it work in real time from the Watch View, or queue it and check the M
   apply-to-config option and a restart notice), pulls missing models only with
   explicit consent, runs the optional qualification, and hands the operator to
   their first project. The supported runtime remains the Core Pod.
+- **Engine-routed chat (ADR-0156).** `/ui/chat` and each project's Chat tab
+  provide a conversational surface without giving the model tools. A
+  deterministic router chooses a closed read intent, the engine gathers
+  numbered sources (project records, job events, artifacts, repository files,
+  bounded search), and the model writes prose with `[S#]` citations. The
+  model never selects an operation; the first slice is read-only, and
+  mutating/web actions remain behind confirmation and HITL gates.
 - **One intent, two decisions (ADR-0132).** A project is created from one
   required field, the goal; name, repository, limits, and sources are optional
   context on the same record. Athanor infers a **direct** path (one plan) or an

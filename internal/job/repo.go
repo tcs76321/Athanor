@@ -134,6 +134,34 @@ func (r *Repository) ByTask(ctx context.Context, taskID string) ([]Job, error) {
 	return out, rows.Err()
 }
 
+// ByProject returns a project's jobs, most recently updated first. limit <= 0
+// means no limit. It is the chat read path's job ledger (ADR-0156); the
+// project page iterates tasks and calls ByTask, which is the wrong shape for
+// a project-wide question.
+func (r *Repository) ByProject(ctx context.Context, projectID string, limit int) ([]Job, error) {
+	q := jobSelect + ` WHERE project_id = ? ORDER BY updated_at DESC, id ASC`
+	var args []any
+	args = append(args, projectID)
+	if limit > 0 {
+		q += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := r.store.ReadDB().QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("listing project jobs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Job
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
 // Terminal returns up to limit terminal jobs (completed/failed/cancelled),
 // most recently updated first. It is the M5-T6 daydream memory-consolidation
 // source's enumeration: a terminal job's event log is episodic memory (§10.2).

@@ -1,0 +1,80 @@
+# ADR 0156 — Engine-routed chat, never model-executed actions
+
+**Status:** accepted · **Date:** 2026-11-28 · **Refs:** ADR-0080
+(engine-executed tools), ADR-0113 (read-only observation), ADR-0137
+(untrusted content), ADR-0152 (interactive budget); `internal/chat`,
+`internal/ui/chat.go`, `migrations/0062_chat.sql`
+
+## Context
+
+Athanor is project-first, not chat-first, but operators still need a
+conversational surface for the daily loop: ask what a project is doing, why a
+job failed, what an artifact says, and what the repository contains. The
+obvious implementation — give the model a tool schema and let it call
+`read_file`, `search`, `fetch`, and `start_job` — would erase the property that
+makes the engine trustworthy: **the model cannot act**. ADR-0080 established
+engine-executed tools for jobs; chat needs the same boundary, not an exception.
+
+A second problem is local-model reliability. Structured action envelopes and
+function-calling are the least reliable output shape on small local models; a
+malformed envelope can block a conversation or, worse, be repaired into an
+unintended action. Chat should not depend on the model producing a control
+protocol.
+
+## Decision
+
+1. **Chat is engine-routed.** A deterministic router maps the message (or an
+   explicit slash command) to one closed intent. The model never receives a
+   tool schema, never emits tool calls, and never chooses an operation. A gate
+   test proves `internal/chat` imports no execution surface and that
+   `llm.Request` has no tool/function field.
+
+2. **The engine gathers the evidence before the model writes.** Each intent has
+   a fixed read plan: project/task/artifact/job records, job events,
+   repository-relative file reads through the airlock path library, or a
+   bounded repository search. The sources are numbered `S1…Sn` and rendered as
+   data, not instructions. The model cites them as `[S1]`; the engine stores
+   only citations that resolve to its own source list.
+
+3. **Scopes are explicit.** `global` reads across projects and cannot write;
+   `workshop` is the reserved limited-write global surface (project creation,
+   recipe proposals — later milestones); `project` is bound to exactly one
+   project. A conversation cannot change scope or project after creation. The
+   first slice is deliberately read-only: mutating intents return an honest
+   "not available" answer instead of guessing.
+
+4. **The model is optional.** Help, a failed read/search, an empty result, and
+   an unavailable action are engine-only replies. A model failure leaves the
+   user message durable and returns an error; it never fabricates an answer.
+
+5. **The turn is durable.** Migration 0062 adds `conversations`,
+   `chat_messages`, `chat_sources`, and `chat_citations`. The user message is
+   appended before the model call, sources/citations are stored with the
+   assistant message, and timestamps use a fixed-width layout so text ordering
+   is chronological.
+
+6. **Surfaces share one service.** The UI uses `internal/chat` directly; the
+   CLI uses `POST /chat/messages`; both get the same route, evidence, and
+   citation behavior. `GET /chat/conversations` and
+   `GET /chat/conversations/{id}` are read-only.
+
+7. **Commands are explicit.** `/status`, `/jobs`, `/job <id>`,
+   `/artifact <id>`, `/help`, and project-only `/read <path>` and
+   `/search <text>` are the first slice. `/plan`, `/run`, `/review`, `/recipe`,
+   `/approve`, and `/fetch` are recognized and answered honestly as unavailable
+   until their confirmation/HITL paths land.
+
+## Consequences
+
+- Chat cannot autonomously browse, read arbitrary files, run jobs, or change a
+  project. The operator drives action with a command or a later confirmation
+  card; the model only explains and summarizes.
+- The model cannot be prompt-injected into an action from a source document,
+  because source text is data and no action protocol exists.
+- Chat works on local models that cannot produce reliable JSON or function
+  calls: the only model output is prose with source markers.
+- The first slice is less capable than a tool-calling agent by design. The
+  next milestones add mutating intents only behind the engine's confirmation
+  and HITL gate, and web access only through the gateway/browser ladder.
+- Every answer is auditable: the route, sources, model, tokens, and validated
+  citations are persisted.

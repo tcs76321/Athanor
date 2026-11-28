@@ -107,6 +107,8 @@ func main() {
 		err = runBackup(args[1:])
 	case "restore":
 		err = runRestore(args[1:])
+	case "chat":
+		err = runChat(args[1:])
 	case "digest":
 		err = runDigest(args[1:])
 	case "metrics":
@@ -169,6 +171,7 @@ commands:
   alarms             list active alarms [-resolve <id>] (§22.3)
   backup             write a database snapshot [-state-dir state] [-keep N]
   restore            restore a snapshot -from <file> -force (daemon stopped)
+  chat               ask the engine-routed chat [-project <id>] [-conversation <id>] -message "..." (ADR-0156)
   digest             print the Morning Digest [-hours 12] (§27.2)
   metrics            print cost and quality telemetry [-hours 24] (ADR-0149)
   experiments        print the arm/experiment ledger [-limit 50] (ADR-0150)

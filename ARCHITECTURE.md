@@ -1386,9 +1386,14 @@ All files entering or leaving agent-managed workspaces pass through the Scanner.
 The Scanner inspects: uploaded documents (inbox), retrieved web content (from Gateway), user-imported prompts, skill manifests, plugin metadata.
 
 **Detection methods:**
-- Heuristic rules (known injection patterns).
-- Small security-model classification (`security` persona, temp 0.0).
+- Heuristic rules (known injection patterns) — the always-on layer.
+- Optional YARA and ClamAV adapters when their binaries are installed.
 - Quarantine on uncertainty.
+
+> **Implementation status.** The semantic security-persona classifier is a
+> planned layer, not a shipped one. The current scanner set is the regex
+> heuristic plus the optional YARA/ClamAV adapters; the gateway's Reader Mode
+> and the inbox both run it. Do not describe the classifier as active.
 
 ### 21.5 Internet Gated Reader (Network Gateway)
 
@@ -1769,6 +1774,8 @@ Skills return structured results:
 ## 27. User Experience
 
 ### 27.1 Primary Views
+
+**Chat:** An engine-routed conversation surface ([ADR-0156](docs/adr/0156-engine-routed-chat.md)). Global read and project scopes; a deterministic router selects a closed intent, the engine gathers numbered sources, and the model writes prose with `[S#]` citations. The model never receives a tool schema or chooses an operation. The first slice is read-only (`/status`, `/jobs`, `/job`, `/artifact`, project `/read` and `/search`); mutating intents and web access arrive only behind confirmation/HITL gates.
 
 **Dashboard:** Active jobs (with phase indicator), pending HITL approvals, failed jobs, recently completed artifacts, resource usage (RAM/VRAM/CPU), token usage (by persona/project), power state, active alarms, Daydreaming status.
 

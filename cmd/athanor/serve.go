@@ -24,6 +24,7 @@ import (
 	"github.com/tcs76321/athanor/internal/assist"
 	"github.com/tcs76321/athanor/internal/backup"
 	"github.com/tcs76321/athanor/internal/budget"
+	"github.com/tcs76321/athanor/internal/chat"
 	"github.com/tcs76321/athanor/internal/composition"
 	"github.com/tcs76321/athanor/internal/config"
 	"github.com/tcs76321/athanor/internal/control"
@@ -392,6 +393,18 @@ func run(configPath, addr, stateDir string, container bool) error {
 	budgetLedger := budget.New(st.DB())
 	assistSvc := assist.New(&assistGenerator{client: llmClient, selector: modelSelector, fallback: assistFallback,
 		budget: interactiveBudget{ledger: budgetLedger, settings: cfg.BudgetSettings()}})
+	// ADR-0156: engine-routed chat. The generator is a plain text generator;
+	// the chat service owns routing, evidence, citations, and persistence.
+	chatFallback, _ := registry.Persona(llm.RoleMain)
+	if chatFallback.Model == "" {
+		chatFallback, _ = registry.Persona(llm.RoleTall)
+	}
+	chatSvc := chat.New(chat.Deps{
+		Repo: chat.NewRepo(st), Store: st, Projects: projectRepo,
+		Jobs: job.NewRepository(st), Artifacts: artifactStore,
+		Generator: &chatGenerator{client: llmClient, selector: modelSelector, fallback: chatFallback,
+			budget: interactiveBudget{ledger: budgetLedger, settings: cfg.BudgetSettings()}},
+	})
 	architectFallback, _ := registry.Persona(llm.RoleMain)
 	if architectFallback.Model == "" {
 		architectFallback, _ = registry.Persona(llm.RoleTall)
@@ -566,6 +579,8 @@ func run(configPath, addr, stateDir string, container bool) error {
 	})
 	// M7-T3 (§22.3): the alarm queue (GET /alarms).
 	externalAPI.SetAlarms(alarmSvc)
+	// ADR-0156: the read-only engine-routed chat surface.
+	externalAPI.SetChat(chatSvc)
 	// M6-T8 (ADR-0039): the local web UI. Its hub is the engine's token sink.
 	runtimeLabel := "Core Pod"
 	if !(&osProbes{}).InContainer() {
@@ -623,6 +638,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		TaskResetter: sched,
 		Alarms:       alarmSvc,
 		Pusher:       gitPusher{projects: projectRepo, hitl: hitlRepo, artifacts: artifactStore},
+		Chat:         chatSvc,
 		ConfigPath:   configPath,
 		Restart: func() {
 			select {

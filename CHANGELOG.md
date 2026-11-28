@@ -10,6 +10,19 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Engine-routed chat (2026-11-28)
+
+- **Chat without model-executed actions.** `internal/chat` routes each message
+  through a deterministic, closed intent table, gathers numbered sources
+  (project/task/artifact/job records, job events, repository files and a
+  bounded search), and only then asks the model for prose. The model has no
+  tool schema, no function calls, and no action envelope; it cites the
+  engine's sources as `[S1]`. Global and project scopes are explicit; the
+  first slice is read-only. Migration 0062 adds conversations/messages/
+  sources/citations; `GET/POST /chat/*`, `/ui/chat`,
+  `/ui/projects/{id}/chat`, and `athanor chat` share the service. A gate test
+  proves the chat layer imports no execution surface. ADR-0156.
+
 ### Pod evidence retention and honest tool limits (2026-11-27)
 
 - **A deleted pod no longer takes its test/lint evidence with it.**

@@ -1,0 +1,264 @@
+package chat
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/job"
+	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/store"
+	"github.com/tcs76321/athanor/migrations"
+)
+
+func TestRouteMessage(t *testing.T) {
+	tests := []struct {
+		name       string
+		scope      Scope
+		hasProject bool
+		msg        string
+		want       Intent
+	}{
+		{"help", ScopeGlobal, false, "/help", IntentHelp},
+		{"status", ScopeGlobal, false, "What's the status?", IntentStatus},
+		{"jobs", ScopeProject, true, "/jobs", IntentJobs},
+		{"read", ScopeProject, true, "/read internal/store/store.go", IntentReadFile},
+		{"read global", ScopeGlobal, false, "/read internal/store/store.go", IntentHelp},
+		{"search", ScopeProject, true, "/search BeginTx", IntentSearch},
+		{"job", ScopeGlobal, false, "/job abc", IntentJob},
+		{"artifact", ScopeProject, true, "/artifact art-1", IntentArtifact},
+		{"not enabled", ScopeProject, true, "/run tests", IntentNotEnabled},
+		{"natural read", ScopeProject, true, "read internal/chat/route.go", IntentReadFile},
+		{"explain failure", ScopeProject, true, "Why did the build fail?", IntentExplainFailure},
+		{"answer", ScopeProject, true, "What is this project trying to do?", IntentAnswer},
+		{"unknown command", ScopeGlobal, false, "/wat", IntentHelp},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := RouteMessage(tc.scope, tc.hasProject, tc.msg)
+			if got.Intent != tc.want {
+				t.Fatalf("intent = %q, want %q (route %+v)", got.Intent, tc.want, got)
+			}
+		})
+	}
+}
+
+func TestValidateScope(t *testing.T) {
+	if err := ValidateScope(ScopeProject, ""); err == nil {
+		t.Fatal("project scope without a project should fail")
+	}
+	if err := ValidateScope(ScopeGlobal, "p1"); err == nil {
+		t.Fatal("global scope with a project should fail")
+	}
+	if err := ValidateScope(ScopeGlobal, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type fakeGenerator struct {
+	calls int
+	reply string
+	err   error
+}
+
+func (f *fakeGenerator) Generate(ctx context.Context, system, user string) (Generation, error) {
+	f.calls++
+	if f.err != nil {
+		return Generation{}, f.err
+	}
+	return Generation{Content: f.reply, Model: "fake", PromptTokens: 10, CompletionTokens: 5}, nil
+}
+
+type fixture struct {
+	svc      *Service
+	repo     *Repo
+	projects *project.Repo
+	jobs     *job.Repository
+	arts     *artifact.Store
+	project  project.Project
+	job      job.Job
+	artifact artifact.Artifact
+	gen      *fakeGenerator
+}
+
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	dir := t.TempDir()
+	s, err := store.Open(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	if err := store.Migrate(s.DB(), migrations.FS, ""); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	projects := project.NewRepo(s)
+	repoRoot := filepath.Join(dir, "repo")
+	if err := os.MkdirAll(repoRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoRoot, "README.md"), []byte("# demo\n\nThe goal is to build a small REST endpoint.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p, task, err := projects.CreateInferred(ctx, "demo", "Build a small REST endpoint with tests.", repoRoot, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs := job.NewRepository(s)
+	j, err := jobs.Create(ctx, task.ID, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arts := artifact.NewStore(s, filepath.Join(dir, "artifacts"))
+	a, err := arts.CreateDraft(ctx, p.ID, artifact.KindDocument, []byte("A draft report about the endpoint."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gen := &fakeGenerator{reply: "The project aims to build a small REST endpoint [S1]. The artifact says it is a draft [S2]."}
+	repo := NewRepo(s)
+	svc := New(Deps{Repo: repo, Store: s, Projects: projects, Jobs: jobs, Artifacts: arts, Generator: gen})
+	return &fixture{svc: svc, repo: repo, projects: projects, jobs: jobs, arts: arts, project: p, job: j, artifact: a, gen: gen}
+}
+
+func TestAskProjectAnswerPersistsCitationAndSources(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID,
+		Message: "What is this project trying to do?",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Intent != IntentAnswer {
+		t.Fatalf("intent = %q", res.Intent)
+	}
+	if res.EngineOnly {
+		t.Fatal("expected a model answer")
+	}
+	if res.Conversation.Scope != ScopeProject || res.Conversation.ProjectID != f.project.ID {
+		t.Fatalf("conversation = %+v", res.Conversation)
+	}
+	if len(res.Sources) == 0 {
+		t.Fatal("expected sources")
+	}
+	if len(res.Citations) == 0 {
+		t.Fatal("expected validated citations")
+	}
+	msgs, err := f.repo.Messages(context.Background(), res.Conversation.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 2 || msgs[0].Role != "user" || msgs[1].Role != "assistant" {
+		t.Fatalf("messages = %+v", msgs)
+	}
+	srcs, err := f.repo.SourcesForMessage(context.Background(), res.Assistant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(srcs) == 0 {
+		t.Fatal("expected persisted sources")
+	}
+	cites, err := f.repo.CitationsForMessage(context.Background(), res.Assistant.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cites) == 0 {
+		t.Fatal("expected persisted citations")
+	}
+}
+
+func TestAskReadFileAndTraversalRejected(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/read README.md",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.EngineOnly {
+		t.Fatalf("expected model answer, got engine-only: %s", res.Assistant.Content)
+	}
+	found := false
+	for _, s := range res.Sources {
+		if s.Kind == "file" && strings.Contains(s.Content, "small REST endpoint") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("file source missing: %+v", res.Sources)
+	}
+
+	res, err = f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/read ../etc/passwd",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly {
+		t.Fatal("traversal must be an engine-only refusal")
+	}
+	if !strings.Contains(res.Assistant.Content, "could not read") {
+		t.Fatalf("refusal = %q", res.Assistant.Content)
+	}
+	if f.gen.calls != 1 { // only the successful read reached the model
+		t.Fatalf("generator calls = %d, want 1", f.gen.calls)
+	}
+}
+
+func TestAskHelpNeverCallsModel(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/help"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || f.gen.calls != 0 {
+		t.Fatalf("help: engineOnly=%v calls=%d", res.EngineOnly, f.gen.calls)
+	}
+	if !strings.Contains(res.Assistant.Content, "/status") {
+		t.Fatalf("help = %q", res.Assistant.Content)
+	}
+}
+
+func TestAskNotEnabledIsHonest(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/run tests",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly {
+		t.Fatal("unavailable action must not call the model")
+	}
+	if !strings.Contains(res.Assistant.Content, "not available") {
+		t.Fatalf("reply = %q", res.Assistant.Content)
+	}
+}
+
+func TestAskRejectsCrossScopeConversation(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/status",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeGlobal, ConversationID: res.Conversation.ID, Message: "hello",
+	})
+	if err == nil {
+		t.Fatal("expected a scope mismatch")
+	}
+}
+
+func TestExtractCitations(t *testing.T) {
+	srcs := []Source{{SourceID: "S1", Kind: "project", Ref: "p1", Label: "Project"}, {SourceID: "S2", Kind: "job", Ref: "j1", Label: "Job"}}
+	got := extractCitations("a [S1] b [S2] [S1] [S9]", srcs)
+	if len(got) != 2 || got[0].SourceID != "S1" || got[1].SourceID != "S2" {
+		t.Fatalf("citations = %+v", got)
+	}
+}

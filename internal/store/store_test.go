@@ -45,8 +45,8 @@ func TestMigrateAppliesEmbeddedSchema(t *testing.T) {
 	if err := Migrate(db, migrations.FS, t.TempDir()); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	if got := s.Version(); got != 61 {
-		t.Fatalf("version = %d, want 61", got)
+	if got := s.Version(); got != 62 {
+		t.Fatalf("version = %d, want 62", got)
 	}
 
 	wantTables := []string{
@@ -64,6 +64,7 @@ func TestMigrateAppliesEmbeddedSchema(t *testing.T) {
 		"budget_interactive_spend",
 		"job_steps",
 		"tool_results",
+		"conversations", "chat_messages", "chat_sources", "chat_citations",
 	}
 	for _, tbl := range wantTables {
 		var n int

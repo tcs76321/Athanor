@@ -1287,6 +1287,49 @@ details[open] summary { margin-bottom: var(--space-2); }
 .refine-questions ul { margin: 6px 0; padding-left: 20px; }
 .refine-questions li { margin: 4px 0; }
 
+/* Engine-routed chat (ADR-0156). */
+.chat-layout {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  align-items: start;
+}
+.chat-thread { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.chat-message {
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: var(--space-3) var(--space-4);
+}
+.chat-message.user { background: var(--panel-2); border-color: var(--border-strong); }
+.chat-role {
+  font-size: var(--step--1);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.chat-message.assistant .chat-role { color: var(--accent); }
+.chat-sources { margin-top: var(--space-3); font-size: var(--step--1); }
+.chat-sources summary { cursor: pointer; color: var(--muted); }
+.chat-sources ul { margin: 8px 0 0; padding-left: 18px; }
+.chat-sources li { margin: 4px 0; }
+.chat-composer { margin-top: var(--space-2); display: flex; flex-direction: column; gap: 6px; }
+.chat-composer textarea { width: 100%; resize: vertical; }
+.chat-side {
+  border-left: var(--line);
+  padding-left: var(--space-4);
+  min-width: 0;
+}
+.chat-side h2 { font-size: var(--step-0); margin: var(--space-3) 0 var(--space-2); }
+.chat-threads { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.chat-threads li { display: flex; flex-direction: column; gap: 2px; }
+.chat-threads a { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .chat-layout { grid-template-columns: 1fr; }
+  .chat-side { border-left: 0; border-top: var(--line); padding-left: 0; padding-top: var(--space-3); }
+}
+
 @media (max-width: 720px) {
   .refine-bar { position: static; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
   .refine-wrap textarea,
