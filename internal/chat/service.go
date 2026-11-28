@@ -36,6 +36,25 @@ type Generator interface {
 	Generate(ctx context.Context, system, user string) (Generation, error)
 }
 
+// Fetched is one gateway-scoped web extraction. The chat service never opens a
+// socket itself: the production adapter wraps the §21.5 Client + Reader.
+type Fetched struct {
+	URL       string
+	FinalURL  string
+	Title     string
+	Markdown  string
+	Status    int
+	Truncated bool
+	Mode      string
+}
+
+// Fetcher is the static web rung of the ladder. It must enforce the gateway
+// policy; a fetcher that bypasses the gateway is a build error in the wiring,
+// not a chat concern.
+type Fetcher interface {
+	Fetch(ctx context.Context, rawURL string) (Fetched, error)
+}
+
 // Deps wires the read model the engine uses to build a grounded reply.
 type Deps struct {
 	Repo      *Repo
@@ -44,6 +63,7 @@ type Deps struct {
 	Jobs      *job.Repository
 	Artifacts *artifact.Store
 	Generator Generator
+	Fetcher   Fetcher
 }
 
 // Service owns the engine-routed chat turn.
@@ -56,6 +76,15 @@ type Service struct {
 	maxReplyBytes  int
 	maxFileBytes   int
 	maxSearchHits  int
+}
+
+// SetFetcher wires the static web rung after the gateway is constructed. A
+// daemon without one answers a project fetch with an honest "not configured"
+// reply; it never opens a socket itself.
+func (s *Service) SetFetcher(f Fetcher) {
+	if s != nil {
+		s.deps.Fetcher = f
+	}
 }
 
 // New returns a chat service. A nil Repo or Store is a construction error on
@@ -307,6 +336,24 @@ func (s *Service) buildSources(ctx context.Context, scope Scope, p project.Proje
 			return nil, "No repository file matched " + strconv.Quote(route.Arg) + ".", nil
 		}
 		b.add("search", route.Arg, "Repository search: "+route.Arg, content)
+	case IntentFetch:
+		if s.deps.Fetcher == nil {
+			return nil, "Web fetching is not configured on this daemon.", nil
+		}
+		fetched, err := s.deps.Fetcher.Fetch(ctx, route.Arg)
+		if err != nil {
+			return nil, "I could not fetch that page: " + err.Error(), nil
+		}
+		title := strings.TrimSpace(fetched.Title)
+		if title == "" {
+			title = fetched.URL
+		}
+		label := "Web: " + title
+		content := fetched.Markdown
+		if fetched.Truncated {
+			content += "\n\n… (truncated by the gateway response cap)"
+		}
+		b.add("web", fetched.FinalURL, label, content)
 	case IntentStatus:
 		if scope == ScopeProject {
 			active, _ := s.deps.Jobs.Active(ctx)

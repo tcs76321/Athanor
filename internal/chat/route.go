@@ -54,6 +54,7 @@ const (
 	IntentExplainFailure Intent = "explain_failure"
 	IntentReadFile       Intent = "read_file"
 	IntentSearch         Intent = "search"
+	IntentFetch          Intent = "fetch"
 	IntentHelp           Intent = "help"
 	// IntentNotEnabled is a recognized future action (plan, run, recipe,
 	// review, approve) that the current build does not execute. The engine
@@ -145,7 +146,12 @@ func routeCommand(scope Scope, hasProject bool, text string) Route {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /artifact <artifact-id>"}
 		}
 		return Route{Intent: IntentArtifact, Command: cmd, Arg: arg}
-	case "/plan", "/run", "/review", "/recipe", "/approve", "/fetch":
+	case "/fetch":
+		if arg == "" {
+			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /fetch <http-or-https-url>"}
+		}
+		return Route{Intent: IntentFetch, Command: cmd, Arg: arg}
+	case "/plan", "/run", "/review", "/recipe", "/approve":
 		return Route{
 			Intent:  IntentNotEnabled,
 			Command: cmd,
@@ -191,6 +197,7 @@ func HelpText(scope Scope) string {
 	b.WriteString("- `/jobs` — the recent job ledger\n")
 	b.WriteString("- `/job <id>` — one job and its recent events\n")
 	b.WriteString("- `/artifact <id>` — one artifact's content\n")
+	b.WriteString("- `/fetch <url>` — one static page through the gateway/Reader\n")
 	b.WriteString("- `/help` — this list\n")
 	if scope == ScopeProject {
 		b.WriteString("- `/read <path>` — one repository-relative file\n")

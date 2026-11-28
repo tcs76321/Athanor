@@ -18,8 +18,11 @@ New entries are appended at the top. Do not rewrite history.
   bounded search), and only then asks the model for prose. The model has no
   tool schema, no function calls, and no action envelope; it cites the
   engine's sources as `[S1]`. Global and project scopes are explicit; the
-  first slice is read-only. Migration 0062 adds conversations/messages/
-  sources/citations; `GET/POST /chat/*`, `/ui/chat`,
+  first slice is read-only. `/fetch` is the static web rung: it uses the same
+  gateway Client and Reader Mode pipeline as jobs (allowlist, DNS pinning,
+  rate limits, header sanitization, response cap, injection scan), while the
+  chat package itself imports no HTTP client. Migration 0062 adds
+  conversations/messages/sources/citations; `GET/POST /chat/*`, `/ui/chat`,
   `/ui/projects/{id}/chat`, and `athanor chat` share the service. A gate test
   proves the chat layer imports no execution surface. ADR-0156.
 

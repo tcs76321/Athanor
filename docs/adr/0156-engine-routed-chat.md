@@ -59,10 +59,17 @@ protocol.
    `GET /chat/conversations/{id}` are read-only.
 
 7. **Commands are explicit.** `/status`, `/jobs`, `/job <id>`,
-   `/artifact <id>`, `/help`, and project-only `/read <path>` and
-   `/search <text>` are the first slice. `/plan`, `/run`, `/review`, `/recipe`,
-   `/approve`, and `/fetch` are recognized and answered honestly as unavailable
-   until their confirmation/HITL paths land.
+   `/artifact <id>`, `/fetch <url>`, `/help`, and project-only `/read <path>`
+   and `/search <text>` are the first slice. `/plan`, `/run`, `/review`,
+   `/recipe`, and `/approve` are recognized and answered honestly as
+   unavailable until their confirmation/HITL paths land.
+
+8. **Static web is the first ladder rung.** `/fetch` runs through the §21.5
+   gateway Client and Reader Mode exactly as a research task does: allowlist,
+   DNS pinning, rate limits, header sanitization, response cap, and the
+   injection scanner. Chat never opens a socket itself. The adapter lives in
+   `cmd/`, so the chat package imports no HTTP client and Gate G1's outbound
+   rule still holds. JS-rendered extraction is a later rung.
 
 ## Consequences
 
@@ -73,8 +80,9 @@ protocol.
   because source text is data and no action protocol exists.
 - Chat works on local models that cannot produce reliable JSON or function
   calls: the only model output is prose with source markers.
-- The first slice is less capable than a tool-calling agent by design. The
-  next milestones add mutating intents only behind the engine's confirmation
-  and HITL gate, and web access only through the gateway/browser ladder.
+- The first slice is less capable than a tool-calling agent by design. Static
+  web is available through the gateway; JS-rendered extraction, mutating
+  intents, and recipe actions arrive only behind the gateway/browser ladder and
+  the engine's confirmation/HITL gate.
 - Every answer is auditable: the route, sources, model, tokens, and validated
   citations are persisted.

@@ -714,6 +714,9 @@ func run(configPath, addr, stateDir string, container bool) error {
 	if err != nil {
 		return fmt.Errorf("starting gateway: %w", err)
 	}
+	// ADR-0156: the static web rung for chat is the same gateway client and
+	// Reader Mode pipeline the jobs use. Chat never opens its own socket.
+	chatSvc.SetFetcher(&chatFetcher{client: gw.Client, reader: gw.Reader})
 	if cfg.JobPod.Image == "" {
 		fmt.Fprintln(os.Stderr, "athanor: warning: job_pod.image is empty — Job Pod tool execution "+
 			"(execute_code / run_tests / lint) will refuse until an image is configured "+

@@ -31,6 +31,7 @@ func TestRouteMessage(t *testing.T) {
 		{"job", ScopeGlobal, false, "/job abc", IntentJob},
 		{"artifact", ScopeProject, true, "/artifact art-1", IntentArtifact},
 		{"not enabled", ScopeProject, true, "/run tests", IntentNotEnabled},
+		{"fetch", ScopeGlobal, false, "/fetch https://example.com", IntentFetch},
 		{"natural read", ScopeProject, true, "read internal/chat/route.go", IntentReadFile},
 		{"explain failure", ScopeProject, true, "Why did the build fail?", IntentExplainFailure},
 		{"answer", ScopeProject, true, "What is this project trying to do?", IntentAnswer},
@@ -58,6 +59,25 @@ func TestValidateScope(t *testing.T) {
 	}
 }
 
+type fakeFetcher struct {
+	calls int
+	url   string
+	err   error
+}
+
+func (f *fakeFetcher) Fetch(ctx context.Context, rawURL string) (Fetched, error) {
+	f.calls++
+	f.url = rawURL
+	if f.err != nil {
+		return Fetched{}, f.err
+	}
+	return Fetched{
+		URL: rawURL, FinalURL: rawURL, Title: "Example",
+		Markdown: "Example body about a small REST endpoint.",
+		Status:   200, Mode: "readability",
+	}, nil
+}
+
 type fakeGenerator struct {
 	calls int
 	reply string
@@ -82,6 +102,7 @@ type fixture struct {
 	job      job.Job
 	artifact artifact.Artifact
 	gen      *fakeGenerator
+	fetch    *fakeFetcher
 }
 
 func setup(t *testing.T) *fixture {
@@ -119,9 +140,10 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	gen := &fakeGenerator{reply: "The project aims to build a small REST endpoint [S1]. The artifact says it is a draft [S2]."}
+	fetch := &fakeFetcher{}
 	repo := NewRepo(s)
-	svc := New(Deps{Repo: repo, Store: s, Projects: projects, Jobs: jobs, Artifacts: arts, Generator: gen})
-	return &fixture{svc: svc, repo: repo, projects: projects, jobs: jobs, arts: arts, project: p, job: j, artifact: a, gen: gen}
+	svc := New(Deps{Repo: repo, Store: s, Projects: projects, Jobs: jobs, Artifacts: arts, Generator: gen, Fetcher: fetch})
+	return &fixture{svc: svc, repo: repo, projects: projects, jobs: jobs, arts: arts, project: p, job: j, artifact: a, gen: gen, fetch: fetch}
 }
 
 func TestAskProjectAnswerPersistsCitationAndSources(t *testing.T) {
@@ -206,6 +228,43 @@ func TestAskReadFileAndTraversalRejected(t *testing.T) {
 	}
 	if f.gen.calls != 1 { // only the successful read reached the model
 		t.Fatalf("generator calls = %d, want 1", f.gen.calls)
+	}
+}
+
+func TestAskFetchAddsWebSource(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeGlobal, Message: "/fetch https://example.com/docs",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.fetch.calls != 1 || f.fetch.url != "https://example.com/docs" {
+		t.Fatalf("fetch = %d %q", f.fetch.calls, f.fetch.url)
+	}
+	found := false
+	for _, s := range res.Sources {
+		if s.Kind == "web" && strings.Contains(s.Content, "Example body") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("web source missing: %+v", res.Sources)
+	}
+	if len(res.Citations) == 0 {
+		t.Fatal("expected a citation")
+	}
+}
+
+func TestAskFetchUnavailableIsHonest(t *testing.T) {
+	f := setup(t)
+	f.svc.deps.Fetcher = nil
+	res, err := f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/fetch https://example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "not configured") {
+		t.Fatalf("reply = %q", res.Assistant.Content)
 	}
 }
 
