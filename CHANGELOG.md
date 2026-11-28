@@ -10,6 +10,16 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Experiment ledger (2026-11-27)
+
+- **Arms now have their own evidence ledger.** `migrations/0058` adds
+  `experiment_runs` (kind, subject/shadow job, arm, model, tokens, wall, score,
+  accepted, result, details); `internal/experiment` records and summarizes it.
+  `GET /experiments` and `athanor experiments` expose recent runs and a
+  deterministic per-arm summary. The ledger is read-only from the product
+  surface; shadow execution is gated on the durable-step/non-accepting-job
+  work so a counterfactual cannot accept or commit. ADR-0150.
+
 ### Intake and Plan Studio integrity (2026-11-27)
 
 - **A plan revision cannot target another project's candidate.** The planning

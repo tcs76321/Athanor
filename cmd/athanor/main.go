@@ -111,6 +111,8 @@ func main() {
 		err = runDigest(args[1:])
 	case "metrics":
 		err = runMetrics(args[1:])
+	case "experiments":
+		err = runExperiments(args[1:])
 	case "project":
 		err = runProject(args[1:])
 	case "goal":
@@ -169,6 +171,7 @@ commands:
   restore            restore a snapshot -from <file> -force (daemon stopped)
   digest             print the Morning Digest [-hours 12] (§27.2)
   metrics            print cost and quality telemetry [-hours 24] (ADR-0149)
+  experiments        print the arm/experiment ledger [-limit 50] (ADR-0150)
   project create     -name -goal [-criteria] [-repo] [-fixture-path] [-fixture-root] [-addr]
   goal submit        -project -goal [-criteria] [-addr]
   goal decompose     -project -goal [-addr]    (persist a validated DAG)

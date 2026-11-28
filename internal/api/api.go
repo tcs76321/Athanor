@@ -346,6 +346,8 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /digest", a.handleDigest)
 	// ADR-0149: the per-job cost and quality report.
 	mux.HandleFunc("GET /metrics", a.handleMetrics)
+	// ADR-0150: the arm/experiment ledger.
+	mux.HandleFunc("GET /experiments", a.handleExperiments)
 }
 
 // writeJSON is the single response writer: always JSON, always UTF-8.
