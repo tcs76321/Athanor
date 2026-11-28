@@ -538,6 +538,8 @@ func run(configPath, addr, stateDir string, container bool) error {
 	externalAPI.SetTaskResetter(sched)
 	externalAPI.SetHITL(hitlSvc)
 	externalAPI.SetReviews(review.NewRepo(st))
+	// ADR-0149: telemetry.enabled controls the read-only metrics surface.
+	externalAPI.SetTelemetryEnabled(cfg.Telemetry.TelemetryEnabled())
 	externalAPI.SetPusher(gitPusher{projects: projectRepo, hitl: hitlRepo, artifacts: artifactStore})
 	externalAPI.SetCorrections(correctionsRepo)
 	externalAPI.SetStrategy(strategyRepo)

@@ -73,6 +73,7 @@ type Config struct {
 	Airlock          Airlock          `yaml:"airlock"`
 	HITL             HITL             `yaml:"hitl"`
 	Retention        Retention        `yaml:"retention"`
+	Telemetry        Telemetry        `yaml:"telemetry"`
 
 	// SourcePath is set by Load and records where the config came from.
 	SourcePath string `yaml:"-"`
@@ -1010,3 +1011,13 @@ type Retention struct {
 
 // RetentionEnabled resolves enabled (default true).
 func (r Retention) RetentionEnabled() bool { return Val(r.Enabled, true) }
+
+// Telemetry configures the ADR-0149 cost/quality read path. Disabling it hides
+// the read endpoints and Statistics section; it never stops the event log or
+// token accounting, which are audit invariants.
+type Telemetry struct {
+	Enabled *bool `yaml:"enabled"`
+}
+
+// TelemetryEnabled resolves enabled (default true).
+func (t Telemetry) TelemetryEnabled() bool { return Val(t.Enabled, true) }

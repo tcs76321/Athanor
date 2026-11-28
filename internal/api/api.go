@@ -175,6 +175,7 @@ type API struct {
 	freezer     *control.KillSwitch
 	db          *store.Store
 	exporter    ManualExporter
+	telemetry   bool
 	indexer     IndexRunner
 	decomposer  Decomposer
 	scheduler   Scheduler
@@ -202,8 +203,12 @@ type API struct {
 // New builds the API.
 func New(projects *project.Repo, jobs *job.Repository, artifacts *artifact.Store,
 	engine Engine, freezer *control.KillSwitch, db *store.Store) *API {
-	return &API{projects: projects, jobs: jobs, artifacts: artifacts, engine: engine, freezer: freezer, db: db}
+	return &API{projects: projects, jobs: jobs, artifacts: artifacts, engine: engine, freezer: freezer, db: db, telemetry: true}
 }
+
+// SetTelemetryEnabled exposes or hides the ADR-0149 metrics route. The default
+// is true; disabling telemetry does not stop event or token recording.
+func (a *API) SetTelemetryEnabled(enabled bool) { a.telemetry = enabled }
 
 // SetManualExporter wires the egress exporter for the
 // `POST /exports/{id}` route. The setter is a separate

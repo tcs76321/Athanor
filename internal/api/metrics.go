@@ -11,6 +11,10 @@ import (
 // handleMetrics serves GET /metrics?hours=N: the ADR-0149 cost and quality
 // report for terminal jobs in the last N hours (default 24).
 func (a *API) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	if !a.telemetry {
+		writeError(w, http.StatusNotFound, "telemetry is disabled (telemetry.enabled=false)")
+		return
+	}
 	hours := 24
 	if h := r.URL.Query().Get("hours"); h != "" {
 		if n, err := strconv.Atoi(h); err == nil && n > 0 && n <= 24*30 {

@@ -1032,6 +1032,7 @@ const statisticsBody = `
   <div class="card stat"><div class="n">{{.Tokens}}</div><div class="l">tokens spent</div></div>
 </div>
 
+{{if .TelemetryEnabled}}
 <h2>Cost and quality — last {{.Hours}}h</h2>
 <div class="grid">
   <div class="card stat"><div class="n">{{.Report.AcceptedNew}}</div><div class="l">accepted new</div></div>
@@ -1056,6 +1057,9 @@ const statisticsBody = `
 </tbody></table>
 {{end}}
 <p class="muted">Telemetry is read-only and derived from terminal jobs in the window. Missing scores are zero, not inferred. <code>athanor metrics -hours {{.Hours}}</code></p>
+{{else}}
+<p class="muted">Telemetry is disabled (<code>telemetry.enabled=false</code>). The event log and token accounting continue; only this report is hidden.</p>
+{{end}}
 
 <h2>Strategy insights</h2>
 {{if .Insights}}

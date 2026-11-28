@@ -59,4 +59,11 @@ func TestMetricsRoute(t *testing.T) {
 	if !report.Since.Before(time.Now()) || !report.Until.After(report.Since) {
 		t.Fatalf("window = %s..%s", report.Since, report.Until)
 	}
+
+	a.SetTelemetryEnabled(false)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("disabled status = %d, want 404", rec.Code)
+	}
 }

@@ -464,3 +464,10 @@ retention:
   batch: 10000
   # Maintenance VACUUM is off by default; enable only with disk headroom.
   vacuum: false
+
+telemetry:
+  # ADR-0149: the read-only cost/quality report (GET /metrics,
+  # `athanor metrics`, and the Statistics view). Disabling it hides the report;
+  # it never stops the event log or token accounting, which are audit
+  # invariants.
+  enabled: true

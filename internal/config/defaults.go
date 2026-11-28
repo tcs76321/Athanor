@@ -362,6 +362,10 @@ func applyDefaults(c *Config) {
 	setInt(&c.Retention.AlarmsDays, 365)
 	setInt(&c.Retention.Batch, 10000)
 
+	// ADR-0149: telemetry is a read path, not a behavior switch. It is on by
+	// default; turning it off hides the report without stopping the audit.
+	setTrue(&c.Telemetry.Enabled)
+
 	setStr(&c.Logging.Level, "info")
 	if len(c.Logging.Categories) == 0 {
 		c.Logging.Categories = append([]string(nil), Categories...)

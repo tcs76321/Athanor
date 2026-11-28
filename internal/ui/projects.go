@@ -300,12 +300,25 @@ func (u *UI) handleStatistics(w http.ResponseWriter, r *http.Request) {
 		}
 		tokens += o.TokenCost
 	}
-	until := time.Now()
-	report, _ := telemetry.Build(ctx, u.deps.Store, until.Add(-time.Duration(hours)*time.Hour), until)
+	enabled := u.telemetryEnabled()
+	report := telemetry.Report{}
+	if enabled {
+		until := time.Now()
+		report, _ = telemetry.Build(ctx, u.deps.Store, until.Add(-time.Duration(hours)*time.Hour), until)
+	}
 	u.render(w, "Statistics", statisticsBody, map[string]any{
 		"Insights": insights, "Jobs": len(outcomes), "Accepted": accepted, "Tokens": tokens,
-		"Outcomes": outcomes, "Report": report, "Hours": hours,
+		"Outcomes": outcomes, "Report": report, "Hours": hours, "TelemetryEnabled": enabled,
 	})
+}
+
+// telemetryEnabled resolves telemetry.enabled (default true). A partial UI
+// dependency set keeps the report on.
+func (u *UI) telemetryEnabled() bool {
+	if u.deps.Config == nil {
+		return true
+	}
+	return u.deps.Config.Telemetry.TelemetryEnabled()
 }
 
 func (u *UI) handleApproval(w http.ResponseWriter, r *http.Request) {
