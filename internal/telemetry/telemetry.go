@@ -128,6 +128,11 @@ func BuildWithOptions(ctx context.Context, st *store.Store, since, until time.Ti
 		return Report{}, fmt.Errorf("telemetry: window start %s must be before end %s",
 			since.Format(time.RFC3339), until.Format(time.RFC3339))
 	}
+	// SQLite timestamps carry millisecond precision. Truncate the start down
+	// and round the end up to the next millisecond so a job written in the
+	// same millisecond as the window end is not excluded by a text compare.
+	since = since.UTC().Truncate(time.Millisecond)
+	until = until.UTC().Truncate(time.Millisecond).Add(time.Millisecond)
 	if opts.MaxJobs <= 0 {
 		opts.MaxJobs = DefaultMaxJobs
 	}
