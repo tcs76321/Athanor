@@ -125,6 +125,16 @@ func (m *manager) validateSpec(spec Spec) error {
 			}
 		}
 	}
+	if spec.ProxySocket != "" {
+		if !filepath.IsAbs(spec.ProxySocket) {
+			return fmt.Errorf("%w: ProxySocket must be absolute, got %q", ErrInvalidSpec, spec.ProxySocket)
+		}
+		for _, part := range strings.Split(spec.ProxySocket, string(filepath.Separator)) {
+			if part == ".." {
+				return fmt.Errorf("%w: ProxySocket must not traverse, got %q", ErrInvalidSpec, spec.ProxySocket)
+			}
+		}
+	}
 	return nil
 }
 

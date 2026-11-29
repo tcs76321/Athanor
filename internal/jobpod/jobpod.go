@@ -51,6 +51,11 @@ type Spec struct {
 	// host path behind the state scratch bind, because the Podman machine
 	// cannot see the Core container's internal path.
 	RepoMountDir string
+	// ProxySocket is an optional Unix-socket path mounted read-only at
+	// /run/athanor-proxy. It is the only egress for a browser/forge pod; the
+	// pod itself stays --network=none. The path is Core-generated and must be
+	// absolute.
+	ProxySocket string
 	// ResourceLimits is the pids/memory/cpus set applied to the pod.
 	ResourceLimits Limits
 	// Env is the pod's environment. Empty in M2-T2; the token never

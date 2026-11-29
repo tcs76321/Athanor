@@ -134,6 +134,8 @@ func TestStart_ValidatesSpec(t *testing.T) {
 		{"empty command", func(s *Spec) { s.Command = nil }},
 		{"relative repo dir", func(s *Spec) { s.RepoDir = "repo" }},
 		{"traversing repo dir", func(s *Spec) { s.RepoDir = "/tmp/../repo" }},
+		{"relative proxy socket", func(s *Spec) { s.ProxySocket = "proxy.sock" }},
+		{"traversing proxy socket", func(s *Spec) { s.ProxySocket = "/tmp/../proxy.sock" }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

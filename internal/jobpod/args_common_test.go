@@ -140,6 +140,21 @@ func TestBuildArgs_IncludesReadOnlyRepoMount(t *testing.T) {
 	}
 }
 
+// TestBuildArgs_IncludesProxySocketMount pins the browser/forge egress path:
+// the pod keeps --network=none and receives only the proxy socket mount.
+func TestBuildArgs_IncludesProxySocketMount(t *testing.T) {
+	s := sampleSpec()
+	s.ProxySocket = "/state/run/proxy.sock"
+	joined := joinArgs(buildArgs(s))
+	want := "--mount type=bind,source=/state/run/proxy.sock,target=/run/athanor-proxy,ro"
+	if !strings.Contains(joined, want) {
+		t.Errorf("argv missing proxy socket mount %q\ngot: %s", want, joined)
+	}
+	if !strings.Contains(joined, "--network none") {
+		t.Errorf("proxy pod lost --network=none\ngot: %s", joined)
+	}
+}
+
 // TestBuildArgs_PackageFlagsCannotBypassHardening is the defense-in-
 // depth check. The package constructs every flag before the image;
 // the user's Command runs *inside* the pod and is the user's
