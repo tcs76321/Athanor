@@ -82,10 +82,13 @@ type Install struct {
 // before it can be shown to a user; the approved form additionally requires a
 // built SBOM and image digest.
 type Manifest struct {
-	ID           string              `yaml:"id" json:"id"`
-	Version      string              `yaml:"version" json:"version"`
-	Technology   string              `yaml:"technology" json:"technology"`
-	Base         string              `yaml:"base" json:"base"`
+	ID         string `yaml:"id" json:"id"`
+	Version    string `yaml:"version" json:"version"`
+	Technology string `yaml:"technology" json:"technology"`
+	Base       string `yaml:"base" json:"base"`
+	// Image is the OCI repository the forge publishes (without a digest).
+	// The approved pin is Image@Digest.
+	Image        string              `yaml:"image,omitempty" json:"image,omitempty"`
 	Sources      []Source            `yaml:"sources" json:"sources"`
 	Install      Install             `yaml:"install" json:"install"`
 	Commands     map[string][]string `yaml:"commands,omitempty" json:"commands,omitempty"`
@@ -115,6 +118,9 @@ func (m Manifest) ValidateProposal() error {
 	}
 	if !strings.Contains(m.Base, "@sha256:") {
 		errs = append(errs, fmt.Errorf("base %q must be pinned by digest (@sha256:...)", m.Base))
+	}
+	if m.Image != "" && strings.Contains(m.Image, "@") {
+		errs = append(errs, errors.New("image must be a repository reference without a digest (the pin appends the digest)"))
 	}
 	if len(m.Sources) == 0 {
 		errs = append(errs, errors.New("at least one official source is required"))
@@ -163,6 +169,15 @@ func (m Manifest) ValidateProposal() error {
 	return errors.Join(errs...)
 }
 
+// Reference returns the digest-pinned image reference, or empty when the
+// forge has not produced either half.
+func (m Manifest) Reference() string {
+	if strings.TrimSpace(m.Image) == "" || !strings.HasPrefix(m.Digest, "sha256:") {
+		return ""
+	}
+	return m.Image + "@" + m.Digest
+}
+
 // ValidateApproved requires the forge result. A recipe cannot be used before
 // this passes and a user consent is recorded (ADR-0157).
 func (m Manifest) ValidateApproved() error {
@@ -172,6 +187,9 @@ func (m Manifest) ValidateApproved() error {
 	}
 	if strings.TrimSpace(m.SBOM) == "" {
 		errs = append(errs, errors.New("an approved recipe needs a built SBOM"))
+	}
+	if strings.TrimSpace(m.Image) == "" {
+		errs = append(errs, errors.New("an approved recipe needs an OCI image repository"))
 	}
 	if !strings.HasPrefix(m.Digest, "sha256:") {
 		errs = append(errs, errors.New("an approved recipe needs a sha256 image digest"))

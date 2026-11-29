@@ -101,6 +101,36 @@ func TestPodLifecycleStagesRepoAndCleansUp(t *testing.T) {
 	}
 }
 
+func TestPodLifecycleUsesPinnedRecipeImage(t *testing.T) {
+	pods := &fakePodManager{}
+	adapter := newPodLifecycle(pods, testLifecycleConfig(),
+		fakeProjectGetter{project: project.Project{}}, t.TempDir(), "", &fakeSnapshotter{})
+	adapter.SetRecipeImages(func(context.Context, string) (string, error) {
+		return "ghcr.io/athanor/python-base@sha256:abc", nil
+	})
+	if err := adapter.Ensure(context.Background(), "job-recipe", "proj-1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(pods.specs) != 1 || pods.specs[0].Image != "ghcr.io/athanor/python-base@sha256:abc" {
+		t.Fatalf("pod image = %+v", pods.specs)
+	}
+}
+
+func TestPodLifecycleRecipeResolverFailureFailsEnsure(t *testing.T) {
+	pods := &fakePodManager{}
+	adapter := newPodLifecycle(pods, testLifecycleConfig(),
+		fakeProjectGetter{project: project.Project{}}, t.TempDir(), "", &fakeSnapshotter{})
+	adapter.SetRecipeImages(func(context.Context, string) (string, error) {
+		return "", errors.New("ledger unavailable")
+	})
+	if err := adapter.Ensure(context.Background(), "job-recipe", "proj-1"); err == nil {
+		t.Fatal("Ensure succeeded with an unreadable recipe pin")
+	}
+	if len(pods.specs) != 0 {
+		t.Fatalf("a pod started despite the resolver failure: %+v", pods.specs)
+	}
+}
+
 func TestPodLifecycleSnapshotFailureFailsEnsure(t *testing.T) {
 	pods := &fakePodManager{}
 	snap := &fakeSnapshotter{err: errors.New("archive failed")}

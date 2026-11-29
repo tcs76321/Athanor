@@ -55,7 +55,7 @@ func runRecipes(args []string) error {
 // user's final key; the daemon enforces the ordering and hash binding.
 func runRecipe(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: athanor recipe propose|get|approve|reject|build|revoke")
+		return fmt.Errorf("usage: athanor recipe propose|get|approve|reject|build|revoke|pin|unpin|pinned")
 	}
 	switch args[0] {
 	case "propose":
@@ -70,6 +70,12 @@ func runRecipe(args []string) error {
 		return runRecipeBuild(args[1:])
 	case "revoke":
 		return runRecipeRevoke(args[1:])
+	case "pin":
+		return runRecipePin(args[1:])
+	case "unpin":
+		return runRecipeUnpin(args[1:])
+	case "pinned":
+		return runRecipePinned(args[1:])
 	default:
 		return fmt.Errorf("unknown recipe subcommand %q", args[0])
 	}
@@ -230,6 +236,68 @@ func runRecipeRevoke(args []string) error {
 		return err
 	}
 	fmt.Printf("%s@%s — %s\n", rec.ID, rec.Version, rec.Status)
+	return nil
+}
+
+func runRecipePin(args []string) error {
+	fs := flag.NewFlagSet("recipe pin", flag.ContinueOnError)
+	addr := fs.String("addr", defaultAddr, "daemon address")
+	projectID := fs.String("project", "", "project id")
+	id := fs.String("id", "", "recipe id")
+	version := fs.String("version", "", "recipe version")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *projectID == "" || *id == "" || *version == "" {
+		return fmt.Errorf("recipe pin: -project, -id, and -version are required")
+	}
+	var pin recipe.Pin
+	if err := apiCall("POST", *addr+"/projects/"+*projectID+"/recipe",
+		map[string]string{"recipe_id": *id, "version": *version}, &pin); err != nil {
+		return err
+	}
+	fmt.Printf("pinned %s@%s to project %s (%s)\n", pin.RecipeID, pin.Version, pin.ProjectID, pin.Reference())
+	return nil
+}
+
+func runRecipeUnpin(args []string) error {
+	fs := flag.NewFlagSet("recipe unpin", flag.ContinueOnError)
+	addr := fs.String("addr", defaultAddr, "daemon address")
+	projectID := fs.String("project", "", "project id")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *projectID == "" {
+		return fmt.Errorf("recipe unpin: -project is required")
+	}
+	if err := apiCall("DELETE", *addr+"/projects/"+*projectID+"/recipe", nil, nil); err != nil {
+		return err
+	}
+	fmt.Println("unpinned")
+	return nil
+}
+
+func runRecipePinned(args []string) error {
+	fs := flag.NewFlagSet("recipe pinned", flag.ContinueOnError)
+	addr := fs.String("addr", defaultAddr, "daemon address")
+	projectID := fs.String("project", "", "project id")
+	asJSON := fs.Bool("json", false, "print raw JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *projectID == "" {
+		return fmt.Errorf("recipe pinned: -project is required")
+	}
+	var pin recipe.Pin
+	if err := apiCall("GET", *addr+"/projects/"+*projectID+"/recipe", nil, &pin); err != nil {
+		return err
+	}
+	if *asJSON {
+		raw, _ := json.MarshalIndent(pin, "", "  ")
+		fmt.Println(string(raw))
+		return nil
+	}
+	fmt.Printf("%s@%s → %s\n", pin.RecipeID, pin.Version, pin.Reference())
 	return nil
 }
 

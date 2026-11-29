@@ -230,6 +230,12 @@ const recipeBody = `
     <button class="secondary" data-confirm="Reject this recipe version? It will not be built or used.">Reject</button>
   </form>
   {{end}}
+  {{if eq .Recipe.Status "approved"}}
+  <form method="post" action="/ui/recipes/{{.Recipe.ID}}/{{.Recipe.Version}}/pin" class="inline-form">
+    <input type="text" name="project_id" placeholder="Project id" required>
+    <button class="primary" data-confirm="Pin this approved recipe to the project? Its next Job Pod uses the pinned image.">Pin to project</button>
+  </form>
+  {{end}}
   {{if or (eq .Recipe.Status "approved") (eq .Recipe.Status "built") (eq .Recipe.Status "build_approved")}}
   <form method="post" action="/ui/recipes/{{.Recipe.ID}}/{{.Recipe.Version}}/revoke" class="inline-form">
     <input type="text" name="reason" placeholder="Revoke reason" required>

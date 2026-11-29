@@ -73,6 +73,23 @@ func TestRecipeLifecycle(t *testing.T) {
 		t.Fatalf("status = %s", rec.Status)
 	}
 
+	if _, err := s.Pin(ctx, "p1", rec.ID, rec.Version); err != nil {
+		t.Fatal(err)
+	}
+	pin, ok, err := s.Pinned(ctx, "p1")
+	if err != nil || !ok {
+		t.Fatalf("pin = %+v ok=%v err=%v", pin, ok, err)
+	}
+	if pin.Reference() != rec.Manifest.Image+"@"+testDigest {
+		t.Fatalf("reference = %q", pin.Reference())
+	}
+	if err := s.Unpin(ctx, "p1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := s.Pinned(ctx, "p1"); ok {
+		t.Fatal("pin should be gone")
+	}
+
 	cs, err := s.Consents(ctx, rec.ID, rec.Version)
 	if err != nil || len(cs) != 2 {
 		t.Fatalf("consents = %+v err=%v", cs, err)

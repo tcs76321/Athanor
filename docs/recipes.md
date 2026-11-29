@@ -111,12 +111,31 @@ the cited model review, the evidence bundle, the evidence/review hashes, the
 consent history, and the audit trail. It offers build approval, use approval,
 rejection, and revocation forms — never an install control.
 
+## Pinning to a project
+
+After a recipe is approved, pin it to a project:
+
+```bash
+./bin/athanor recipe pin -project <id> -id python-base -version 3.12.7
+./bin/athanor recipe pinned -project <id>
+./bin/athanor recipe unpin -project <id>
+```
+
+The pin is the only execution bridge. It stores `Image@Digest`; the Job Pod
+lifecycle uses that image for the project's jobs and falls back to
+`job_pod.image` only when no pin exists. A resolver failure fails the pod start
+rather than silently running a different runtime. Unpin returns the project to
+the base image. Pinning does not build, install, or update anything.
+
+The same actions are at `GET/POST/DELETE /projects/{id}/recipe` and the
+approved recipe page.
+
 ## Current state
 
 Implemented: the manifest/source/method validators, the durable ledger, the
-API, the CLI, and the Recipes UI.
+API, the CLI, the Recipes UI, and project pinning into the Job Pod image.
 
 Not yet implemented: proposal generation from a technology need, the isolated
-forge build executor, package proxy, SBOM/CVE tooling, signing, project pinning,
-and update detection. Until those land, a proposal is recorded by an operator
-or an external forging step and the build result is recorded manually.
+forge build executor, package proxy, SBOM/CVE tooling, signing, and update
+detection. Until those land, a proposal is recorded by an operator or an
+external forging step and the build result is recorded manually.

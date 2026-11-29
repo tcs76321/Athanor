@@ -302,9 +302,15 @@ func run(configPath, addr, stateDir string, container bool) error {
 	// (the artifact store is the source of truth).
 	artifactStore := artifact.NewStore(st, filepath.Join(stateDir, "artifacts"))
 	projectRepo := project.NewRepo(st)
+	recipeStore := recipe.NewStore(st)
 	podLife := newPodLifecycle(podMgr, cfg, projectRepo, stateDir, cfg.JobPod.ScratchHostDir, gitClient{})
 	podLife.SetEvents(st)
 	podLife.SetModeProvider(func() operator.Mode { return opCtrl.Status().Mode })
+	// ADR-0157: an approved, pinned recipe overrides the configured base image
+	// for that project. No pin means the configured base image.
+	podLife.SetRecipeImages(func(ctx context.Context, projectID string) (string, error) {
+		return recipeStore.PinnedImage(ctx, projectID)
+	})
 	// One LLM client shared by the engine and the MCE summarizer, so both
 	// talk to the same Ollama endpoint through the same connection pool.
 	llmClient := llm.NewClient(cfg.Inference.OllamaURL, nil)
@@ -585,7 +591,6 @@ func run(configPath, addr, stateDir string, container bool) error {
 	externalAPI.SetChat(chatSvc)
 	// ADR-0157: the recipe consent ledger. Proposals, build results, and
 	// build/use consents are recorded; installation is a later forge step.
-	recipeStore := recipe.NewStore(st)
 	externalAPI.SetRecipes(recipeStore)
 	// M6-T8 (ADR-0039): the local web UI. Its hub is the engine's token sink.
 	runtimeLabel := "Core Pod"

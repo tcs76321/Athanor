@@ -17,7 +17,8 @@ func TestRecipesPageListsAndApproves(t *testing.T) {
 	ctx := context.Background()
 	m := recipe.Manifest{
 		ID: "python-base", Version: "3.12.7", Technology: "python",
-		Base: "python:3.12-slim@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		Base:  "python:3.12-slim@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		Image: "ghcr.io/athanor/python-base",
 		Sources: []recipe.Source{{
 			URL: "https://python.org/downloads", SHA256: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 		}},

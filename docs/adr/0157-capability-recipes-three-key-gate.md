@@ -73,7 +73,15 @@ Three trust problems meet here:
    installed default. Every additional technology is a recipe and a consent,
    including "just add C#."
 
-9. **The surface is the governed transition set.** `GET/POST /recipes`,
+9. **A project pin is the only execution bridge.** Migration 0064 adds
+   `project_recipes` (one row per project, FK to the approved recipe version).
+   `Store.Pin` requires an approved version, a valid SBOM, a digest, and an
+   image repository; the pin stores `Image@Digest`. The Job Pod lifecycle
+   reads the pin and uses that image for the project; no pin keeps
+   `job_pod.image`. Unpinning returns the project to the base image. Pinning
+   does not build, install, or update anything.
+
+10. **The surface is the governed transition set.** `GET/POST /recipes`,
    `GET /recipes/{id}/{version}`, and the decision/build/revoke routes expose
    proposal, consent, build result, rejection, and revocation only. There is
    deliberately no route that installs a recipe, edits a toolchain, or starts

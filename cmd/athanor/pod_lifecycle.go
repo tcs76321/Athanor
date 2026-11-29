@@ -78,10 +78,19 @@ type podLifecycleAdapter struct {
 	// mode is optional; Lite halves the pod's CPU ceiling so user-started work
 	// cannot saturate the machine.
 	mode func() operator.Mode
+	// recipeImages resolves a project's approved recipe pin to a
+	// digest-pinned image reference. Empty falls back to cfg.JobPod.Image.
+	recipeImages func(ctx context.Context, projectID string) (string, error)
 }
 
 // SetModeProvider wires the household mode into pod sizing.
 func (a *podLifecycleAdapter) SetModeProvider(fn func() operator.Mode) { a.mode = fn }
+
+// SetRecipeImages wires the ADR-0157 project recipe pin into pod image
+// selection. A project with no pin keeps cfg.JobPod.Image.
+func (a *podLifecycleAdapter) SetRecipeImages(fn func(ctx context.Context, projectID string) (string, error)) {
+	a.recipeImages = fn
+}
 
 // SetEvents wires the podman-category evidence sink. nil keeps the adapter
 // silent (tests and a host-only deployment).
@@ -142,8 +151,18 @@ func (a *podLifecycleAdapter) Ensure(ctx context.Context, jobID, projectID strin
 	} else if !errors.Is(err, jobpod.ErrNotFound) {
 		return err
 	}
-	if a.cfg.JobPod.Image == "" {
-		return errors.New("job_pod.image is empty; cannot start a Job Pod")
+	image := a.cfg.JobPod.Image
+	if a.recipeImages != nil {
+		pinned, rerr := a.recipeImages(ctx, projectID)
+		if rerr != nil {
+			return fmt.Errorf("resolving project recipe image: %w", rerr)
+		}
+		if pinned != "" {
+			image = pinned
+		}
+	}
+	if image == "" {
+		return errors.New("job_pod.image is empty and the project has no pinned recipe; cannot start a Job Pod")
 	}
 	repoDir, repoMountDir, err := a.stageRepo(ctx, jobID, projectID)
 	if err != nil {
@@ -171,7 +190,7 @@ func (a *podLifecycleAdapter) Ensure(ctx context.Context, jobID, projectID strin
 	}
 	_, err = a.pods.Start(ctx, jobpod.Spec{
 		ID:             jobID,
-		Image:          a.cfg.JobPod.Image,
+		Image:          image,
 		Command:        []string{"sleep", "infinity"},
 		RepoDir:        repoDir,
 		RepoMountDir:   repoMountDir,
@@ -182,7 +201,7 @@ func (a *podLifecycleAdapter) Ensure(ctx context.Context, jobID, projectID strin
 	}
 	a.markStarted(jobID)
 	a.audit(ctx, jobID, "pod_started", map[string]any{
-		"image": a.cfg.JobPod.Image, "repo": repoDir != "",
+		"image": image, "repo": repoDir != "",
 		"pids": limits.PidsLimit, "memory_mb": limits.MemoryMB,
 		"cpus": limits.CPUs, "tmpfs_mb": limits.TmpfsMB,
 	})

@@ -21,6 +21,7 @@ func (u *UI) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /ui/recipes/{id}/{version}", u.handleRecipe)
 	mux.HandleFunc("POST /ui/recipes/{id}/{version}/decision", u.handleRecipeDecision)
 	mux.HandleFunc("POST /ui/recipes/{id}/{version}/revoke", u.handleRecipeRevoke)
+	mux.HandleFunc("POST /ui/recipes/{id}/{version}/pin", u.handleRecipePin)
 	mux.HandleFunc("GET /ui/chat", u.handleChat)
 	mux.HandleFunc("POST /ui/chat", u.handleChatPost)
 	mux.HandleFunc("GET /ui/workshop", u.handleWorkshop)

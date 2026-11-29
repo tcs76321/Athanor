@@ -14,6 +14,7 @@ func validManifest() Manifest {
 		Version:    "3.12.7",
 		Technology: "python",
 		Base:       "python:3.12-slim@" + testDigest,
+		Image:      "ghcr.io/athanor/python-base",
 		Sources: []Source{{
 			URL: "https://python.org/downloads/release/python-3127/", SHA256: testDigest,
 		}},

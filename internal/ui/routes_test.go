@@ -73,6 +73,7 @@ POST /ui/workshop
 POST /ui/projects/{id}/chat
 POST /ui/recipes/{id}/{version}/decision
 POST /ui/recipes/{id}/{version}/revoke
+POST /ui/recipes/{id}/{version}/pin
 POST /ui/corrections/{id}
 POST /ui/cycles/{id}/graph
 POST /ui/cycles/{id}/start

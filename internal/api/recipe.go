@@ -175,6 +175,58 @@ func (a *API) handleRecipeRevoke(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, rec)
 }
 
+type projectRecipePinRequest struct {
+	RecipeID string `json:"recipe_id"`
+	Version  string `json:"version"`
+}
+
+func (a *API) handleProjectRecipe(w http.ResponseWriter, r *http.Request) {
+	if a.recipes == nil {
+		writeError(w, http.StatusServiceUnavailable, "recipe ledger is not wired on this daemon")
+		return
+	}
+	pin, ok, err := a.recipes.Pinned(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeError(w, recipeHTTPStatus(err), err.Error())
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusNotFound, "no recipe is pinned to this project")
+		return
+	}
+	writeJSON(w, http.StatusOK, pin)
+}
+
+func (a *API) handleProjectRecipePin(w http.ResponseWriter, r *http.Request) {
+	if a.recipes == nil {
+		writeError(w, http.StatusServiceUnavailable, "recipe ledger is not wired on this daemon")
+		return
+	}
+	var req projectRecipePinRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	pin, err := a.recipes.Pin(r.Context(), r.PathValue("id"),
+		strings.TrimSpace(req.RecipeID), strings.TrimSpace(req.Version))
+	if err != nil {
+		writeError(w, recipeHTTPStatus(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, pin)
+}
+
+func (a *API) handleProjectRecipeUnpin(w http.ResponseWriter, r *http.Request) {
+	if a.recipes == nil {
+		writeError(w, http.StatusServiceUnavailable, "recipe ledger is not wired on this daemon")
+		return
+	}
+	if err := a.recipes.Unpin(r.Context(), r.PathValue("id")); err != nil {
+		writeError(w, recipeHTTPStatus(err), err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func recipeHTTPStatus(err error) int {
 	switch {
 	case errors.Is(err, recipe.ErrNotFound):

@@ -113,6 +113,32 @@ func (u *UI) handleRecipeDecision(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/ui/recipes/"+id+"/"+version, http.StatusSeeOther)
 }
 
+func (u *UI) handleRecipePin(w http.ResponseWriter, r *http.Request) {
+	if u.deps.Recipes == nil || u.deps.Projects == nil {
+		u.fail(w, errRecipesUnwired)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		u.fail(w, err)
+		return
+	}
+	id, version := r.PathValue("id"), r.PathValue("version")
+	projectID := strings.TrimSpace(r.PostFormValue("project_id"))
+	if projectID == "" {
+		u.renderRecipe(w, r, id, version, "A project id is required.")
+		return
+	}
+	if _, err := u.deps.Projects.Get(r.Context(), projectID); err != nil {
+		u.renderRecipe(w, r, id, version, "Project not found: "+projectID)
+		return
+	}
+	if _, err := u.deps.Recipes.Pin(r.Context(), projectID, id, version); err != nil {
+		u.renderRecipe(w, r, id, version, err.Error())
+		return
+	}
+	http.Redirect(w, r, "/ui/projects/"+projectID, http.StatusSeeOther)
+}
+
 func (u *UI) handleRecipeRevoke(w http.ResponseWriter, r *http.Request) {
 	if u.deps.Recipes == nil {
 		u.fail(w, errRecipesUnwired)

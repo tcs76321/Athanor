@@ -181,6 +181,9 @@ type RecipeLedger interface {
 	Reject(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
 	Revoke(ctx context.Context, id, version, reason string) (recipe.Record, error)
 	RecordBuild(ctx context.Context, id, version, sbom, digest string) (recipe.Record, error)
+	Pin(ctx context.Context, projectID, id, version string) (recipe.Pin, error)
+	Unpin(ctx context.Context, projectID string) error
+	Pinned(ctx context.Context, projectID string) (recipe.Pin, bool, error)
 }
 
 // IndexSummary is an indexing pass's counters, also the route's JSON body.
@@ -399,6 +402,9 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /recipes/{id}/{version}/decision", a.handleRecipeDecision)
 	mux.HandleFunc("POST /recipes/{id}/{version}/build", a.handleRecipeBuild)
 	mux.HandleFunc("POST /recipes/{id}/{version}/revoke", a.handleRecipeRevoke)
+	mux.HandleFunc("GET /projects/{id}/recipe", a.handleProjectRecipe)
+	mux.HandleFunc("POST /projects/{id}/recipe", a.handleProjectRecipePin)
+	mux.HandleFunc("DELETE /projects/{id}/recipe", a.handleProjectRecipeUnpin)
 }
 
 // writeJSON is the single response writer: always JSON, always UTF-8.

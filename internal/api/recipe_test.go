@@ -57,6 +57,13 @@ func (f *fakeRecipes) RecordBuild(ctx context.Context, id, version, sbom, digest
 	f.rec.Digest = digest
 	return f.rec, nil
 }
+func (f *fakeRecipes) Pin(ctx context.Context, projectID, id, version string) (recipe.Pin, error) {
+	return recipe.Pin{ProjectID: projectID, RecipeID: id, Version: version, Image: "ghcr.io/x", Digest: "sha256:x"}, nil
+}
+func (f *fakeRecipes) Unpin(ctx context.Context, projectID string) error { return nil }
+func (f *fakeRecipes) Pinned(ctx context.Context, projectID string) (recipe.Pin, bool, error) {
+	return recipe.Pin{ProjectID: projectID, RecipeID: "python-base", Version: "3.12.7"}, true, nil
+}
 
 func TestRecipeRoutes(t *testing.T) {
 	fake := &fakeRecipes{}
@@ -64,7 +71,7 @@ func TestRecipeRoutes(t *testing.T) {
 	mux := http.NewServeMux()
 	a.Register(mux)
 
-	body := `{"manifest":{"id":"python-base","version":"3.12.7","technology":"python","base":"python:3.12@sha256:x","sources":[{"url":"https://python.org/x","sha256":"x"}],"install":{"method":"pip","packages":[{"name":"pytest","version":"8.3.3","source":"https://pypi.org/x"}]},"commands":{"test":["pytest"]}},"review":{"verdict":"recommend","confidence":0.8,"citations":["https://python.org/x"],"evidence_hash":"e"}}`
+	body := `{"manifest":{"id":"python-base","version":"3.12.7","technology":"python","base":"python:3.12@sha256:x","image":"ghcr.io/athanor/python","sources":[{"url":"https://python.org/x","sha256":"x"}],"install":{"method":"pip","packages":[{"name":"pytest","version":"8.3.3","source":"https://pypi.org/x"}]},"commands":{"test":["pytest"]}},"review":{"verdict":"recommend","confidence":0.8,"citations":["https://python.org/x"],"evidence_hash":"e"}}`
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/recipes", strings.NewReader(body)))
 	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), "python-base") {

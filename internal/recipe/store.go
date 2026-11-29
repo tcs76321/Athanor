@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/ids"
@@ -54,6 +55,24 @@ type Record struct {
 	Digest       string    `json:"digest,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// Pin is one project's approved recipe attachment.
+type Pin struct {
+	ProjectID string    `json:"project_id"`
+	RecipeID  string    `json:"recipe_id"`
+	Version   string    `json:"version"`
+	Image     string    `json:"image"`
+	Digest    string    `json:"digest"`
+	PinnedAt  time.Time `json:"pinned_at"`
+}
+
+// Reference returns the digest-pinned image reference.
+func (p Pin) Reference() string {
+	if p.Image == "" || p.Digest == "" {
+		return ""
+	}
+	return p.Image + "@" + p.Digest
 }
 
 // Event is one append-only recipe audit entry.
@@ -345,6 +364,95 @@ func (s *Store) RecordBuild(ctx context.Context, id, version, sbom, digest strin
 		return Record{}, err
 	}
 	return s.Get(ctx, id, version)
+}
+
+// Pin attaches an approved recipe version to a project. It is the only bridge
+// from the ledger to execution: the status, SBOM, digest, and image reference
+// must all be present.
+func (s *Store) Pin(ctx context.Context, projectID, id, version string) (Pin, error) {
+	if strings.TrimSpace(projectID) == "" {
+		return Pin{}, errors.New("project id is required")
+	}
+	rec, err := s.Get(ctx, id, version)
+	if err != nil {
+		return Pin{}, err
+	}
+	if rec.Status != StatusApproved {
+		return Pin{}, fmt.Errorf("recipe %s@%s is %s, not approved", id, version, rec.Status)
+	}
+	if err := rec.Manifest.ValidateApproved(); err != nil {
+		return Pin{}, err
+	}
+	ref := rec.Manifest.Reference()
+	if ref == "" {
+		return Pin{}, errors.New("recipe has no digest-pinned image reference")
+	}
+	tx, err := s.db.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return Pin{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	now := formatRecipeTime(time.Now())
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO project_recipes (project_id, recipe_id, version, image, digest, pinned_at)
+		 VALUES (?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(project_id) DO UPDATE SET
+		   recipe_id = excluded.recipe_id, version = excluded.version,
+		   image = excluded.image, digest = excluded.digest, pinned_at = excluded.pinned_at`,
+		projectID, id, version, rec.Manifest.Image, rec.Manifest.Digest, now); err != nil {
+		return Pin{}, fmt.Errorf("pinning recipe: %w", err)
+	}
+	if err := appendEventTx(ctx, tx, id, version, "pinned", map[string]any{"project_id": projectID}); err != nil {
+		return Pin{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Pin{}, err
+	}
+	return Pin{ProjectID: projectID, RecipeID: id, Version: version,
+		Image: rec.Manifest.Image, Digest: rec.Manifest.Digest, PinnedAt: parseRecipeTime(now)}, nil
+}
+
+// Unpin removes a project's recipe pin. It does not revoke the recipe.
+func (s *Store) Unpin(ctx context.Context, projectID string) error {
+	res, err := s.db.DB().ExecContext(ctx, `DELETE FROM project_recipes WHERE project_id = ?`, projectID)
+	if err != nil {
+		return fmt.Errorf("unpinning recipe: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: no recipe pinned to project %s", ErrNotFound, projectID)
+	}
+	return nil
+}
+
+// Pinned returns a project's recipe pin, if any.
+func (s *Store) Pinned(ctx context.Context, projectID string) (Pin, bool, error) {
+	row := s.db.ReadDB().QueryRowContext(ctx,
+		`SELECT project_id, recipe_id, version, image, digest, pinned_at
+		 FROM project_recipes WHERE project_id = ?`, projectID)
+	var p Pin
+	var pinned string
+	if err := row.Scan(&p.ProjectID, &p.RecipeID, &p.Version, &p.Image, &p.Digest, &pinned); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Pin{}, false, nil
+		}
+		return Pin{}, false, fmt.Errorf("reading recipe pin: %w", err)
+	}
+	p.PinnedAt = parseRecipeTime(pinned)
+	return p, true, nil
+}
+
+// PinnedImage returns the digest-pinned image reference for a project, or an
+// empty string when the project uses the configured default.
+func (s *Store) PinnedImage(ctx context.Context, projectID string) (string, error) {
+	p, ok, err := s.Pinned(ctx, projectID)
+	if err != nil || !ok {
+		return "", err
+	}
+	return p.Reference(), nil
 }
 
 func (s *Store) decide(ctx context.Context, id, version string, from, to Status, c Consent) (Record, error) {

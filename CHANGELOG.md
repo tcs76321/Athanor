@@ -10,6 +10,18 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Project recipe pins drive the Job Pod image (2026-11-28)
+
+- **An approved recipe can now be attached to a project and used for real.**
+  Migration 0064 adds `project_recipes`; `recipe.Store.Pin` requires an
+  approved version with a valid SBOM, digest, and image repository, and stores
+  `Image@Digest`. The Job Pod lifecycle resolves the project pin before
+  falling back to `job_pod.image`, and a resolver failure fails the pod start
+  instead of silently running the wrong runtime. `GET/POST/DELETE
+  /projects/{id}/recipe`, `athanor recipe pin|unpin|pinned`, and a pin form on
+  the approved recipe page expose it. Pinning does not build, install, or
+  update anything. ADR-0157.
+
 ### Project chat can start an explicit run (2026-11-28)
 
 - **`/run <goal>` starts work from project chat.** It creates the goal/task

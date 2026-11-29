@@ -251,6 +251,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | Recipe build/use consents are ordered, hash-bound, and audited | ADR-0157 | migration 0063; `internal/recipe.Store`; `TestRecipeLifecycle`, `TestApproveBuildRejectsWrongEvidenceHash`, `TestUseRequiresBuildAndManifest` | proven |
 | The recipe surface exposes only governed transitions, never installation | ADR-0157 | `internal/api/recipe.go`; `TestRecipeRoutes`; no install route | proven structurally |
 | The Recipes page shows evidence, review, consents, and audit without an install control | ADR-0157 | `internal/ui/recipes.go`, `recipesBody`; `TestRecipesPageListsAndApproves` | proven |
+| A project pin requires an approved built recipe and drives the Job Pod image | ADR-0157 | migration 0064; `recipe.Store.Pin`; `podLifecycleAdapter.SetRecipeImages`; `TestRecipeLifecycle`, `TestPodLifecycleUsesPinnedRecipeImage`, `TestPodLifecycleRecipeResolverFailureFailsEnsure` | proven |
 
 ## Rule
 
