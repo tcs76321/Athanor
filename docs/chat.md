@@ -23,7 +23,9 @@ write surface; project chat is bound to one project.
 /status                 /jobs                    /job <id>
 /artifact <id>          /fetch <url>             /help
 /read <path>            /search <text>           /run <goal>
-/new <goal>             @file:<path>  @artifact:<id>  @job:<id>  @source:<url>
+/plan                   /review                  /recipe
+/approve [<id>]         /new <goal>
+@file:<path>  @artifact:<id>  @job:<id>  @source:<url>
 ```
 
 - `/read`, `/search`, and `/run` are project-only.
@@ -33,8 +35,10 @@ write surface; project chat is bound to one project.
 - `/fetch` is the static web rung: the §21.5 gateway + Reader Mode, with the
   allowlist, DNS pinning, rate limits, header sanitization, response cap, and
   injection scanner. Chat never opens a socket itself.
-- `/plan`, `/review`, `/recipe`, and `/approve` are recognized but answer
-  honestly that they are not available yet.
+- `/plan` shows the current task plan; `/review` shows the review queue;
+  `/recipe` shows the pinned recipe or approved versions; `/approve` lists
+  pending HITL requests and approves one only by explicit id. All are
+  engine-routed.
 
 Natural-language messages are routed to a closed read intent (`answer`,
 `status`, `explain_failure`, artifact/job read). If the route is ambiguous, the

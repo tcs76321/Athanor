@@ -258,6 +258,8 @@ demo. A claim without a proof is either removed or marked as a target.
 | A browser session has a closed action protocol, host policy, bounds, and always closes | ADR-0158 | `internal/browser`; `TestPolicyURL`, `TestActionAllowlist`, `TestRunActionsAndCloses`, `TestRunClosesAfterActionFailure`, `TestRunBoundsActionsAndOutput` | proven |
 | A forge pod build is network-none by default, uses a private context, and requires a complete SBOM + digest | ADR-0159 | `recipe.PodBuilder`; `TestPodBuilderWritesContextAndDelegates`, `TestPodBuilderFailsClosed`, `TestPodBuilderRejectsIncompleteResult` | proven |
 | Pod HTTP(S) egress goes through the policy-enforcing proxy with pinned IPs | ADR-0160 | `gateway.Proxy`; `TestProxyHTTP`, `TestProxyDeniesOffList`, `TestProxyConnectTLS` | proven |
+| The package proxy is deny-by-default with an explicit official-registry allowlist | ADR-0160 | `recipe.NewPackageProxyPolicy`; `TestPackageProxyPolicy`, `TestPackageProxyPolicyExtraHosts` | proven |
+| Chat `/plan`, `/review`, `/recipe`, and `/approve` are engine-routed | ADR-0156 | `internal/chat` route + `Service.Ask`; `TestPlanReviewRecipeAndApproveSurfaces` | proven |
 
 ## Rule
 

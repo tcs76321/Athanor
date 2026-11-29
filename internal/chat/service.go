@@ -17,8 +17,10 @@ import (
 	"github.com/tcs76321/athanor/internal/airlock/paths"
 	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/firstuse"
+	"github.com/tcs76321/athanor/internal/hitl"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/recipe"
 	"github.com/tcs76321/athanor/internal/store"
 )
 
@@ -68,6 +70,25 @@ type Freezer interface {
 	Frozen() bool
 }
 
+// ReviewQueue is the read-only review queue surface.
+type ReviewQueue interface {
+	Queue(ctx context.Context, limit int) ([]string, error)
+}
+
+// RecipeReader is the read-only recipe surface.
+type RecipeReader interface {
+	Pinned(ctx context.Context, projectID string) (recipe.Pin, bool, error)
+	List(ctx context.Context, status recipe.Status, limit int) ([]recipe.Record, error)
+	Get(ctx context.Context, id, version string) (recipe.Record, error)
+}
+
+// Approvals is the HITL queue. Chat can list pending requests and, by an
+// explicit command, approve one; rejection stays in the Inbox UI.
+type Approvals interface {
+	Pending(ctx context.Context) ([]hitl.Request, error)
+	Decide(ctx context.Context, id, action, note string, deferFor time.Duration) (hitl.Request, error)
+}
+
 // Deps wires the read model the engine uses to build a grounded reply.
 type Deps struct {
 	Repo      *Repo
@@ -79,6 +100,9 @@ type Deps struct {
 	Fetcher   Fetcher
 	Engine    Enqueuer
 	Freezer   Freezer
+	Reviews   ReviewQueue
+	Recipes   RecipeReader
+	Approvals Approvals
 }
 
 // Service owns the engine-routed chat turn.
@@ -100,6 +124,18 @@ func (s *Service) SetFetcher(f Fetcher) {
 	if s != nil {
 		s.deps.Fetcher = f
 	}
+}
+
+// SetReadSurfaces wires the optional review, recipe, and approval read
+// surfaces after their services are constructed. nil keeps the corresponding
+// command honest ("not available").
+func (s *Service) SetReadSurfaces(reviews ReviewQueue, recipes RecipeReader, approvals Approvals) {
+	if s == nil {
+		return
+	}
+	s.deps.Reviews = reviews
+	s.deps.Recipes = recipes
+	s.deps.Approvals = approvals
 }
 
 // New returns a chat service. A nil Repo or Store is a construction error on
@@ -235,6 +271,36 @@ func (s *Service) Ask(ctx context.Context, in AskInput) (AskResult, error) {
 		return s.finishEngineOnly(ctx, result, fmt.Sprintf(
 			"Started **%s** as job `%s`. [Open the run](/ui/jobs/%s) to watch phases, tokens, and the artifact.",
 			strings.TrimSpace(route.Arg), jobID, jobID))
+	}
+	if route.Intent == IntentApprove {
+		if s.deps.Approvals == nil {
+			return s.finishEngineOnly(ctx, result, "The approval queue is not available on this daemon.")
+		}
+		arg := strings.TrimSpace(route.Arg)
+		if arg == "" {
+			pending, err := s.deps.Approvals.Pending(ctx)
+			if err != nil {
+				return s.finishEngineOnly(ctx, result, "I could not read the approval queue: "+err.Error())
+			}
+			if len(pending) == 0 {
+				return s.finishEngineOnly(ctx, result, "No approvals are pending.")
+			}
+			var b strings.Builder
+			b.WriteString("Pending approvals:\n\n")
+			for _, req := range pending {
+				fmt.Fprintf(&b, "- `%s` — %s (%s)\n", req.ID, req.Type, req.Severity)
+			}
+			b.WriteString("\nUse `/approve <id> [note]` for an explicit approval. Rejection stays in the Inbox.")
+			return s.finishEngineOnly(ctx, result, b.String())
+		}
+		fields := strings.Fields(arg)
+		id := fields[0]
+		note := strings.Join(fields[1:], " ")
+		req, err := s.deps.Approvals.Decide(ctx, id, "approve", note, 0)
+		if err != nil {
+			return s.finishEngineOnly(ctx, result, "I could not approve that request: "+err.Error())
+		}
+		return s.finishEngineOnly(ctx, result, fmt.Sprintf("Approved `%s` (%s, %s).", req.ID, req.Type, req.Severity))
 	}
 
 	sources, engineReply, err := s.buildSources(ctx, in.Scope, p, route)
@@ -407,6 +473,86 @@ func (s *Service) buildSources(ctx context.Context, scope Scope, p project.Proje
 			content += "\n\n… (truncated by the gateway response cap)"
 		}
 		b.add("web", fetched.FinalURL, label, content)
+	case IntentPlan:
+		if scope != ScopeProject {
+			return nil, "A plan needs a project conversation.", nil
+		}
+		s.addProject(b, p)
+		if s.deps.Projects != nil {
+			tasks, err := s.deps.Projects.TasksByProject(ctx, p.ID)
+			if err != nil {
+				return nil, "I could not read the plan: " + err.Error(), nil
+			}
+			b.add("plan", p.ID, "Project tasks", renderTasks(tasks))
+		}
+	case IntentReview:
+		if s.deps.Reviews == nil || s.deps.Artifacts == nil {
+			return nil, "The review queue is not available on this daemon.", nil
+		}
+		ids, err := s.deps.Reviews.Queue(ctx, 10)
+		if err != nil {
+			return nil, "I could not read the review queue: " + err.Error(), nil
+		}
+		if len(ids) == 0 {
+			return nil, "The review queue is empty.", nil
+		}
+		for _, id := range ids {
+			art, err := s.deps.Artifacts.Get(ctx, id)
+			if err != nil {
+				continue
+			}
+			b.add("review", art.ID,
+				fmt.Sprintf("Review: %s v%d (%s)", art.Kind, art.Version, art.ProjectID),
+				fmt.Sprintf("artifact: %s\nkind: %s\nversion: %d\nproject: %s\ncreated: %s",
+					art.ID, art.Kind, art.Version, art.ProjectID, art.CreatedAt.Format(time.RFC3339)))
+		}
+	case IntentRecipe:
+		if s.deps.Recipes == nil {
+			return nil, "The recipe ledger is not available on this daemon.", nil
+		}
+		arg := strings.TrimSpace(route.Arg)
+		if scope == ScopeProject && (arg == "" || arg == "pinned") {
+			pin, ok, err := s.deps.Recipes.Pinned(ctx, p.ID)
+			if err != nil {
+				return nil, "I could not read the project recipe: " + err.Error(), nil
+			}
+			if ok {
+				b.add("recipe", pin.RecipeID+"@"+pin.Version,
+					"Pinned recipe: "+pin.RecipeID+"@"+pin.Version,
+					fmt.Sprintf("recipe: %s\nversion: %s\nimage: %s\ndigest: %s\npinned: %s",
+						pin.RecipeID, pin.Version, pin.Image, pin.Digest, pin.PinnedAt.Format(time.RFC3339)))
+				return b.sources, "", nil
+			}
+			return nil, "This project uses the base pod; no recipe is pinned.", nil
+		}
+		if strings.HasPrefix(arg, "show ") {
+			fields := strings.Fields(arg)
+			if len(fields) < 3 {
+				return nil, "Usage: /recipe show <id> <version>", nil
+			}
+			rec, err := s.deps.Recipes.Get(ctx, fields[1], fields[2])
+			if err != nil {
+				return nil, "I could not find that recipe: " + err.Error(), nil
+			}
+			b.add("recipe", rec.ID+"@"+rec.Version,
+				"Recipe: "+rec.ID+"@"+rec.Version,
+				fmt.Sprintf("status: %s\ntechnology: %s\nbase: %s\nimage: %s\ndigest: %s",
+					rec.Status, rec.Technology, rec.Manifest.Base, rec.Manifest.Image, rec.Digest))
+			return b.sources, "", nil
+		}
+		list, err := s.deps.Recipes.List(ctx, recipe.StatusApproved, 10)
+		if err != nil {
+			return nil, "I could not read the recipe ledger: " + err.Error(), nil
+		}
+		if len(list) == 0 {
+			return nil, "No approved recipes are recorded.", nil
+		}
+		for _, rec := range list {
+			b.add("recipe", rec.ID+"@"+rec.Version,
+				"Recipe: "+rec.ID+"@"+rec.Version,
+				fmt.Sprintf("status: %s\ntechnology: %s\nimage: %s\ndigest: %s",
+					rec.Status, rec.Technology, rec.Manifest.Image, rec.Digest))
+		}
 	case IntentStatus:
 		if scope == ScopeProject {
 			active, _ := s.deps.Jobs.Active(ctx)

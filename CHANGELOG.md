@@ -10,6 +10,19 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Package proxy policy and remaining chat commands (2026-11-28)
+
+- **The forge package proxy has an explicit official-registry allowlist.**
+  `recipe.NewPackageProxyPolicy` builds a deny-by-default gateway policy from
+  the vendor registries and OS archives recipes use; an extra host is only an
+  explicit operator addition. Tests cover PyPI/npm/NuGet/Debian and an
+  unofficial denial.
+- **Chat now exposes `/plan`, `/review`, `/recipe`, and `/approve`.** `/plan`
+  shows the current task plan; `/review` shows the review queue; `/recipe`
+  shows the pinned recipe or approved versions; `/approve` lists pending HITL
+  requests and approves one only by explicit id. All are engine-routed; the
+  model still never selects an operation.
+
 ### Shared pod egress proxy (2026-11-28)
 
 - **One policy-enforcing forward proxy now serves the isolated pods.**

@@ -63,10 +63,10 @@ protocol.
 
 7. **Commands are explicit.** `/status`, `/jobs`, `/job <id>`,
    `/artifact <id>`, `/fetch <url>`, `/help`, project-only `/read <path>` and
-   `/search <text>`, project-only `/run <goal>`, and Workshop-only
-   `/new <goal>` are the first slice. `/plan`, `/review`, `/recipe`, and
-   `/approve` are recognized and answered honestly as unavailable until their
-   confirmation/HITL paths land.
+   `/search <text>`, project-only `/run <goal>` and `/plan`, `/review`,
+   `/recipe`, `/approve`, and Workshop-only `/new <goal>` are the first slice.
+   `/approve` lists pending HITL requests and approves one only by explicit id;
+   rejection remains in the Inbox.
 
 8. **Static web is the first ladder rung.** `/fetch` runs through the §21.5
    gateway Client and Reader Mode exactly as a research task does: allowlist,

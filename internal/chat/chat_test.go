@@ -6,10 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/hitl"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/recipe"
 	"github.com/tcs76321/athanor/internal/store"
 	"github.com/tcs76321/athanor/migrations"
 )
@@ -30,7 +33,7 @@ func TestRouteMessage(t *testing.T) {
 		{"search", ScopeProject, true, "/search BeginTx", IntentSearch},
 		{"job", ScopeGlobal, false, "/job abc", IntentJob},
 		{"artifact", ScopeProject, true, "/artifact art-1", IntentArtifact},
-		{"not enabled", ScopeProject, true, "/plan", IntentNotEnabled},
+		{"unknown", ScopeProject, true, "/bogus", IntentHelp},
 		{"fetch", ScopeGlobal, false, "/fetch https://example.com", IntentFetch},
 		{"new project workshop", ScopeWorkshop, false, "/new Build a tiny CLI", IntentNewProject},
 		{"new project global", ScopeGlobal, false, "/new Build a tiny CLI", IntentHelp},
@@ -96,6 +99,42 @@ func (f *fakeGenerator) Generate(ctx context.Context, system, user string) (Gene
 	return Generation{Content: f.reply, Model: "fake", PromptTokens: 10, CompletionTokens: 5}, nil
 }
 
+type fakeReviews struct{ ids []string }
+
+func (f *fakeReviews) Queue(ctx context.Context, limit int) ([]string, error) { return f.ids, nil }
+
+type fakeRecipes struct {
+	pin  recipe.Pin
+	has  bool
+	list []recipe.Record
+}
+
+func (f *fakeRecipes) Pinned(ctx context.Context, projectID string) (recipe.Pin, bool, error) {
+	return f.pin, f.has, nil
+}
+func (f *fakeRecipes) List(ctx context.Context, status recipe.Status, limit int) ([]recipe.Record, error) {
+	return f.list, nil
+}
+func (f *fakeRecipes) Get(ctx context.Context, id, version string) (recipe.Record, error) {
+	for _, r := range f.list {
+		if r.ID == id && r.Version == version {
+			return r, nil
+		}
+	}
+	return recipe.Record{}, recipe.ErrNotFound
+}
+
+type fakeApprovals struct {
+	pending []hitl.Request
+	decided string
+}
+
+func (f *fakeApprovals) Pending(ctx context.Context) ([]hitl.Request, error) { return f.pending, nil }
+func (f *fakeApprovals) Decide(ctx context.Context, id, action, note string, deferFor time.Duration) (hitl.Request, error) {
+	f.decided = id
+	return hitl.Request{ID: id}, nil
+}
+
 type fakeEnqueuer struct{ ids []string }
 
 func (f *fakeEnqueuer) Enqueue(id string) { f.ids = append(f.ids, id) }
@@ -105,18 +144,21 @@ type fakeFreezer struct{ frozen bool }
 func (f fakeFreezer) Frozen() bool { return f.frozen }
 
 type fixture struct {
-	svc      *Service
-	repo     *Repo
-	projects *project.Repo
-	jobs     *job.Repository
-	arts     *artifact.Store
-	project  project.Project
-	job      job.Job
-	artifact artifact.Artifact
-	gen      *fakeGenerator
-	fetch    *fakeFetcher
-	engine   *fakeEnqueuer
-	freezer  fakeFreezer
+	svc       *Service
+	repo      *Repo
+	projects  *project.Repo
+	jobs      *job.Repository
+	arts      *artifact.Store
+	project   project.Project
+	job       job.Job
+	artifact  artifact.Artifact
+	gen       *fakeGenerator
+	fetch     *fakeFetcher
+	engine    *fakeEnqueuer
+	freezer   fakeFreezer
+	reviews   *fakeReviews
+	recipes   *fakeRecipes
+	approvals *fakeApprovals
 }
 
 func setup(t *testing.T) *fixture {
@@ -157,11 +199,16 @@ func setup(t *testing.T) *fixture {
 	fetch := &fakeFetcher{}
 	engine := &fakeEnqueuer{}
 	freezer := fakeFreezer{}
+	reviews := &fakeReviews{ids: []string{a.ID}}
+	recipes := &fakeRecipes{}
+	approvals := &fakeApprovals{}
 	repo := NewRepo(s)
 	svc := New(Deps{Repo: repo, Store: s, Projects: projects, Jobs: jobs, Artifacts: arts,
-		Generator: gen, Fetcher: fetch, Engine: engine, Freezer: freezer})
+		Generator: gen, Fetcher: fetch, Engine: engine, Freezer: freezer,
+		Reviews: reviews, Recipes: recipes, Approvals: approvals})
 	return &fixture{svc: svc, repo: repo, projects: projects, jobs: jobs, arts: arts,
-		project: p, job: j, artifact: a, gen: gen, fetch: fetch, engine: engine, freezer: freezer}
+		project: p, job: j, artifact: a, gen: gen, fetch: fetch, engine: engine, freezer: freezer,
+		reviews: reviews, recipes: recipes, approvals: approvals}
 }
 
 func TestAskProjectAnswerPersistsCitationAndSources(t *testing.T) {
@@ -323,6 +370,84 @@ func TestGlobalNewProjectIsRefused(t *testing.T) {
 	}
 }
 
+func TestPlanReviewRecipeAndApproveSurfaces(t *testing.T) {
+	f := setup(t)
+
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/plan",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundPlan := false
+	for _, s := range res.Sources {
+		if s.Kind == "plan" {
+			foundPlan = true
+		}
+	}
+	if !foundPlan {
+		t.Fatalf("plan source missing: %+v", res.Sources)
+	}
+
+	res, err = f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/review"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundReview := false
+	for _, s := range res.Sources {
+		if s.Kind == "review" {
+			foundReview = true
+		}
+	}
+	if !foundReview {
+		t.Fatalf("review source missing: %+v", res.Sources)
+	}
+
+	res, err = f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/recipe",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "base pod") {
+		t.Fatalf("recipe reply = %q", res.Assistant.Content)
+	}
+
+	f.recipes.list = []recipe.Record{{ID: "python-base", Version: "3.12.7",
+		Technology: "python", Status: recipe.StatusApproved,
+		Manifest: recipe.Manifest{Image: "ghcr.io/x/python"}, Digest: testDigestChat}}
+	res, err = f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/recipe list"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundRecipe := false
+	for _, s := range res.Sources {
+		if s.Kind == "recipe" {
+			foundRecipe = true
+		}
+	}
+	if !foundRecipe {
+		t.Fatalf("recipe source missing: %+v", res.Sources)
+	}
+
+	f.approvals.pending = []hitl.Request{{ID: "h1", Type: "git_push", Severity: "high"}}
+	res, err = f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/approve"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "h1") {
+		t.Fatalf("approval list = %q", res.Assistant.Content)
+	}
+	if _, err := f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/approve h1 looks good"}); err != nil {
+		t.Fatal(err)
+	}
+	if f.approvals.decided != "h1" {
+		t.Fatalf("decided = %q", f.approvals.decided)
+	}
+}
+
+const testDigestChat = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
 func TestAskFetchAddsWebSource(t *testing.T) {
 	f := setup(t)
 	res, err := f.svc.Ask(context.Background(), AskInput{
@@ -374,18 +499,18 @@ func TestAskHelpNeverCallsModel(t *testing.T) {
 	}
 }
 
-func TestAskNotEnabledIsHonest(t *testing.T) {
+func TestUnknownCommandIsHonestAndModelFree(t *testing.T) {
 	f := setup(t)
 	res, err := f.svc.Ask(context.Background(), AskInput{
-		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/plan",
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/bogus",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !res.EngineOnly {
-		t.Fatal("unavailable action must not call the model")
+		t.Fatal("an unknown command must not call the model")
 	}
-	if !strings.Contains(res.Assistant.Content, "not available") {
+	if !strings.Contains(res.Assistant.Content, "Unknown command") {
 		t.Fatalf("reply = %q", res.Assistant.Content)
 	}
 }

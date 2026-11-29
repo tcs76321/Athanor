@@ -57,6 +57,10 @@ const (
 	IntentFetch          Intent = "fetch"
 	IntentNewProject     Intent = "new_project"
 	IntentRun            Intent = "run"
+	IntentPlan           Intent = "plan"
+	IntentReview         Intent = "review"
+	IntentRecipe         Intent = "recipe"
+	IntentApprove        Intent = "approve"
 	IntentHelp           Intent = "help"
 	// IntentNotEnabled is a recognized future action (plan, run, recipe,
 	// review, approve) that the current build does not execute. The engine
@@ -161,6 +165,17 @@ func routeCommand(scope Scope, hasProject bool, text string) Route {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /run <goal> (this starts a job immediately)"}
 		}
 		return Route{Intent: IntentRun, Command: cmd, Arg: arg, NeedsProject: true}
+	case "/plan":
+		if !hasProject {
+			return Route{Intent: IntentHelp, Command: cmd, Note: "A plan needs a project conversation."}
+		}
+		return Route{Intent: IntentPlan, Command: cmd, Arg: arg, NeedsProject: true}
+	case "/review":
+		return Route{Intent: IntentReview, Command: cmd, Arg: arg}
+	case "/recipe":
+		return Route{Intent: IntentRecipe, Command: cmd, Arg: arg}
+	case "/approve":
+		return Route{Intent: IntentApprove, Command: cmd, Arg: arg}
 	case "/new":
 		if scope != ScopeWorkshop {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Creating a project is available in the Workshop surface (/ui/workshop)."}
@@ -169,13 +184,6 @@ func routeCommand(scope Scope, hasProject bool, text string) Route {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /new <goal>"}
 		}
 		return Route{Intent: IntentNewProject, Command: cmd, Arg: arg}
-	case "/plan", "/review", "/recipe", "/approve":
-		return Route{
-			Intent:  IntentNotEnabled,
-			Command: cmd,
-			Arg:     arg,
-			Note:    strings.TrimPrefix(cmd, "/") + " is not available in this read-only chat milestone. The command is recognized but the engine will not act on it yet.",
-		}
 	default:
 		return Route{Intent: IntentHelp, Command: cmd, Note: "Unknown command " + cmd + ". Use /help for the command list."}
 	}
@@ -216,11 +224,15 @@ func HelpText(scope Scope) string {
 	b.WriteString("- `/job <id>` — one job and its recent events\n")
 	b.WriteString("- `/artifact <id>` — one artifact's content\n")
 	b.WriteString("- `/fetch <url>` — one static page through the gateway/Reader\n")
+	b.WriteString("- `/review` — the review queue\n")
+	b.WriteString("- `/recipe` — the pinned or approved recipe\n")
+	b.WriteString("- `/approve` — list pending approvals; `/approve <id>` approves one\n")
 	b.WriteString("- `/help` — this list\n")
 	if scope == ScopeProject {
 		b.WriteString("- `/read <path>` — one repository-relative file\n")
 		b.WriteString("- `/search <text>` — search the repository (bounded)\n")
 		b.WriteString("- `/run <goal>` — start a job immediately (explicit command)\n")
+		b.WriteString("- `/plan` — the current task plan\n")
 	}
 	if scope == ScopeWorkshop {
 		b.WriteString("- `/new <goal>` — create a project (explicit Workshop write)\n")
