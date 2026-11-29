@@ -146,6 +146,7 @@ type RecipeLedger interface {
 	Reject(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
 	Revoke(ctx context.Context, id, version, reason string) (recipe.Record, error)
 	Pin(ctx context.Context, projectID, id, version string) (recipe.Pin, error)
+	Pinned(ctx context.Context, projectID string) (recipe.Pin, bool, error)
 }
 
 // Deps wires the UI to the Core's stores and services.

@@ -704,6 +704,7 @@ const projectBody = `
     <div><div class="l muted">Capabilities</div><div>{{join .Project.Capabilities}}</div></div>
     <div><div class="l muted">Repository</div><div class="mono wrap">{{if .Project.RepositoryPath}}{{.Project.RepositoryPath}}{{else}}—{{end}}</div></div>
     <div><div class="l muted">Verification</div><div class="mono wrap">{{if .Project.TestCommand}}{{.Project.TestCommand}}{{else}}No test command detected; the judge decides{{end}}</div></div>
+    <div><div class="l muted">Recipe</div><div>{{if .PinnedRecipe}}<a class="mono" href="/ui/recipes/{{.PinnedRecipe.RecipeID}}/{{.PinnedRecipe.Version}}">{{.PinnedRecipe.RecipeID}}@{{.PinnedRecipe.Version}}</a>{{else}}Base pod{{end}}</div></div>
     <div><div class="l muted">Created</div><div>{{.Project.CreatedAt | when}}</div></div>
   </div>
 </div>

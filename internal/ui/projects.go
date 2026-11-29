@@ -13,6 +13,7 @@ import (
 	"github.com/tcs76321/athanor/internal/firstuse"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/recipe"
 	"github.com/tcs76321/athanor/internal/strategy"
 	"github.com/tcs76321/athanor/internal/telemetry"
 	"github.com/tcs76321/athanor/internal/trigger"
@@ -209,8 +210,15 @@ func (u *UI) handleProject(w http.ResponseWriter, r *http.Request) {
 			scheduled = list
 		}
 	}
+	var pinnedRecipe *recipe.Pin
+	if u.deps.Recipes != nil {
+		if pin, ok, err := u.deps.Recipes.Pinned(ctx, p.ID); err == nil && ok {
+			pinnedRecipe = &pin
+		}
+	}
 	u.render(w, "Project "+p.Name, projectBody, map[string]any{
 		"Project": p, "Artifacts": arts, "Corrections": corr, "Work": work,
+		"PinnedRecipe":   pinnedRecipe,
 		"ArtifactsTotal": artsTotal, "CorrectionsTotal": corrTotal,
 		"ArtifactFilter": artFilter,
 		"CanPush":        u.deps.Pusher != nil, "PushRequested": r.URL.Query().Get("push") == "requested",
