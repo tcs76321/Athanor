@@ -37,11 +37,12 @@ protocol.
    only citations that resolve to its own source list.
 
 3. **Scopes are explicit.** `global` reads across projects and cannot write;
-   `workshop` is the reserved limited-write global surface (project creation,
-   recipe proposals — later milestones); `project` is bound to exactly one
-   project. A conversation cannot change scope or project after creation. The
-   first slice is deliberately read-only: mutating intents return an honest
-   "not available" answer instead of guessing.
+   `workshop` is the limited-write global surface (project creation by
+   explicit `/new <goal>`, future recipe proposals); `project` is bound to
+   exactly one project. A conversation cannot change scope or project after
+   creation. The first slice is read-only except for the Workshop's typed
+   `/new` command; every other mutating intent returns an honest "not
+   available" answer instead of guessing.
 
 4. **The model is optional.** Help, a failed read/search, an empty result, and
    an unavailable action are engine-only replies. A model failure leaves the
@@ -59,10 +60,10 @@ protocol.
    `GET /chat/conversations/{id}` are read-only.
 
 7. **Commands are explicit.** `/status`, `/jobs`, `/job <id>`,
-   `/artifact <id>`, `/fetch <url>`, `/help`, and project-only `/read <path>`
-   and `/search <text>` are the first slice. `/plan`, `/run`, `/review`,
-   `/recipe`, and `/approve` are recognized and answered honestly as
-   unavailable until their confirmation/HITL paths land.
+   `/artifact <id>`, `/fetch <url>`, `/help`, project-only `/read <path>` and
+   `/search <text>`, and Workshop-only `/new <goal>` are the first slice.
+   `/plan`, `/run`, `/review`, `/recipe`, and `/approve` are recognized and
+   answered honestly as unavailable until their confirmation/HITL paths land.
 
 8. **Static web is the first ladder rung.** `/fetch` runs through the §21.5
    gateway Client and Reader Mode exactly as a research task does: allowlist,

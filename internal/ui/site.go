@@ -31,6 +31,7 @@ type surface struct {
 var surfaces = []surface{
 	{"Work", "Dashboard", "/ui", "What needs you and what the machine is doing"},
 	{"Work", "Chat", "/ui/chat", "Engine-routed conversation with sourced answers"},
+	{"Work", "Workshop", "/ui/workshop", "Limited-write global surface: create a project by explicit command"},
 	{"Work", "Inbox", "/ui/notifications", "Approvals, reviews, alarms, failures"},
 	{"Work", "Projects", "/ui/projects", "All projects and their work history"},
 	{"Work", "New project", "/ui/projects/new", "Start a project and its onboarding"},

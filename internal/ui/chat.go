@@ -20,6 +20,11 @@ func (u *UI) handleChat(w http.ResponseWriter, r *http.Request) {
 	u.renderChat(w, r, chat.ScopeGlobal, "", project.Project{}, "")
 }
 
+// handleWorkshop renders the limited-write global surface.
+func (u *UI) handleWorkshop(w http.ResponseWriter, r *http.Request) {
+	u.renderChat(w, r, chat.ScopeWorkshop, "", project.Project{}, "")
+}
+
 // handleProjectChat renders one project's conversation surface.
 func (u *UI) handleProjectChat(w http.ResponseWriter, r *http.Request) {
 	p, err := u.deps.Projects.Get(r.Context(), r.PathValue("id"))
@@ -68,6 +73,9 @@ func (u *UI) renderChat(w http.ResponseWriter, r *http.Request, scope chat.Scope
 	if scope == chat.ScopeProject {
 		title = "Chat — " + p.Name
 	}
+	if scope == chat.ScopeWorkshop {
+		title = "Workshop"
+	}
 	u.render(w, title, chatBody, map[string]any{
 		"Scope":        scope,
 		"Project":      p,
@@ -85,6 +93,10 @@ func (u *UI) renderChat(w http.ResponseWriter, r *http.Request, scope chat.Scope
 
 func (u *UI) handleChatPost(w http.ResponseWriter, r *http.Request) {
 	u.postChat(w, r, chat.ScopeGlobal, "")
+}
+
+func (u *UI) handleWorkshopPost(w http.ResponseWriter, r *http.Request) {
+	u.postChat(w, r, chat.ScopeWorkshop, "")
 }
 
 func (u *UI) handleProjectChatPost(w http.ResponseWriter, r *http.Request) {
@@ -132,6 +144,9 @@ func (u *UI) postChat(w http.ResponseWriter, r *http.Request, scope chat.Scope, 
 	path := "/ui/chat"
 	if scope == chat.ScopeProject {
 		path = "/ui/projects/" + url.PathEscape(projectID) + "/chat"
+	}
+	if scope == chat.ScopeWorkshop {
+		path = "/ui/workshop"
 	}
 	http.Redirect(w, r, path+"?conversation="+url.QueryEscape(res.Conversation.ID), http.StatusSeeOther)
 }

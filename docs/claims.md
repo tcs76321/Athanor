@@ -242,6 +242,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | Chat scopes cannot cross | ADR-0156 | `ValidateScope`; `TestAskRejectsCrossScopeConversation` | proven |
 | Chat file reads use the airlock path library and reject traversal | ADR-0156 | `chat.readProjectFile`; `TestAskReadFileAndTraversalRejected` | proven |
 | Chat turns are durable before the model call | ADR-0156 | migration 0062; `TestAskProjectAnswerPersistsCitationAndSources`; `AppendMessage` user-first order | proven |
+| Workshop `/new` is an explicit command, not a model action | ADR-0156 | `chat.RouteMessage` (Workshop-only), `Service.Ask`; `TestWorkshopNewProjectIsExplicitAndDurable`, `TestGlobalNewProjectIsRefused` | proven |
 | Chat `/fetch` goes through the gateway/Reader, not its own socket | ADR-0156 | `chatFetcher` in `cmd/athanor/chat_fetcher.go`; `internal/gate/gate_chat_test.go` forbids `net/http` in `internal/chat`; `TestAskFetchAddsWebSource` | proven structurally |
 | A recipe cannot express `curl | sh`, an unpinned base, or an unofficial source | ADR-0157 | `internal/recipe` (`Manifest.ValidateProposal`, `SourcePolicy`); `TestValidateProposalRejectsUnsafeShapes`, `TestSourcePolicy` | proven |
 | A recipe needs build consent before use consent, and a built SBOM + digest | ADR-0157 | `ValidateApproved`, `ValidateConsent`, `AllowUse`; `TestValidateApprovedRequiresForgeResult`, `TestConsentOrdering` | proven |

@@ -63,6 +63,15 @@ func TestChatPageGlobal(t *testing.T) {
 	}
 }
 
+func TestWorkshopPage(t *testing.T) {
+	f := setup(t)
+	f.ui.deps.Chat = &fakeUIChat{}
+	status, body := get(t, f.ts.URL+"/ui/workshop")
+	if status != http.StatusOK || !strings.Contains(body, "Limited-write global surface") {
+		t.Fatalf("workshop: %d %s", status, body)
+	}
+}
+
 func TestChatProjectPostAndRender(t *testing.T) {
 	f := setup(t)
 	fake := &fakeUIChat{conv: chat.Conversation{ID: "c1", Scope: chat.ScopeProject, ProjectID: f.project.ID, Title: "hello"}}

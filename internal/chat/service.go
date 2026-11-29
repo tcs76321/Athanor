@@ -183,6 +183,21 @@ func (s *Service) Ask(ctx context.Context, in AskInput) (AskResult, error) {
 	if route.Intent == IntentNotEnabled {
 		return s.finishEngineOnly(ctx, result, route.Note)
 	}
+	if route.Intent == IntentNewProject {
+		if in.Scope != ScopeWorkshop {
+			return s.finishEngineOnly(ctx, result, "Creating a project is available in the Workshop surface.")
+		}
+		if s.deps.Projects == nil {
+			return s.finishEngineOnly(ctx, result, "Project storage is not available on this daemon.")
+		}
+		created, _, err := s.deps.Projects.CreateInferred(ctx, "", route.Arg, "", nil)
+		if err != nil {
+			return s.finishEngineOnly(ctx, result, "I could not create that project: "+err.Error())
+		}
+		return s.finishEngineOnly(ctx, result, fmt.Sprintf(
+			"Created project **%s** (`%s`). Open its Chat tab to plan the work, or use the project page to set a repository, limits, and sources.",
+			created.Name, created.ID))
+	}
 
 	sources, engineReply, err := s.buildSources(ctx, in.Scope, p, route)
 	if err != nil {

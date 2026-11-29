@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Workshop: explicit global project creation (2026-11-28)
+
+- **The limited-write global surface is live.** `/ui/workshop` (and
+  `athanor chat -scope workshop`) accepts `/new <goal>`, which creates a
+  project from an explicit user command. The model still writes prose only;
+  there is no model-proposed action. `/new` is refused in the read-only global
+  scope, and project creation is a durable `projects` row with the inferred
+  capability set, ready for the project's Chat tab.
+
 ### Recipe consent UI (2026-11-28)
 
 - **The Recipes page makes the three-key gate visible.** `/ui/recipes` lists

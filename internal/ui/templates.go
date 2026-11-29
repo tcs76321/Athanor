@@ -34,6 +34,7 @@ func document(body string) string {
     <nav aria-label="Work">
       <a href="/ui"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9h13v-9"/></svg>Dashboard</a>
       <a href="/ui/chat"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v11H8l-4 3z"/></svg>Chat</a>
+      <a href="/ui/workshop">Workshop</a>
       <a href="/ui/notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16v12H7l-3 3z"/></svg>Inbox <span class="badge" id="alert-count" hidden></span></a>
       <a href="/ui/projects"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>Projects</a>
       <a href="/ui/artifacts"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v5h4"/></svg>Library</a>
@@ -280,9 +281,10 @@ const chatUnavailableBody = `
 `
 
 const chatBody = `
-<h1>Chat{{if .ProjectChat}} — {{.Project.Name}}{{end}}</h1>
+<h1>{{if .Workshop}}Workshop{{else}}Chat{{if .ProjectChat}} — {{.Project.Name}}{{end}}{{end}}</h1>
 <p class="sub">
   {{if .ProjectChat}}Project-scoped conversation. The engine routes each message and retrieves the evidence; the model writes the answer.
+  {{else if .Workshop}}Limited-write global surface. The engine routes each message; <code>/new &lt;goal&gt;</code> creates a project from an explicit command. The model writes prose only.
   {{else}}Global read-only conversation across every project. The engine routes each message and retrieves the evidence; the model writes the answer.{{end}}
   The model cannot act.
 </p>
@@ -313,10 +315,10 @@ const chatBody = `
         Try “What is this project trying to do?” or “What is the status?”
       </div>
     {{end}}
-    <form class="chat-composer" method="post" action="{{if .ProjectChat}}/ui/projects/{{.Project.ID}}/chat{{else}}/ui/chat{{end}}">
+    <form class="chat-composer" method="post" action="{{if .ProjectChat}}/ui/projects/{{.Project.ID}}/chat{{else if .Workshop}}/ui/workshop{{else}}/ui/chat{{end}}">
       <input type="hidden" name="conversation_id" value="{{.Conversation.ID}}">
       <label for="chat-message" class="muted">Message</label>
-      <textarea id="chat-message" name="message" rows="3" placeholder="{{if .ProjectChat}}Ask about this project, or use /read, /search, /status, /jobs, /artifact…{{else}}Ask across projects, or use /status, /jobs, /job, /artifact…{{end}}" required></textarea>
+      <textarea id="chat-message" name="message" rows="3" placeholder="{{if .ProjectChat}}Ask about this project, or use /read, /search, /status, /jobs, /artifact…{{else if .Workshop}}Create a project with /new &lt;goal&gt;, or ask across projects…{{else}}Ask across projects, or use /status, /jobs, /job, /artifact…{{end}}" required></textarea>
       <div class="actions">
         <button type="submit" class="primary">Send</button>
         {{if .ProjectChat}}<a class="btn secondary small" href="/ui/projects/{{.Project.ID}}">Back to project</a>{{end}}
@@ -330,7 +332,7 @@ const chatBody = `
     {{if .Threads}}
       <ul class="chat-threads">
       {{range .Threads}}
-        <li><a href="{{if $.ProjectChat}}/ui/projects/{{$.Project.ID}}/chat{{else}}/ui/chat{{end}}?conversation={{.ID}}">{{if .Title}}{{.Title}}{{else}}Untitled{{end}}</a>
+        <li><a href="{{if $.ProjectChat}}/ui/projects/{{$.Project.ID}}/chat{{else if $.Workshop}}/ui/workshop{{else}}/ui/chat{{end}}?conversation={{.ID}}">{{if .Title}}{{.Title}}{{else}}Untitled{{end}}</a>
         <span class="muted">{{.UpdatedAt | when}}</span></li>
       {{end}}
       </ul>

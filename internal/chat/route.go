@@ -55,6 +55,7 @@ const (
 	IntentReadFile       Intent = "read_file"
 	IntentSearch         Intent = "search"
 	IntentFetch          Intent = "fetch"
+	IntentNewProject     Intent = "new_project"
 	IntentHelp           Intent = "help"
 	// IntentNotEnabled is a recognized future action (plan, run, recipe,
 	// review, approve) that the current build does not execute. The engine
@@ -151,6 +152,14 @@ func routeCommand(scope Scope, hasProject bool, text string) Route {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /fetch <http-or-https-url>"}
 		}
 		return Route{Intent: IntentFetch, Command: cmd, Arg: arg}
+	case "/new":
+		if scope != ScopeWorkshop {
+			return Route{Intent: IntentHelp, Command: cmd, Note: "Creating a project is available in the Workshop surface (/ui/workshop)."}
+		}
+		if arg == "" {
+			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /new <goal>"}
+		}
+		return Route{Intent: IntentNewProject, Command: cmd, Arg: arg}
 	case "/plan", "/run", "/review", "/recipe", "/approve":
 		return Route{
 			Intent:  IntentNotEnabled,
@@ -202,6 +211,9 @@ func HelpText(scope Scope) string {
 	if scope == ScopeProject {
 		b.WriteString("- `/read <path>` — one repository-relative file\n")
 		b.WriteString("- `/search <text>` — search the repository (bounded)\n")
+	}
+	if scope == ScopeWorkshop {
+		b.WriteString("- `/new <goal>` — create a project (explicit Workshop write)\n")
 	}
 	b.WriteString("\nI cannot act on my own: planning, running jobs, changing the project, recipes, and web fetching are engine actions that arrive behind explicit confirmation in later milestones.")
 	return b.String()

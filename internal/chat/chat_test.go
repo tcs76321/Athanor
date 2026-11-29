@@ -32,6 +32,8 @@ func TestRouteMessage(t *testing.T) {
 		{"artifact", ScopeProject, true, "/artifact art-1", IntentArtifact},
 		{"not enabled", ScopeProject, true, "/run tests", IntentNotEnabled},
 		{"fetch", ScopeGlobal, false, "/fetch https://example.com", IntentFetch},
+		{"new project workshop", ScopeWorkshop, false, "/new Build a tiny CLI", IntentNewProject},
+		{"new project global", ScopeGlobal, false, "/new Build a tiny CLI", IntentHelp},
 		{"natural read", ScopeProject, true, "read internal/chat/route.go", IntentReadFile},
 		{"explain failure", ScopeProject, true, "Why did the build fail?", IntentExplainFailure},
 		{"answer", ScopeProject, true, "What is this project trying to do?", IntentAnswer},
@@ -228,6 +230,39 @@ func TestAskReadFileAndTraversalRejected(t *testing.T) {
 	}
 	if f.gen.calls != 1 { // only the successful read reached the model
 		t.Fatalf("generator calls = %d, want 1", f.gen.calls)
+	}
+}
+
+func TestWorkshopNewProjectIsExplicitAndDurable(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeWorkshop, Message: "/new Build a tiny CLI that prints the date.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "Created project") {
+		t.Fatalf("reply = %q", res.Assistant.Content)
+	}
+	projects, err := f.projects.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 2 {
+		t.Fatalf("projects = %d, want 2", len(projects))
+	}
+}
+
+func TestGlobalNewProjectIsRefused(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeGlobal, Message: "/new Build a tiny CLI.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "Workshop") {
+		t.Fatalf("reply = %q", res.Assistant.Content)
 	}
 }
 
