@@ -405,6 +405,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		Jobs: job.NewRepository(st), Artifacts: artifactStore,
 		Generator: &chatGenerator{client: llmClient, selector: modelSelector, fallback: chatFallback,
 			budget: interactiveBudget{ledger: budgetLedger, settings: cfg.BudgetSettings()}},
+		Engine: eng, Freezer: killSwitch,
 	})
 	architectFallback, _ := registry.Persona(llm.RoleMain)
 	if architectFallback.Model == "" {

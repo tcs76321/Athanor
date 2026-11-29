@@ -175,8 +175,9 @@ Then watch it work in real time from the Watch View, or queue it and check the M
   bounded search, and static web pages through the gateway), and the model
   writes prose with `[S#]` citations. The model never selects an operation;
   the global scope is read-only, the Workshop scope can create a project from
-  an explicit `/new <goal>`, and mutating/JS-rendered actions remain behind
-  confirmation and HITL gates.
+  an explicit `/new <goal>`, and project chat can start a run with `/run
+  <goal>`; mutating/JS-rendered actions beyond those explicit commands remain
+  behind confirmation and HITL gates.
 - **Capability recipes, not plugins (ADR-0156/0157).** The base pod is Python
   plus the basics. Any other technology is a standard OCI image with a typed
   manifest: pinned base/source/package digests, a closed install method (no

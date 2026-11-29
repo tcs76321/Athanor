@@ -40,9 +40,11 @@ protocol.
    `workshop` is the limited-write global surface (project creation by
    explicit `/new <goal>`, future recipe proposals); `project` is bound to
    exactly one project. A conversation cannot change scope or project after
-   creation. The first slice is read-only except for the Workshop's typed
-   `/new` command; every other mutating intent returns an honest "not
-   available" answer instead of guessing.
+   creation. The first slice is read-only except for two typed commands: the
+   Workshop's `/new <goal>` and the project's `/run <goal>`. Both are explicit
+   user commands, never model proposals; `/run` checks the freeze state and
+   then creates the goal/task/job through the same first-use path the UI uses.
+   Every other mutating intent returns an honest "not available" answer.
 
 4. **The model is optional.** Help, a failed read/search, an empty result, and
    an unavailable action are engine-only replies. A model failure leaves the
@@ -61,9 +63,10 @@ protocol.
 
 7. **Commands are explicit.** `/status`, `/jobs`, `/job <id>`,
    `/artifact <id>`, `/fetch <url>`, `/help`, project-only `/read <path>` and
-   `/search <text>`, and Workshop-only `/new <goal>` are the first slice.
-   `/plan`, `/run`, `/review`, `/recipe`, and `/approve` are recognized and
-   answered honestly as unavailable until their confirmation/HITL paths land.
+   `/search <text>`, project-only `/run <goal>`, and Workshop-only
+   `/new <goal>` are the first slice. `/plan`, `/review`, `/recipe`, and
+   `/approve` are recognized and answered honestly as unavailable until their
+   confirmation/HITL paths land.
 
 8. **Static web is the first ladder rung.** `/fetch` runs through the §21.5
    gateway Client and Reader Mode exactly as a research task does: allowlist,
@@ -82,8 +85,10 @@ protocol.
 - Chat works on local models that cannot produce reliable JSON or function
   calls: the only model output is prose with source markers.
 - The first slice is less capable than a tool-calling agent by design. Static
-  web is available through the gateway; JS-rendered extraction, mutating
-  intents, and recipe actions arrive only behind the gateway/browser ladder and
-  the engine's confirmation/HITL gate.
+  web is available through the gateway; a project `/run` creates and enqueues
+  a job through the normal first-use path, and the freeze gate still applies.
+  JS-rendered extraction, planning/review/recipe actions, and autonomous
+  mutations arrive only behind the gateway/browser ladder and the engine's
+  confirmation/HITL gate.
 - Every answer is auditable: the route, sources, model, tokens, and validated
   citations are persisted.

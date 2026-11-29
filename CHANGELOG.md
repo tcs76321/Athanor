@@ -10,6 +10,14 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Project chat can start an explicit run (2026-11-28)
+
+- **`/run <goal>` starts work from project chat.** It creates the goal/task
+  through `project.SubmitGoal`, creates and enqueues the job through the same
+  `firstuse.StartTaskJob` path the UI uses, and refuses when the daemon is
+  frozen. It is an explicit user command, not a model action; the model still
+  never chooses an operation. The reply links to the run.
+
 ### Workshop: explicit global project creation (2026-11-28)
 
 - **The limited-write global surface is live.** `/ui/workshop` (and

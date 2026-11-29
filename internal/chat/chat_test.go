@@ -30,10 +30,12 @@ func TestRouteMessage(t *testing.T) {
 		{"search", ScopeProject, true, "/search BeginTx", IntentSearch},
 		{"job", ScopeGlobal, false, "/job abc", IntentJob},
 		{"artifact", ScopeProject, true, "/artifact art-1", IntentArtifact},
-		{"not enabled", ScopeProject, true, "/run tests", IntentNotEnabled},
+		{"not enabled", ScopeProject, true, "/plan", IntentNotEnabled},
 		{"fetch", ScopeGlobal, false, "/fetch https://example.com", IntentFetch},
 		{"new project workshop", ScopeWorkshop, false, "/new Build a tiny CLI", IntentNewProject},
 		{"new project global", ScopeGlobal, false, "/new Build a tiny CLI", IntentHelp},
+		{"run project", ScopeProject, true, "/run Build a tiny CLI", IntentRun},
+		{"run global", ScopeGlobal, false, "/run Build a tiny CLI", IntentHelp},
 		{"natural read", ScopeProject, true, "read internal/chat/route.go", IntentReadFile},
 		{"explain failure", ScopeProject, true, "Why did the build fail?", IntentExplainFailure},
 		{"answer", ScopeProject, true, "What is this project trying to do?", IntentAnswer},
@@ -94,6 +96,14 @@ func (f *fakeGenerator) Generate(ctx context.Context, system, user string) (Gene
 	return Generation{Content: f.reply, Model: "fake", PromptTokens: 10, CompletionTokens: 5}, nil
 }
 
+type fakeEnqueuer struct{ ids []string }
+
+func (f *fakeEnqueuer) Enqueue(id string) { f.ids = append(f.ids, id) }
+
+type fakeFreezer struct{ frozen bool }
+
+func (f fakeFreezer) Frozen() bool { return f.frozen }
+
 type fixture struct {
 	svc      *Service
 	repo     *Repo
@@ -105,6 +115,8 @@ type fixture struct {
 	artifact artifact.Artifact
 	gen      *fakeGenerator
 	fetch    *fakeFetcher
+	engine   *fakeEnqueuer
+	freezer  fakeFreezer
 }
 
 func setup(t *testing.T) *fixture {
@@ -143,9 +155,13 @@ func setup(t *testing.T) *fixture {
 	}
 	gen := &fakeGenerator{reply: "The project aims to build a small REST endpoint [S1]. The artifact says it is a draft [S2]."}
 	fetch := &fakeFetcher{}
+	engine := &fakeEnqueuer{}
+	freezer := fakeFreezer{}
 	repo := NewRepo(s)
-	svc := New(Deps{Repo: repo, Store: s, Projects: projects, Jobs: jobs, Artifacts: arts, Generator: gen, Fetcher: fetch})
-	return &fixture{svc: svc, repo: repo, projects: projects, jobs: jobs, arts: arts, project: p, job: j, artifact: a, gen: gen, fetch: fetch}
+	svc := New(Deps{Repo: repo, Store: s, Projects: projects, Jobs: jobs, Artifacts: arts,
+		Generator: gen, Fetcher: fetch, Engine: engine, Freezer: freezer})
+	return &fixture{svc: svc, repo: repo, projects: projects, jobs: jobs, arts: arts,
+		project: p, job: j, artifact: a, gen: gen, fetch: fetch, engine: engine, freezer: freezer}
 }
 
 func TestAskProjectAnswerPersistsCitationAndSources(t *testing.T) {
@@ -253,6 +269,47 @@ func TestWorkshopNewProjectIsExplicitAndDurable(t *testing.T) {
 	}
 }
 
+func TestProjectRunStartsAJobAndEnqueuesIt(t *testing.T) {
+	f := setup(t)
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID,
+		Message: "/run Add a health endpoint with a test.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "Started") {
+		t.Fatalf("reply = %q", res.Assistant.Content)
+	}
+	if len(f.engine.ids) != 1 {
+		t.Fatalf("enqueued = %+v", f.engine.ids)
+	}
+	jobs, err := f.jobs.ByProject(context.Background(), f.project.ID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 2 {
+		t.Fatalf("jobs = %d, want the setup job plus the new run", len(jobs))
+	}
+}
+
+func TestProjectRunRefusedWhenFrozen(t *testing.T) {
+	f := setup(t)
+	f.svc.deps.Freezer = fakeFreezer{frozen: true}
+	res, err := f.svc.Ask(context.Background(), AskInput{
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/run Add a test.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "frozen") {
+		t.Fatalf("reply = %q", res.Assistant.Content)
+	}
+	if len(f.engine.ids) != 0 {
+		t.Fatalf("frozen run enqueued %+v", f.engine.ids)
+	}
+}
+
 func TestGlobalNewProjectIsRefused(t *testing.T) {
 	f := setup(t)
 	res, err := f.svc.Ask(context.Background(), AskInput{
@@ -320,7 +377,7 @@ func TestAskHelpNeverCallsModel(t *testing.T) {
 func TestAskNotEnabledIsHonest(t *testing.T) {
 	f := setup(t)
 	res, err := f.svc.Ask(context.Background(), AskInput{
-		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/run tests",
+		Scope: ScopeProject, ProjectID: f.project.ID, Message: "/plan",
 	})
 	if err != nil {
 		t.Fatal(err)

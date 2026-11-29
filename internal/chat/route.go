@@ -56,6 +56,7 @@ const (
 	IntentSearch         Intent = "search"
 	IntentFetch          Intent = "fetch"
 	IntentNewProject     Intent = "new_project"
+	IntentRun            Intent = "run"
 	IntentHelp           Intent = "help"
 	// IntentNotEnabled is a recognized future action (plan, run, recipe,
 	// review, approve) that the current build does not execute. The engine
@@ -152,6 +153,14 @@ func routeCommand(scope Scope, hasProject bool, text string) Route {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /fetch <http-or-https-url>"}
 		}
 		return Route{Intent: IntentFetch, Command: cmd, Arg: arg}
+	case "/run":
+		if !hasProject {
+			return Route{Intent: IntentHelp, Command: cmd, Note: "Starting a run needs a project conversation."}
+		}
+		if arg == "" {
+			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /run <goal> (this starts a job immediately)"}
+		}
+		return Route{Intent: IntentRun, Command: cmd, Arg: arg, NeedsProject: true}
 	case "/new":
 		if scope != ScopeWorkshop {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Creating a project is available in the Workshop surface (/ui/workshop)."}
@@ -160,7 +169,7 @@ func routeCommand(scope Scope, hasProject bool, text string) Route {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /new <goal>"}
 		}
 		return Route{Intent: IntentNewProject, Command: cmd, Arg: arg}
-	case "/plan", "/run", "/review", "/recipe", "/approve":
+	case "/plan", "/review", "/recipe", "/approve":
 		return Route{
 			Intent:  IntentNotEnabled,
 			Command: cmd,
@@ -211,6 +220,7 @@ func HelpText(scope Scope) string {
 	if scope == ScopeProject {
 		b.WriteString("- `/read <path>` — one repository-relative file\n")
 		b.WriteString("- `/search <text>` — search the repository (bounded)\n")
+		b.WriteString("- `/run <goal>` — start a job immediately (explicit command)\n")
 	}
 	if scope == ScopeWorkshop {
 		b.WriteString("- `/new <goal>` — create a project (explicit Workshop write)\n")

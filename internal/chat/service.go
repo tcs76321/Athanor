@@ -16,6 +16,7 @@ import (
 
 	"github.com/tcs76321/athanor/internal/airlock/paths"
 	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/firstuse"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/store"
@@ -55,6 +56,18 @@ type Fetcher interface {
 	Fetch(ctx context.Context, rawURL string) (Fetched, error)
 }
 
+// Enqueuer starts a job (the engine). The chat layer never executes a job
+// itself; it asks the daemon's engine to run the job it created.
+type Enqueuer interface {
+	Enqueue(jobID string)
+}
+
+// Freezer reports the §22 kill-switch state. A frozen daemon accepts no new
+// chat-started work.
+type Freezer interface {
+	Frozen() bool
+}
+
 // Deps wires the read model the engine uses to build a grounded reply.
 type Deps struct {
 	Repo      *Repo
@@ -64,6 +77,8 @@ type Deps struct {
 	Artifacts *artifact.Store
 	Generator Generator
 	Fetcher   Fetcher
+	Engine    Enqueuer
+	Freezer   Freezer
 }
 
 // Service owns the engine-routed chat turn.
@@ -197,6 +212,29 @@ func (s *Service) Ask(ctx context.Context, in AskInput) (AskResult, error) {
 		return s.finishEngineOnly(ctx, result, fmt.Sprintf(
 			"Created project **%s** (`%s`). Open its Chat tab to plan the work, or use the project page to set a repository, limits, and sources.",
 			created.Name, created.ID))
+	}
+	if route.Intent == IntentRun {
+		if in.Scope != ScopeProject {
+			return s.finishEngineOnly(ctx, result, "Starting a run needs a project conversation.")
+		}
+		if s.deps.Freezer != nil && s.deps.Freezer.Frozen() {
+			return s.finishEngineOnly(ctx, result, "Athanor is frozen. Unfreeze it with a reason before starting new work.")
+		}
+		if s.deps.Store == nil || s.deps.Jobs == nil || s.deps.Engine == nil {
+			return s.finishEngineOnly(ctx, result, "The engine is not available on this daemon.")
+		}
+		task, err := s.deps.Projects.SubmitGoal(ctx, p.ID, route.Arg, nil)
+		if err != nil {
+			return s.finishEngineOnly(ctx, result, "I could not create the goal: "+err.Error())
+		}
+		jobID, err := firstuse.StartTaskJob(ctx, s.deps.Store, s.deps.Projects, s.deps.Jobs,
+			s.deps.Engine, task.ID, p.ID)
+		if err != nil {
+			return s.finishEngineOnly(ctx, result, "I could not start the job: "+err.Error())
+		}
+		return s.finishEngineOnly(ctx, result, fmt.Sprintf(
+			"Started **%s** as job `%s`. [Open the run](/ui/jobs/%s) to watch phases, tokens, and the artifact.",
+			strings.TrimSpace(route.Arg), jobID, jobID))
 	}
 
 	sources, engineReply, err := s.buildSources(ctx, in.Scope, p, route)

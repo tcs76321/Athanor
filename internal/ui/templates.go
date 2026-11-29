@@ -318,7 +318,7 @@ const chatBody = `
     <form class="chat-composer" method="post" action="{{if .ProjectChat}}/ui/projects/{{.Project.ID}}/chat{{else if .Workshop}}/ui/workshop{{else}}/ui/chat{{end}}">
       <input type="hidden" name="conversation_id" value="{{.Conversation.ID}}">
       <label for="chat-message" class="muted">Message</label>
-      <textarea id="chat-message" name="message" rows="3" placeholder="{{if .ProjectChat}}Ask about this project, or use /read, /search, /status, /jobs, /artifact…{{else if .Workshop}}Create a project with /new &lt;goal&gt;, or ask across projects…{{else}}Ask across projects, or use /status, /jobs, /job, /artifact…{{end}}" required></textarea>
+      <textarea id="chat-message" name="message" rows="3" placeholder="{{if .ProjectChat}}Ask about this project, or use /read, /search, /run &lt;goal&gt;, /status, /artifact…{{else if .Workshop}}Create a project with /new &lt;goal&gt;, or ask across projects…{{else}}Ask across projects, or use /status, /jobs, /job, /artifact…{{end}}" required></textarea>
       <div class="actions">
         <button type="submit" class="primary">Send</button>
         {{if .ProjectChat}}<a class="btn secondary small" href="/ui/projects/{{.Project.ID}}">Back to project</a>{{end}}
