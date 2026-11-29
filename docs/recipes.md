@@ -141,10 +141,12 @@ page shows the same plan.
 
 `recipe.Forge` is the build orchestration seam: it re-checks the build consent,
 renders the plan, and hands it to a `Builder`; only a complete SBOM + digest
-result moves the version to `built`. The production builder is not configured
-yet, so `POST /recipes/{id}/{version}/forge` and `athanor recipe forge` fail
-closed until the isolated package-proxy builder lands. No recipe is built by
-the current binary.
+result moves the version to `built`. `recipe.PodBuilder` writes the plan into a
+private context and passes `BuildSpec{Network:"none"}` to a `PodRunner`; the
+runner owns the forge pod, package proxy, SBOM/CVE/signing, and image store.
+The production runner is not configured yet, so
+`POST /recipes/{id}/{version}/forge` and `athanor recipe forge` fail closed. No
+recipe is built by the current binary.
 
 ## Current state
 

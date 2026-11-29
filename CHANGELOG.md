@@ -10,6 +10,21 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Browser extraction and forge pod seams (2026-11-28)
+
+- **`internal/browser` defines the minimal web-extraction contract.** A closed
+  action set (`navigate`, `wait`, `click`, `type`, `scroll`, `screenshot`),
+  HTTPS host allowlist, 10-action / 2 MiB / 4 MiB / 120 s bounds, and
+  always-close semantics. No `eval`, upload, download, credentials, or
+  persistence. The Runner is a future `--network=none` Browser Pod with a
+  Unix-socket gateway proxy; a nil Runner fails closed. ADR-0158.
+- **`recipe.PodBuilder` defines the isolated forge builder.** It writes the
+  generated Containerfile into a private work directory, passes a
+  `BuildSpec{Network:"none"}` to a `PodRunner`, requires a complete SBOM +
+  digest, and removes the context. The production runner (package proxy,
+  SBOM/CVE/signing, image store) is not wired; nil fails closed and the forge
+  route stays 503. ADR-0159.
+
 ### Reviewable forge plan (2026-11-28)
 
 - **The exact Containerfile plan is visible before any build.** The recipe
