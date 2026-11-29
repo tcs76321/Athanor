@@ -158,6 +158,20 @@ func (a *API) handleRecipeBuild(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, rec)
 }
 
+func (a *API) handleRecipeForge(w http.ResponseWriter, r *http.Request) {
+	if a.recipeForge == nil {
+		writeError(w, http.StatusServiceUnavailable,
+			"forge builder is not configured; the recipe cannot be built on this daemon")
+		return
+	}
+	rec, err := a.recipeForge.Build(r.Context(), r.PathValue("id"), r.PathValue("version"))
+	if err != nil {
+		writeError(w, recipeHTTPStatus(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, rec)
+}
+
 func (a *API) handleRecipeRevoke(w http.ResponseWriter, r *http.Request) {
 	if a.recipes == nil {
 		writeError(w, http.StatusServiceUnavailable, "recipe ledger is not wired on this daemon")

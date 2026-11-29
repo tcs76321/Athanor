@@ -88,7 +88,13 @@ Three trust problems meet here:
     implemented. The plan is not a build; the forge executor remains a separate
     gated step.
 
-11. **The surface is the governed transition set.** `GET/POST /recipes`,
+11. **The forge is an explicit, fail-closed seam.** `Forge.Build` requires a
+    build-approved record and its recorded build consent, renders the plan, and
+    hands it to a `Builder`; only a complete SBOM + digest result is recorded.
+    A nil builder fails closed and the forge route answers 503. The production
+    builder (isolated package proxy, SBOM/CVE/signing) is not wired yet.
+
+12. **The surface is the governed transition set.** `GET/POST /recipes`,
    `GET /recipes/{id}/{version}`, and the decision/build/revoke routes expose
    proposal, consent, build result, rejection, and revocation only. There is
    deliberately no route that installs a recipe, edits a toolchain, or starts

@@ -135,8 +135,14 @@ approved recipe page.
 `recipe.ForgePlan` turns a validated manifest into a Containerfile plan. It
 rejects package name/version tokens with whitespace, quotes, or shell
 metacharacters before they reach a RUN line, and enforces a non-root final
-user. `athanor recipe plan -manifest recipe.yaml` prints it. The plan is not an
-executed build; the forge executor is the next step.
+user. `athanor recipe plan -manifest recipe.yaml` prints it.
+
+`recipe.Forge` is the build orchestration seam: it re-checks the build consent,
+renders the plan, and hands it to a `Builder`; only a complete SBOM + digest
+result moves the version to `built`. The production builder is not configured
+yet, so `POST /recipes/{id}/{version}/forge` and `athanor recipe forge` fail
+closed until the isolated package-proxy builder lands. No recipe is built by
+the current binary.
 
 ## Current state
 

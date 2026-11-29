@@ -55,7 +55,7 @@ func runRecipes(args []string) error {
 // user's final key; the daemon enforces the ordering and hash binding.
 func runRecipe(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: athanor recipe propose|plan|get|approve|reject|build|revoke|pin|unpin|pinned")
+		return fmt.Errorf("usage: athanor recipe propose|plan|get|approve|reject|forge|build|revoke|pin|unpin|pinned")
 	}
 	switch args[0] {
 	case "propose":
@@ -70,6 +70,8 @@ func runRecipe(args []string) error {
 		return runRecipeDecision(args[1:], recipe.DecisionRejected)
 	case "build":
 		return runRecipeBuild(args[1:])
+	case "forge":
+		return runRecipeForge(args[1:])
 	case "revoke":
 		return runRecipeRevoke(args[1:])
 	case "pin":
@@ -212,6 +214,25 @@ func runRecipeDecision(args []string, decision recipe.Decision) error {
 		return err
 	}
 	fmt.Printf("%s@%s — %s\n", rec.ID, rec.Version, rec.Status)
+	return nil
+}
+
+func runRecipeForge(args []string) error {
+	fs := flag.NewFlagSet("recipe forge", flag.ContinueOnError)
+	addr := fs.String("addr", defaultAddr, "daemon address")
+	id := fs.String("id", "", "recipe id")
+	version := fs.String("version", "", "recipe version")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *id == "" || *version == "" {
+		return fmt.Errorf("recipe forge: -id and -version are required")
+	}
+	var rec recipe.Record
+	if err := apiCall("POST", *addr+"/recipes/"+*id+"/"+*version+"/forge", nil, &rec); err != nil {
+		return err
+	}
+	fmt.Printf("%s@%s — %s (%s)\n", rec.ID, rec.Version, rec.Status, rec.Digest)
 	return nil
 }
 

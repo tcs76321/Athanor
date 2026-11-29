@@ -65,6 +65,36 @@ func (f *fakeRecipes) Pinned(ctx context.Context, projectID string) (recipe.Pin,
 	return recipe.Pin{ProjectID: projectID, RecipeID: "python-base", Version: "3.12.7"}, true, nil
 }
 
+type fakeForge struct{ rec recipe.Record }
+
+func (f *fakeForge) Build(ctx context.Context, id, version string) (recipe.Record, error) {
+	f.rec = recipe.Record{ID: id, Version: version, Status: recipe.StatusBuilt, Digest: "sha256:x"}
+	return f.rec, nil
+}
+
+func TestRecipeForgeRoute(t *testing.T) {
+	fake := &fakeForge{}
+	a := &API{recipeForge: fake}
+	mux := http.NewServeMux()
+	a.Register(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/recipes/python-base/3.12.7/forge", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "built") {
+		t.Fatalf("forge: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRecipeForgeUnwired(t *testing.T) {
+	a := &API{}
+	mux := http.NewServeMux()
+	a.Register(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/recipes/python-base/3.12.7/forge", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("forge unwired: %d", rec.Code)
+	}
+}
+
 func TestRecipeRoutes(t *testing.T) {
 	fake := &fakeRecipes{}
 	a := &API{recipes: fake}

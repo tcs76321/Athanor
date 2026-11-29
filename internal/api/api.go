@@ -186,6 +186,12 @@ type RecipeLedger interface {
 	Pinned(ctx context.Context, projectID string) (recipe.Pin, bool, error)
 }
 
+// RecipeForge is the orchestration seam. A daemon without a safe builder
+// leaves it nil and answers 503 on the forge route.
+type RecipeForge interface {
+	Build(ctx context.Context, id, version string) (recipe.Record, error)
+}
+
 // IndexSummary is an indexing pass's counters, also the route's JSON body.
 type IndexSummary struct {
 	Discovered int `json:"discovered"`
@@ -221,6 +227,7 @@ type API struct {
 	alarms      Alarms
 	chat        Chat
 	recipes     RecipeLedger
+	recipeForge RecipeForge
 	// intake is the guided project-intake service. It is optional so the
 	// existing direct API surface keeps working without a UI wiring.
 	intake *intake.Service
@@ -327,6 +334,10 @@ func (a *API) SetChat(s Chat) { a.chat = s }
 // answers 503 on the recipe routes.
 func (a *API) SetRecipes(s RecipeLedger) { a.recipes = s }
 
+// SetRecipeForge wires the build orchestration. A daemon without a safe
+// builder leaves it nil and answers 503 on POST /recipes/{id}/{version}/forge.
+func (a *API) SetRecipeForge(f RecipeForge) { a.recipeForge = f }
+
 // SetIntake wires the guided project-intake service. A daemon without one
 // keeps the direct create-and-submit surface and answers 503 on intake routes.
 func (a *API) SetIntake(s *intake.Service) { a.intake = s }
@@ -401,6 +412,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /recipes/{id}/{version}", a.handleRecipeGet)
 	mux.HandleFunc("POST /recipes/{id}/{version}/decision", a.handleRecipeDecision)
 	mux.HandleFunc("POST /recipes/{id}/{version}/build", a.handleRecipeBuild)
+	mux.HandleFunc("POST /recipes/{id}/{version}/forge", a.handleRecipeForge)
 	mux.HandleFunc("POST /recipes/{id}/{version}/revoke", a.handleRecipeRevoke)
 	mux.HandleFunc("GET /projects/{id}/recipe", a.handleProjectRecipe)
 	mux.HandleFunc("POST /projects/{id}/recipe", a.handleProjectRecipePin)

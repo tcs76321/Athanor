@@ -10,6 +10,16 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Forge orchestration seam (2026-11-28)
+
+- **The build path is now an explicit seam.** `recipe.Forge` loads a
+  build-approved record, re-checks the build consent, renders the plan, and
+  hands it to a `Builder`; only a complete SBOM + digest result moves the
+  version to `built`. A nil builder fails closed, and
+  `POST /recipes/{id}/{version}/forge` answers 503 until a safe builder is
+  wired. `athanor recipe forge` is the headless equivalent. No build runs in
+  this commit.
+
 ### Deterministic forge plan (2026-11-28)
 
 - **A validated recipe now renders a safe Containerfile plan.** `recipe.ForgePlan`
