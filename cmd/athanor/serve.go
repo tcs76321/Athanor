@@ -54,6 +54,7 @@ import (
 	"github.com/tcs76321/athanor/internal/policy"
 	"github.com/tcs76321/athanor/internal/power"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/recipe"
 	"github.com/tcs76321/athanor/internal/review"
 	"github.com/tcs76321/athanor/internal/scheduler"
 	"github.com/tcs76321/athanor/internal/server"
@@ -581,6 +582,9 @@ func run(configPath, addr, stateDir string, container bool) error {
 	externalAPI.SetAlarms(alarmSvc)
 	// ADR-0156: the read-only engine-routed chat surface.
 	externalAPI.SetChat(chatSvc)
+	// ADR-0157: the recipe consent ledger. Proposals, build results, and
+	// build/use consents are recorded; installation is a later forge step.
+	externalAPI.SetRecipes(recipe.NewStore(st))
 	// M6-T8 (ADR-0039): the local web UI. Its hub is the engine's token sink.
 	runtimeLabel := "Core Pod"
 	if !(&osProbes{}).InContainer() {

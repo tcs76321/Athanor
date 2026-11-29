@@ -41,28 +41,28 @@ func (s Status) Valid() bool {
 
 // Record is one persisted recipe version.
 type Record struct {
-	ID           string
-	Version      string
-	Technology   string
-	Status       Status
-	Manifest     Manifest
-	EvidenceJSON string
-	ReviewJSON   string
-	EvidenceHash string
-	ReviewHash   string
-	SBOM         string
-	Digest       string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID           string    `json:"id"`
+	Version      string    `json:"version"`
+	Technology   string    `json:"technology"`
+	Status       Status    `json:"status"`
+	Manifest     Manifest  `json:"manifest"`
+	EvidenceJSON string    `json:"evidence_json,omitempty"`
+	ReviewJSON   string    `json:"review_json,omitempty"`
+	EvidenceHash string    `json:"evidence_hash"`
+	ReviewHash   string    `json:"review_hash"`
+	SBOM         string    `json:"sbom,omitempty"`
+	Digest       string    `json:"digest,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // Event is one append-only recipe audit entry.
 type Event struct {
-	RecipeID  string
-	Version   string
-	Event     string
-	DataJSON  string
-	CreatedAt time.Time
+	RecipeID  string    `json:"recipe_id"`
+	Version   string    `json:"version"`
+	Event     string    `json:"event"`
+	DataJSON  string    `json:"data_json"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Store persists recipe versions, consents, and events.

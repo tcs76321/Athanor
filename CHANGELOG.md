@@ -10,6 +10,16 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Recipe ledger API and CLI (2026-11-28)
+
+- **The consent ledger has a governed surface.** `GET/POST /recipes`,
+  `GET /recipes/{id}/{version}`, and the decision/build/revoke routes expose
+  only the ADR-0157 transitions; `athanor recipes` lists versions and
+  `athanor recipe propose|get|approve|reject|build|revoke` drives one version.
+  The CLI reads the stored evidence/review hashes for a decision, so the user
+  cannot silently bind an approval to different evidence. No route installs a
+  recipe.
+
 ### Recipe consent ledger (2026-11-28)
 
 - **Recipes now have a durable, gated ledger.** Migration 0063 adds

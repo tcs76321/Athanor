@@ -44,16 +44,16 @@ const (
 // Consent is one recorded human decision. It is the final key in the
 // three-key gate: engine pass, model advice, user consent.
 type Consent struct {
-	RecipeID     string
-	Version      string
-	Stage        Stage
-	Decision     Decision
-	Scope        ConsentScope
-	ProjectID    string
-	EvidenceHash string
-	ReviewHash   string
-	Note         string
-	At           time.Time
+	RecipeID     string       `json:"recipe_id"`
+	Version      string       `json:"version"`
+	Stage        Stage        `json:"stage"`
+	Decision     Decision     `json:"decision"`
+	Scope        ConsentScope `json:"scope"`
+	ProjectID    string       `json:"project_id,omitempty"`
+	EvidenceHash string       `json:"evidence_hash,omitempty"`
+	ReviewHash   string       `json:"review_hash,omitempty"`
+	Note         string       `json:"note,omitempty"`
+	At           time.Time    `json:"at"`
 }
 
 // ValidateConsent checks the decision's shape. The caller enforces ordering:

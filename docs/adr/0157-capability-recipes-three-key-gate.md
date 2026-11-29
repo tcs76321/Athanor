@@ -73,6 +73,14 @@ Three trust problems meet here:
    installed default. Every additional technology is a recipe and a consent,
    including "just add C#."
 
+9. **The surface is the governed transition set.** `GET/POST /recipes`,
+   `GET /recipes/{id}/{version}`, and the decision/build/revoke routes expose
+   proposal, consent, build result, rejection, and revocation only. There is
+   deliberately no route that installs a recipe, edits a toolchain, or starts
+   a build; the forge is a later, separately gated executor. `athanor recipes`
+   and `athanor recipe …` are the headless equivalent, and a decision reads the
+   stored evidence/review hashes rather than accepting them from the caller.
+
 ## Consequences
 
 - Adding a technology is a governed event, not a config edit or a plugin

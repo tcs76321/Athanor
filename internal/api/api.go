@@ -24,6 +24,7 @@ import (
 	"github.com/tcs76321/athanor/internal/intake"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/recipe"
 	"github.com/tcs76321/athanor/internal/review"
 	"github.com/tcs76321/athanor/internal/store"
 	"github.com/tcs76321/athanor/internal/strategy"
@@ -166,6 +167,22 @@ type Chat interface {
 	Citations(ctx context.Context, messageID string) ([]chat.Citation, error)
 }
 
+// RecipeLedger is the ADR-0157 consent ledger. The API exposes only the
+// governed transitions; there is no route that installs a recipe or edits a
+// project's toolchain.
+type RecipeLedger interface {
+	Propose(ctx context.Context, m recipe.Manifest, evidence any, review recipe.Review) (recipe.Record, error)
+	Get(ctx context.Context, id, version string) (recipe.Record, error)
+	List(ctx context.Context, status recipe.Status, limit int) ([]recipe.Record, error)
+	Consents(ctx context.Context, id, version string) ([]recipe.Consent, error)
+	Events(ctx context.Context, id, version string) ([]recipe.Event, error)
+	ApproveBuild(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
+	ApproveUse(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
+	Reject(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
+	Revoke(ctx context.Context, id, version, reason string) (recipe.Record, error)
+	RecordBuild(ctx context.Context, id, version, sbom, digest string) (recipe.Record, error)
+}
+
 // IndexSummary is an indexing pass's counters, also the route's JSON body.
 type IndexSummary struct {
 	Discovered int `json:"discovered"`
@@ -200,6 +217,7 @@ type API struct {
 	promoter    StrategyPromoter
 	alarms      Alarms
 	chat        Chat
+	recipes     RecipeLedger
 	// intake is the guided project-intake service. It is optional so the
 	// existing direct API surface keeps working without a UI wiring.
 	intake *intake.Service
@@ -302,6 +320,10 @@ func (a *API) SetAlarms(s Alarms) { a.alarms = s }
 // without one answers 503 on the chat routes.
 func (a *API) SetChat(s Chat) { a.chat = s }
 
+// SetRecipes wires the ADR-0157 recipe consent ledger. A daemon without one
+// answers 503 on the recipe routes.
+func (a *API) SetRecipes(s RecipeLedger) { a.recipes = s }
+
 // SetIntake wires the guided project-intake service. A daemon without one
 // keeps the direct create-and-submit surface and answers 503 on intake routes.
 func (a *API) SetIntake(s *intake.Service) { a.intake = s }
@@ -370,6 +392,13 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /chat/messages", a.handleChatMessage)
 	mux.HandleFunc("GET /chat/conversations", a.handleChatConversations)
 	mux.HandleFunc("GET /chat/conversations/{id}", a.handleChatConversation)
+	// ADR-0157: the recipe consent ledger. Proposals are recorded, not built.
+	mux.HandleFunc("GET /recipes", a.handleRecipes)
+	mux.HandleFunc("POST /recipes", a.handleRecipePropose)
+	mux.HandleFunc("GET /recipes/{id}/{version}", a.handleRecipeGet)
+	mux.HandleFunc("POST /recipes/{id}/{version}/decision", a.handleRecipeDecision)
+	mux.HandleFunc("POST /recipes/{id}/{version}/build", a.handleRecipeBuild)
+	mux.HandleFunc("POST /recipes/{id}/{version}/revoke", a.handleRecipeRevoke)
 }
 
 // writeJSON is the single response writer: always JSON, always UTF-8.
