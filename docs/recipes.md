@@ -130,10 +130,19 @@ the base image. Pinning does not build, install, or update anything.
 The same actions are at `GET/POST/DELETE /projects/{id}/recipe` and the
 approved recipe page.
 
+## Forge plan
+
+`recipe.ForgePlan` turns a validated manifest into a Containerfile plan. It
+rejects package name/version tokens with whitespace, quotes, or shell
+metacharacters before they reach a RUN line, and enforces a non-root final
+user. `athanor recipe plan -manifest recipe.yaml` prints it. The plan is not an
+executed build; the forge executor is the next step.
+
 ## Current state
 
-Implemented: the manifest/source/method validators, the durable ledger, the
-API, the CLI, the Recipes UI, and project pinning into the Job Pod image.
+Implemented: the manifest/source/method validators, the deterministic
+Containerfile plan, the durable ledger, the API, the CLI, the Recipes UI, and
+project pinning into the Job Pod image.
 
 Not yet implemented: proposal generation from a technology need, the isolated
 forge build executor, package proxy, SBOM/CVE tooling, signing, and update

@@ -55,11 +55,13 @@ func runRecipes(args []string) error {
 // user's final key; the daemon enforces the ordering and hash binding.
 func runRecipe(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: athanor recipe propose|get|approve|reject|build|revoke|pin|unpin|pinned")
+		return fmt.Errorf("usage: athanor recipe propose|plan|get|approve|reject|build|revoke|pin|unpin|pinned")
 	}
 	switch args[0] {
 	case "propose":
 		return runRecipePropose(args[1:])
+	case "plan":
+		return runRecipePlan(args[1:])
 	case "get":
 		return runRecipeGet(args[1:])
 	case "approve":
@@ -121,6 +123,27 @@ func runRecipePropose(args []string) error {
 	}
 	fmt.Printf("proposed %s@%s (%s)\n", rec.ID, rec.Version, rec.Status)
 	fmt.Printf("evidence %s\nreview   %s\n", rec.EvidenceHash, rec.ReviewHash)
+	return nil
+}
+
+func runRecipePlan(args []string) error {
+	fs := flag.NewFlagSet("recipe plan", flag.ContinueOnError)
+	manifestPath := fs.String("manifest", "", "manifest YAML/JSON file")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *manifestPath == "" {
+		return fmt.Errorf("recipe plan: -manifest is required")
+	}
+	var m recipe.Manifest
+	if err := decodeFile(*manifestPath, &m); err != nil {
+		return err
+	}
+	plan, err := recipe.ForgePlan(m)
+	if err != nil {
+		return err
+	}
+	fmt.Print(plan.Containerfile)
 	return nil
 }
 

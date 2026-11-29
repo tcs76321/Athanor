@@ -252,6 +252,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | The recipe surface exposes only governed transitions, never installation | ADR-0157 | `internal/api/recipe.go`; `TestRecipeRoutes`; no install route | proven structurally |
 | The Recipes page shows evidence, review, consents, and audit without an install control | ADR-0157 | `internal/ui/recipes.go`, `recipesBody`; `TestRecipesPageListsAndApproves` | proven |
 | A project pin requires an approved built recipe and drives the Job Pod image | ADR-0157 | migration 0064; `recipe.Store.Pin`; `podLifecycleAdapter.SetRecipeImages`; `TestRecipeLifecycle`, `TestPodLifecycleUsesPinnedRecipeImage`, `TestPodLifecycleRecipeResolverFailureFailsEnsure` | proven |
+| A forge plan cannot carry a shell-injection package token or run as root | ADR-0157 | `recipe.ForgePlan`; `TestForgePlanRejectsShellInjection`, `TestForgePlanPip`; `athanor recipe plan` | proven |
 
 ## Rule
 

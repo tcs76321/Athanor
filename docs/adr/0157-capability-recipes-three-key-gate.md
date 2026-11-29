@@ -81,7 +81,14 @@ Three trust problems meet here:
    `job_pod.image`. Unpinning returns the project to the base image. Pinning
    does not build, install, or update anything.
 
-10. **The surface is the governed transition set.** `GET/POST /recipes`,
+10. **The forge plan is deterministic and pre-execution.** `ForgePlan` renders
+    the Containerfile for apt/dnf/apk/pip/npm/cargo/nuget, rejects package
+    tokens outside a shell-safe alphabet before they reach a RUN line, enforces
+    a non-root final user, and refuses tarball plans until download/verify is
+    implemented. The plan is not a build; the forge executor remains a separate
+    gated step.
+
+11. **The surface is the governed transition set.** `GET/POST /recipes`,
    `GET /recipes/{id}/{version}`, and the decision/build/revoke routes expose
    proposal, consent, build result, rejection, and revocation only. There is
    deliberately no route that installs a recipe, edits a toolchain, or starts

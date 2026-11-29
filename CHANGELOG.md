@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Deterministic forge plan (2026-11-28)
+
+- **A validated recipe now renders a safe Containerfile plan.** `recipe.ForgePlan`
+  checks package name/version tokens against a shell-safe alphabet before they
+  reach a RUN line, renders apt/dnf/apk/pip/npm/cargo/nuget installs, enforces
+  a non-root user, and refuses tarball plans until the download/verify path is
+  implemented. `athanor recipe plan -manifest recipe.yaml` prints the plan. It
+  does not build or execute anything. ADR-0157.
+
 ### Project recipe pins drive the Job Pod image (2026-11-28)
 
 - **An approved recipe can now be attached to a project and used for real.**

@@ -100,7 +100,7 @@ type Manifest struct {
 
 var (
 	idRe      = regexp.MustCompile(`^[a-z][a-z0-9-]{1,63}$`)
-	versionRe = regexp.MustCompile(`^[0-9][0-9A-Za-z._+-]*$`)
+	versionRe = regexp.MustCompile(`^[0-9][0-9A-Za-z._+:-]*$`)
 )
 
 // ValidateProposal checks the structure before the evidence/review/consent
