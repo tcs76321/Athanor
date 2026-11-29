@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### JS-rendered `/browse` chat command (2026-11-28)
+
+- **Chat can use the isolated Browser Pod.** `/browse <url>` runs the
+  `internal/browser` service over the Browser Pod runner and adds the extracted
+  page as a cited `web` source. The URL must be HTTPS and on the configured
+  network allowlist. A daemon without `ATHANOR_BROWSER_IMAGE` answers honestly;
+  there is no host-browser fallback. The Browser Pod uses the private
+  `network.sock` proxy and remains `--network=none`.
+
 ### Pod proxy sockets and runner wiring (2026-11-28)
 
 - **The Core now starts two restricted Unix-socket forward proxies** under

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/browser"
 	"github.com/tcs76321/athanor/internal/hitl"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
@@ -35,6 +36,7 @@ func TestRouteMessage(t *testing.T) {
 		{"artifact", ScopeProject, true, "/artifact art-1", IntentArtifact},
 		{"unknown", ScopeProject, true, "/bogus", IntentHelp},
 		{"fetch", ScopeGlobal, false, "/fetch https://example.com", IntentFetch},
+		{"browse", ScopeGlobal, false, "/browse https://example.com", IntentBrowse},
 		{"new project workshop", ScopeWorkshop, false, "/new Build a tiny CLI", IntentNewProject},
 		{"new project global", ScopeGlobal, false, "/new Build a tiny CLI", IntentHelp},
 		{"run project", ScopeProject, true, "/run Build a tiny CLI", IntentRun},
@@ -99,6 +101,13 @@ func (f *fakeGenerator) Generate(ctx context.Context, system, user string) (Gene
 	return Generation{Content: f.reply, Model: "fake", PromptTokens: 10, CompletionTokens: 5}, nil
 }
 
+type fakeBrowser struct{ calls int }
+
+func (f *fakeBrowser) Run(ctx context.Context, req browser.Request) (browser.Result, error) {
+	f.calls++
+	return browser.Result{URL: req.URL, Title: "JS Example", Markdown: "rendered page", Status: 200}, nil
+}
+
 type fakeReviews struct{ ids []string }
 
 func (f *fakeReviews) Queue(ctx context.Context, limit int) ([]string, error) { return f.ids, nil }
@@ -159,6 +168,7 @@ type fixture struct {
 	reviews   *fakeReviews
 	recipes   *fakeRecipes
 	approvals *fakeApprovals
+	browser   *fakeBrowser
 }
 
 func setup(t *testing.T) *fixture {
@@ -202,13 +212,14 @@ func setup(t *testing.T) *fixture {
 	reviews := &fakeReviews{ids: []string{a.ID}}
 	recipes := &fakeRecipes{}
 	approvals := &fakeApprovals{}
+	browserSvc := &fakeBrowser{}
 	repo := NewRepo(s)
 	svc := New(Deps{Repo: repo, Store: s, Projects: projects, Jobs: jobs, Artifacts: arts,
-		Generator: gen, Fetcher: fetch, Engine: engine, Freezer: freezer,
+		Generator: gen, Fetcher: fetch, Browser: browserSvc, Engine: engine, Freezer: freezer,
 		Reviews: reviews, Recipes: recipes, Approvals: approvals})
 	return &fixture{svc: svc, repo: repo, projects: projects, jobs: jobs, arts: arts,
 		project: p, job: j, artifact: a, gen: gen, fetch: fetch, engine: engine, freezer: freezer,
-		reviews: reviews, recipes: recipes, approvals: approvals}
+		reviews: reviews, recipes: recipes, approvals: approvals, browser: browserSvc}
 }
 
 func TestAskProjectAnswerPersistsCitationAndSources(t *testing.T) {
@@ -401,6 +412,20 @@ func TestPlanReviewRecipeAndApproveSurfaces(t *testing.T) {
 	}
 	if !foundReview {
 		t.Fatalf("review source missing: %+v", res.Sources)
+	}
+
+	res, err = f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/browse https://example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundBrowser := false
+	for _, s := range res.Sources {
+		if s.Kind == "web" && strings.Contains(s.Content, "rendered page") {
+			foundBrowser = true
+		}
+	}
+	if !foundBrowser || f.browser.calls != 1 {
+		t.Fatalf("browser source missing: %+v calls=%d", res.Sources, f.browser.calls)
 	}
 
 	res, err = f.svc.Ask(context.Background(), AskInput{

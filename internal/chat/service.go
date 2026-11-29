@@ -16,6 +16,7 @@ import (
 
 	"github.com/tcs76321/athanor/internal/airlock/paths"
 	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/browser"
 	"github.com/tcs76321/athanor/internal/firstuse"
 	"github.com/tcs76321/athanor/internal/hitl"
 	"github.com/tcs76321/athanor/internal/job"
@@ -58,6 +59,12 @@ type Fetcher interface {
 	Fetch(ctx context.Context, rawURL string) (Fetched, error)
 }
 
+// WebBrowser is the JS-rendered browser rung. The production service wraps the
+// isolated Browser Pod runner; a nil value answers `/browse` honestly.
+type WebBrowser interface {
+	Run(ctx context.Context, req browser.Request) (browser.Result, error)
+}
+
 // Enqueuer starts a job (the engine). The chat layer never executes a job
 // itself; it asks the daemon's engine to run the job it created.
 type Enqueuer interface {
@@ -98,6 +105,7 @@ type Deps struct {
 	Artifacts *artifact.Store
 	Generator Generator
 	Fetcher   Fetcher
+	Browser   WebBrowser
 	Engine    Enqueuer
 	Freezer   Freezer
 	Reviews   ReviewQueue
@@ -123,6 +131,13 @@ type Service struct {
 func (s *Service) SetFetcher(f Fetcher) {
 	if s != nil {
 		s.deps.Fetcher = f
+	}
+}
+
+// SetBrowser wires the JS-rendered extraction rung after its runner exists.
+func (s *Service) SetBrowser(b WebBrowser) {
+	if s != nil {
+		s.deps.Browser = b
 	}
 }
 
@@ -473,6 +488,23 @@ func (s *Service) buildSources(ctx context.Context, scope Scope, p project.Proje
 			content += "\n\n… (truncated by the gateway response cap)"
 		}
 		b.add("web", fetched.FinalURL, label, content)
+	case IntentBrowse:
+		if s.deps.Browser == nil {
+			return nil, "JS-rendered browsing is not configured on this daemon.", nil
+		}
+		res, err := s.deps.Browser.Run(ctx, browser.Request{URL: route.Arg})
+		if err != nil {
+			return nil, "I could not browse that page: " + err.Error(), nil
+		}
+		title := strings.TrimSpace(res.Title)
+		if title == "" {
+			title = res.URL
+		}
+		content := res.Markdown
+		if res.Truncated {
+			content += "\n\n… (truncated by the browser cap)"
+		}
+		b.add("web", res.URL, "Browser: "+title, content)
 	case IntentPlan:
 		if scope != ScopeProject {
 			return nil, "A plan needs a project conversation.", nil

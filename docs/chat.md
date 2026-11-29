@@ -24,7 +24,7 @@ write surface; project chat is bound to one project.
 /artifact <id>          /fetch <url>             /help
 /read <path>            /search <text>           /run <goal>
 /plan                   /review                  /recipe
-/approve [<id>]         /new <goal>
+/approve [<id>]         /browse <url>            /new <goal>
 @file:<path>  @artifact:<id>  @job:<id>  @source:<url>
 ```
 
@@ -35,6 +35,9 @@ write surface; project chat is bound to one project.
 - `/fetch` is the static web rung: the §21.5 gateway + Reader Mode, with the
   allowlist, DNS pinning, rate limits, header sanitization, response cap, and
   injection scanner. Chat never opens a socket itself.
+- `/browse` is the JS-rendered rung: the isolated Browser Pod runner over the
+  private `network.sock` proxy, with the configured network allowlist. It is
+  available only when `ATHANOR_BROWSER_IMAGE` is configured.
 - `/plan` shows the current task plan; `/review` shows the review queue;
   `/recipe` shows the pinned recipe or approved versions; `/approve` lists
   pending HITL requests and approves one only by explicit id. All are

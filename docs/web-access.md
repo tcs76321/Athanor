@@ -35,9 +35,9 @@ internet directly. A nil Runner fails closed. The proxy itself now exists
 (`gateway.Proxy`, ADR-0160): absolute-form HTTP plus `CONNECT`, same policy and
 pinned IPs, no MITM, no cache, audited. The Core starts it on a private Unix
 socket under `<state>/run/proxy/network.sock`; set
-`ATHANOR_BROWSER_IMAGE` to configure the Browser Pod runner. The pod and
-driver image are not shipped yet; the package currently proves the policy,
-allowlist, bounds, and cleanup behavior with a fake runner.
+`ATHANOR_BROWSER_IMAGE` to configure the Browser Pod runner. Chat `/browse <url>` uses the runner when `ATHANOR_BROWSER_IMAGE` is set. The
+pod and driver image are not shipped yet; the package currently proves the
+policy, allowlist, bounds, and cleanup behavior with a fake runner.
 
 ## Now
 

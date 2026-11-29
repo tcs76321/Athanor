@@ -261,6 +261,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | The package proxy is deny-by-default with an explicit official-registry allowlist | ADR-0160 | `recipe.NewPackageProxyPolicy`; `TestPackageProxyPolicy`, `TestPackageProxyPolicyExtraHosts` | proven |
 | Chat `/plan`, `/review`, `/recipe`, and `/approve` are engine-routed | ADR-0156 | `internal/chat` route + `Service.Ask`; `TestPlanReviewRecipeAndApproveSurfaces` | proven |
 | Pod proxies are private Unix sockets and the forge uses only the package socket | ADR-0160, ADR-0159 | `startPodProxy` (`0600` socket, `0700` dir); `TestStartPodProxyCreatesPrivateSocket`; `NewForgePodRunner` uses the package socket | proven |
+| Chat `/browse` uses the isolated Browser Pod and the configured host allowlist | ADR-0158, ADR-0156 | `chat.Service` browser branch; `browser.Service`; `TestPlanReviewRecipeAndApproveSurfaces`; `ATHANOR_BROWSER_IMAGE` wiring | proven with fake runner |
 
 ## Rule
 

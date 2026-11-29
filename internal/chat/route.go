@@ -55,6 +55,7 @@ const (
 	IntentReadFile       Intent = "read_file"
 	IntentSearch         Intent = "search"
 	IntentFetch          Intent = "fetch"
+	IntentBrowse         Intent = "browse"
 	IntentNewProject     Intent = "new_project"
 	IntentRun            Intent = "run"
 	IntentPlan           Intent = "plan"
@@ -157,6 +158,11 @@ func routeCommand(scope Scope, hasProject bool, text string) Route {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /fetch <http-or-https-url>"}
 		}
 		return Route{Intent: IntentFetch, Command: cmd, Arg: arg}
+	case "/browse":
+		if arg == "" {
+			return Route{Intent: IntentHelp, Command: cmd, Note: "Usage: /browse <http-or-https-url>"}
+		}
+		return Route{Intent: IntentBrowse, Command: cmd, Arg: arg}
 	case "/run":
 		if !hasProject {
 			return Route{Intent: IntentHelp, Command: cmd, Note: "Starting a run needs a project conversation."}
@@ -224,6 +230,7 @@ func HelpText(scope Scope) string {
 	b.WriteString("- `/job <id>` — one job and its recent events\n")
 	b.WriteString("- `/artifact <id>` — one artifact's content\n")
 	b.WriteString("- `/fetch <url>` — one static page through the gateway/Reader\n")
+	b.WriteString("- `/browse <url>` — one JS-rendered page through the isolated Browser Pod\n")
 	b.WriteString("- `/review` — the review queue\n")
 	b.WriteString("- `/recipe` — the pinned or approved recipe\n")
 	b.WriteString("- `/approve` — list pending approvals; `/approve <id>` approves one\n")

@@ -23,6 +23,7 @@ import (
 	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/assist"
 	"github.com/tcs76321/athanor/internal/backup"
+	"github.com/tcs76321/athanor/internal/browser"
 	"github.com/tcs76321/athanor/internal/budget"
 	"github.com/tcs76321/athanor/internal/chat"
 	"github.com/tcs76321/athanor/internal/composition"
@@ -781,7 +782,12 @@ func run(configPath, addr, stateDir string, container bool) error {
 	// `/browse` command consumes it. Log it so an operator can see the wiring
 	// state without a hidden feature.
 	if browserImage := os.Getenv("ATHANOR_BROWSER_IMAGE"); browserImage != "" {
-		_ = NewBrowserPodRunner(podMgr, browserImage, networkSocket)
+		browserPolicy := browser.DefaultPolicy()
+		// The browser rung uses the operator's global network allowlist. A
+		// project-scoped grant is a later proxy feature; without an allowlist
+		// entry the policy denies the URL.
+		browserPolicy.AllowedHostSuffixes = append([]string(nil), cfg.Network.AllowList...)
+		chatSvc.SetBrowser(browser.New(NewBrowserPodRunner(podMgr, browserImage, networkSocket), browserPolicy))
 		slog.Info("browser pod runner configured", "image", browserImage)
 	}
 	if cfg.JobPod.Image == "" {
