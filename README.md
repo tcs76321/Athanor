@@ -181,8 +181,9 @@ Then watch it work in real time from the Watch View, or queue it and check the M
   manifest: pinned base/source/package digests, a closed install method (no
   `curl | sh`), official-source policy, SBOM, and commands. The engine
   validates, a local model gives a cited advisory review, and the user records
-  separate build and use consents. There is no third-party plugin or MCP
-  runtime; an integration is first-party code under the same gate.
+  separate build and use consents in a durable ledger. There is no third-party
+  plugin or MCP runtime; an integration is first-party code under the same
+  gate.
 - **One intent, two decisions (ADR-0132).** A project is created from one
   required field, the goal; name, repository, limits, and sources are optional
   context on the same record. Athanor infers a **direct** path (one plan) or an

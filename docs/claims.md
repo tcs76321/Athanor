@@ -246,6 +246,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | A recipe cannot express `curl | sh`, an unpinned base, or an unofficial source | ADR-0157 | `internal/recipe` (`Manifest.ValidateProposal`, `SourcePolicy`); `TestValidateProposalRejectsUnsafeShapes`, `TestSourcePolicy` | proven |
 | A recipe needs build consent before use consent, and a built SBOM + digest | ADR-0157 | `ValidateApproved`, `ValidateConsent`, `AllowUse`; `TestValidateApprovedRequiresForgeResult`, `TestConsentOrdering` | proven |
 | A model review is advisory, cited, and evidence-bound | ADR-0157 | `ValidateReview`; `TestReviewNeedsCitations` | proven |
+| Recipe build/use consents are ordered, hash-bound, and audited | ADR-0157 | migration 0063; `internal/recipe.Store`; `TestRecipeLifecycle`, `TestApproveBuildRejectsWrongEvidenceHash`, `TestUseRequiresBuildAndManifest` | proven |
 
 ## Rule
 

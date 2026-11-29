@@ -10,6 +10,16 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Recipe consent ledger (2026-11-28)
+
+- **Recipes now have a durable, gated ledger.** Migration 0063 adds
+  `recipe_versions`, `recipe_consents`, and append-only `recipe_events`.
+  `internal/recipe.Store` proposes a manifest with hashed evidence and a cited
+  review, records separate build and use consents, refuses a consent whose
+  hashes do not match the stored evidence, records the forge SBOM/digest,
+  rejects a version, and revokes it. A built version cannot be used until
+  `ValidateApproved` and both consents pass. ADR-0157.
+
 ### Capability recipe contract (2026-11-28)
 
 - **A recipe is a pinned OCI image plus a typed manifest, not a plugin.** The

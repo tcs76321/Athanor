@@ -56,12 +56,20 @@ Three trust problems meet here:
    image digest) and the build consent. Updates repeat both gates; there is no
    auto-update.
 
-6. **The manifest and consent types are pure.** `internal/recipe` has no store,
-   model, or filesystem dependency. The forge, evidence fetcher, consent
-   ledger, and UI are later wiring over these validators. This keeps the trust
-   rules testable without a container.
+6. **The manifest and consent types are pure.** The types and validators have
+   no model or filesystem dependency. The forge, evidence fetcher, and UI are
+   later wiring over them. This keeps the trust rules testable without a
+   container.
 
-7. **The base pod remains pre-approved.** Python plus the basics is the
+7. **The consent ledger is durable.** Migration 0063 adds
+   `recipe_versions` (status, manifest/evidence/review hashes, SBOM, image
+   digest), `recipe_consents` (build/use stage, decision, scope, evidence and
+   review hashes), and append-only `recipe_events`. The store enforces the
+   ordering: build consent → build result → use consent, and a consent whose
+   hashes do not match the stored evidence is rejected. There is no update
+   path that skips a gate.
+
+8. **The base pod remains pre-approved.** Python plus the basics is the
    installed default. Every additional technology is a recipe and a consent,
    including "just add C#."
 
@@ -74,8 +82,9 @@ Three trust problems meet here:
   unlocks a recipe.
 - Recipes are versioned and revocable; a project pins a version and an update
   is a new consent.
-- The forge, package proxy, SBOM/CVE tooling, and consent ledger are the next
-  implementation steps; this ADR fixes their contract.
+- The consent ledger is implemented (migration 0063). The forge, package
+  proxy, and SBOM/CVE tooling are the next implementation steps; this ADR
+  fixes their contract.
 - The closed method set means a technology with no official package and no
   signed tarball cannot be added until the operator chooses a vetted path. That
   is the intended trade.
