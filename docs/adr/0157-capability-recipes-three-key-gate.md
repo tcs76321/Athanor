@@ -80,6 +80,9 @@ Three trust problems meet here:
    a build; the forge is a later, separately gated executor. `athanor recipes`
    and `athanor recipe …` are the headless equivalent, and a decision reads the
    stored evidence/review hashes rather than accepting them from the caller.
+   The `/ui/recipes` pages show the manifest, cited review, hashes, consent
+   history, and audit trail; their forms record build/use approval, rejection,
+   and revocation only. There is no install control.
 
 ## Consequences
 

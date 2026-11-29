@@ -26,6 +26,8 @@ GET /ui/artifacts/{id}/download
 GET /ui/assist/models
 GET /ui/chat
 GET /ui/projects/{id}/chat
+GET /ui/recipes
+GET /ui/recipes/{id}/{version}
 GET /ui/assets/
 GET /ui/compare
 GET /ui/corrections
@@ -67,6 +69,8 @@ POST /ui/artifacts/{id}/review
 POST /ui/assist
 POST /ui/chat
 POST /ui/projects/{id}/chat
+POST /ui/recipes/{id}/{version}/decision
+POST /ui/recipes/{id}/{version}/revoke
 POST /ui/corrections/{id}
 POST /ui/cycles/{id}/graph
 POST /ui/cycles/{id}/start

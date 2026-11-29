@@ -248,6 +248,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | A model review is advisory, cited, and evidence-bound | ADR-0157 | `ValidateReview`; `TestReviewNeedsCitations` | proven |
 | Recipe build/use consents are ordered, hash-bound, and audited | ADR-0157 | migration 0063; `internal/recipe.Store`; `TestRecipeLifecycle`, `TestApproveBuildRejectsWrongEvidenceHash`, `TestUseRequiresBuildAndManifest` | proven |
 | The recipe surface exposes only governed transitions, never installation | ADR-0157 | `internal/api/recipe.go`; `TestRecipeRoutes`; no install route | proven structurally |
+| The Recipes page shows evidence, review, consents, and audit without an install control | ADR-0157 | `internal/ui/recipes.go`, `recipesBody`; `TestRecipesPageListsAndApproves` | proven |
 
 ## Rule
 

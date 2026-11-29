@@ -10,6 +10,16 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Recipe consent UI (2026-11-28)
+
+- **The Recipes page makes the three-key gate visible.** `/ui/recipes` lists
+  versions and `/ui/recipes/{id}/{version}` shows the manifest, the cited model
+  review, the evidence/review hashes, the consent history, and the append-only
+  audit trail. Build approval, use approval, rejection, and revocation are
+  explicit forms with confirmation copy; there is no install control. A recipe
+  cannot be use-approved before it is built, and each decision carries the
+  stored evidence/review hashes.
+
 ### Recipe ledger API and CLI (2026-11-28)
 
 - **The consent ledger has a governed surface.** `GET/POST /recipes`,

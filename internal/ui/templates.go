@@ -52,6 +52,7 @@ func document(body string) string {
     <div class="group-label">System</div>
     <nav aria-label="System">
       <a href="/ui/setup">Setup</a>
+      <a href="/ui/recipes">Recipes</a>
       <a href="/ui/runtime">Runtime</a>
       <a href="/ui/events">Events</a>
       <a href="/ui/corrections">Corrections</a>
@@ -163,6 +164,114 @@ const reviewsBody = `
 </tr>{{end}}
 </tbody></table>
 {{else}}<div class="empty">No reviews recorded yet.</div>{{end}}
+`
+
+const recipesUnavailableBody = `
+<h1>Recipes</h1>
+<div class="empty">The recipe ledger is not wired on this daemon.</div>
+`
+
+const recipesBody = `
+<h1>Recipes</h1>
+<p class="sub">Capability recipes are pinned OCI images with a typed manifest. The engine validates, the model advises, and you record separate build and use consents. Nothing here installs a recipe.</p>
+<div class="actions">
+  <a class="btn secondary small" href="/ui/recipes">All</a>
+  <a class="btn secondary small" href="/ui/recipes?status=proposed">Proposed</a>
+  <a class="btn secondary small" href="/ui/recipes?status=built">Built</a>
+  <a class="btn secondary small" href="/ui/recipes?status=approved">Approved</a>
+  <a class="btn secondary small" href="/ui/recipes?status=revoked">Revoked</a>
+</div>
+{{if .Recipes}}
+<table>
+  <thead><tr><th>Recipe</th><th>Technology</th><th>Status</th><th>Digest</th><th>Updated</th></tr></thead>
+  <tbody>
+  {{range .Recipes}}
+    <tr>
+      <td><a class="mono" href="/ui/recipes/{{.ID}}/{{.Version}}">{{.ID}}@{{.Version}}</a></td>
+      <td>{{.Technology}}</td>
+      <td><span class="pill">{{.Status}}</span></td>
+      <td class="mono wrap">{{if .Digest}}{{.Digest}}{{else}}—{{end}}</td>
+      <td class="muted">{{.UpdatedAt | when}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}<div class="empty">No recipe versions recorded yet. A proposal is created by the forge pipeline or the <code>athanor recipe propose</code> CLI.</div>{{end}}
+`
+
+const recipeBody = `
+<h1>{{.Recipe.ID}}@{{.Recipe.Version}}</h1>
+<p class="sub">{{.Recipe.Technology}} · <span class="pill">{{.Recipe.Status}}</span>{{if .Recipe.Digest}} · <span class="mono">{{.Recipe.Digest}}</span>{{end}}</p>
+{{if .ActionError}}<div class="banner bad">{{.ActionError}}</div>{{end}}
+<div class="actions">
+  {{if eq .Recipe.Status "proposed"}}
+  <form method="post" action="/ui/recipes/{{.Recipe.ID}}/{{.Recipe.Version}}/decision">
+    <input type="hidden" name="stage" value="build">
+    <input type="hidden" name="decision" value="approved">
+    <input type="hidden" name="scope" value="global">
+    <button class="primary" data-confirm="Approve building this recipe in the forge? This runs the declared install method in an isolated builder. It does not make the recipe available to projects yet.">Approve build</button>
+  </form>
+  {{end}}
+  {{if eq .Recipe.Status "built"}}
+  <form method="post" action="/ui/recipes/{{.Recipe.ID}}/{{.Recipe.Version}}/decision">
+    <input type="hidden" name="stage" value="use">
+    <input type="hidden" name="decision" value="approved">
+    <input type="hidden" name="scope" value="global">
+    <button class="primary" data-confirm="Make this built recipe available to projects? The SBOM and digest are recorded; this is the final use consent.">Approve use</button>
+  </form>
+  {{end}}
+  {{if or (eq .Recipe.Status "proposed") (eq .Recipe.Status "built") (eq .Recipe.Status "build_approved")}}
+  <form method="post" action="/ui/recipes/{{.Recipe.ID}}/{{.Recipe.Version}}/decision">
+    <input type="hidden" name="stage" value="build">
+    <input type="hidden" name="decision" value="rejected">
+    <input type="hidden" name="scope" value="global">
+    <input type="hidden" name="note" value="rejected from the Recipes page">
+    <button class="secondary" data-confirm="Reject this recipe version? It will not be built or used.">Reject</button>
+  </form>
+  {{end}}
+  {{if or (eq .Recipe.Status "approved") (eq .Recipe.Status "built") (eq .Recipe.Status "build_approved")}}
+  <form method="post" action="/ui/recipes/{{.Recipe.ID}}/{{.Recipe.Version}}/revoke" class="inline-form">
+    <input type="text" name="reason" placeholder="Revoke reason" required>
+    <button class="danger" data-confirm="Revoke this recipe version? New jobs using it are blocked.">Revoke</button>
+  </form>
+  {{end}}
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Manifest</h2>
+    <pre class="mono wrap">{{tojson .Recipe.Manifest}}</pre>
+  </div>
+  <div class="card">
+    <h2>Model review (advisory)</h2>
+    <pre class="mono wrap">{{tojson .Recipe.ReviewJSON}}</pre>
+    <p class="muted small">The model advises; the engine gate and your consent decide. Evidence <span class="mono">{{.Recipe.EvidenceHash}}</span> · review <span class="mono">{{.Recipe.ReviewHash}}</span>.</p>
+  </div>
+</div>
+
+<h2>Consent history</h2>
+{{if .Consents}}
+<table>
+  <thead><tr><th>When</th><th>Stage</th><th>Decision</th><th>Scope</th><th>Note</th></tr></thead>
+  <tbody>
+  {{range .Consents}}
+    <tr><td class="muted">{{.At | when}}</td><td>{{.Stage}}</td><td>{{.Decision}}</td><td>{{.Scope}}{{if .ProjectID}} · {{.ProjectID}}{{end}}</td><td class="muted">{{.Note}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}<div class="muted">No consent recorded yet.</div>{{end}}
+
+<h2>Audit trail</h2>
+{{if .Events}}
+<table>
+  <thead><tr><th>When</th><th>Event</th><th>Data</th></tr></thead>
+  <tbody>
+  {{range .Events}}
+    <tr><td class="muted">{{.CreatedAt | when}}</td><td>{{.Event}}</td><td class="mono wrap">{{.DataJSON}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}<div class="muted">No events recorded yet.</div>{{end}}
 `
 
 const chatUnavailableBody = `

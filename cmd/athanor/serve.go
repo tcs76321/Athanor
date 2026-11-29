@@ -584,7 +584,8 @@ func run(configPath, addr, stateDir string, container bool) error {
 	externalAPI.SetChat(chatSvc)
 	// ADR-0157: the recipe consent ledger. Proposals, build results, and
 	// build/use consents are recorded; installation is a later forge step.
-	externalAPI.SetRecipes(recipe.NewStore(st))
+	recipeStore := recipe.NewStore(st)
+	externalAPI.SetRecipes(recipeStore)
 	// M6-T8 (ADR-0039): the local web UI. Its hub is the engine's token sink.
 	runtimeLabel := "Core Pod"
 	if !(&osProbes{}).InContainer() {
@@ -643,6 +644,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		Alarms:       alarmSvc,
 		Pusher:       gitPusher{projects: projectRepo, hitl: hitlRepo, artifacts: artifactStore},
 		Chat:         chatSvc,
+		Recipes:      recipeStore,
 		ConfigPath:   configPath,
 		Restart: func() {
 			select {

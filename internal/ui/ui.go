@@ -34,6 +34,7 @@ import (
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/operator"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/recipe"
 	"github.com/tcs76321/athanor/internal/review"
 	"github.com/tcs76321/athanor/internal/store"
 	"github.com/tcs76321/athanor/internal/strategy"
@@ -133,6 +134,19 @@ func (u uiPreindexer) IndexOnceSummary(ctx context.Context, projectID, path stri
 	return firstuse.Summary{}, u.inner.Preindex(ctx, projectID, path)
 }
 
+// RecipeLedger is the ADR-0157 consent surface. The UI can propose, approve,
+// reject, record a build result, and revoke; it cannot install a recipe.
+type RecipeLedger interface {
+	Get(ctx context.Context, id, version string) (recipe.Record, error)
+	List(ctx context.Context, status recipe.Status, limit int) ([]recipe.Record, error)
+	Consents(ctx context.Context, id, version string) ([]recipe.Consent, error)
+	Events(ctx context.Context, id, version string) ([]recipe.Event, error)
+	ApproveBuild(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
+	ApproveUse(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
+	Reject(ctx context.Context, id, version string, c recipe.Consent) (recipe.Record, error)
+	Revoke(ctx context.Context, id, version, reason string) (recipe.Record, error)
+}
+
 // Deps wires the UI to the Core's stores and services.
 type Deps struct {
 	Store         *store.Store
@@ -200,6 +214,8 @@ type Deps struct {
 	// Chat is the engine-routed conversation surface (ADR-0156). nil hides the
 	// chat routes.
 	Chat Chat
+	// Recipes is the ADR-0157 consent ledger. nil hides the Recipes page.
+	Recipes RecipeLedger
 	// DefaultTTL is applied to defer decisions made without an explicit
 	// duration.
 	DefaultTTL time.Duration
