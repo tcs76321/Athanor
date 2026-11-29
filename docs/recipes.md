@@ -144,9 +144,11 @@ renders the plan, and hands it to a `Builder`; only a complete SBOM + digest
 result moves the version to `built`. `recipe.PodBuilder` writes the plan into a
 private context and passes `BuildSpec{Network:"none"}` to a `PodRunner`; the
 runner owns the forge pod, package proxy, SBOM/CVE/signing, and image store.
-The production runner is not configured yet, so
-`POST /recipes/{id}/{version}/forge` and `athanor recipe forge` fail closed. No
-recipe is built by the current binary.
+The production runner is wired only when the operator sets
+`ATHANOR_FORGE_IMAGE` to a vetted forge image; the Core starts a package-proxy
+socket under `<state>/run/proxy/package.sock` and mounts it into the forge pod.
+Without that image, `POST /recipes/{id}/{version}/forge` and
+`athanor recipe forge` fail closed.
 
 ## Current state
 

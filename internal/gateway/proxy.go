@@ -10,6 +10,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/tcs76321/athanor/internal/store"
@@ -204,6 +207,34 @@ func (p *Proxy) audit(ctx context.Context, event, target, reason string, bytes i
 	if err != nil {
 		p.logger.Warn("gateway proxy: audit", "event", event, "err", err)
 	}
+}
+
+// ListenUnix creates a private Unix-socket listener (0700 directory, 0600
+// socket), serves the proxy on it, and removes the socket when ctx ends. The
+// Core never constructs a raw listener itself; Gate G1 requires socket
+// creation to stay inside the gateway package.
+func (p *Proxy) ListenUnix(ctx context.Context, socket string) error {
+	if strings.TrimSpace(socket) == "" {
+		return errors.New("gateway proxy: empty socket path")
+	}
+	dir := filepath.Dir(socket)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("gateway proxy: create socket dir: %w", err)
+	}
+	_ = os.Remove(socket)
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		return fmt.Errorf("gateway proxy: listen %s: %w", socket, err)
+	}
+	if err := os.Chmod(socket, 0o600); err != nil {
+		_ = ln.Close()
+		return fmt.Errorf("gateway proxy: secure socket: %w", err)
+	}
+	go func() {
+		defer func() { _ = os.Remove(socket) }()
+		_ = p.Serve(ctx, ln)
+	}()
+	return nil
 }
 
 // Serve runs the proxy on a caller-owned listener (normally a Unix socket) and

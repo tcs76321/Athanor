@@ -38,6 +38,7 @@ import (
 	"github.com/tcs76321/athanor/internal/engine"
 	"github.com/tcs76321/athanor/internal/evaluation"
 	"github.com/tcs76321/athanor/internal/firstuse"
+	"github.com/tcs76321/athanor/internal/gateway"
 	"github.com/tcs76321/athanor/internal/hitl"
 	"github.com/tcs76321/athanor/internal/intake"
 	"github.com/tcs76321/athanor/internal/internalapi"
@@ -730,6 +731,59 @@ func run(configPath, addr, stateDir string, container bool) error {
 	// ADR-0156: the static web rung for chat is the same gateway client and
 	// Reader Mode pipeline the jobs use. Chat never opens its own socket.
 	chatSvc.SetFetcher(&chatFetcher{client: gw.Client, reader: gw.Reader})
+
+	// ADR-0160: the pod proxies. The browser/forge pods keep --network=none
+	// and receive only these Unix sockets. The network proxy shares the
+	// gateway policy; the package proxy uses the official registry allowlist.
+	proxyCtx, stopProxy := context.WithCancel(context.Background())
+	defer stopProxy()
+	netProxy, err := gateway.NewProxy(gateway.ProxyOptions{
+		Policy: gw.Policy, Resolver: &gateway.NetworkResolver{},
+		Events: st, Logger: slog.Default(),
+	})
+	if err != nil {
+		return fmt.Errorf("starting network pod proxy: %w", err)
+	}
+	networkSocket, err := startPodProxy(proxyCtx, stateDir, "network", netProxy)
+	if err != nil {
+		return err
+	}
+	pkgPolicy, err := recipe.NewPackageProxyPolicy(nil)
+	if err != nil {
+		return fmt.Errorf("building package proxy policy: %w", err)
+	}
+	pkgProxy, err := gateway.NewProxy(gateway.ProxyOptions{
+		Policy: pkgPolicy, Resolver: &gateway.NetworkResolver{},
+		Events: st, Logger: slog.Default(), MaxBytes: 512 << 20,
+	})
+	if err != nil {
+		return fmt.Errorf("starting package pod proxy: %w", err)
+	}
+	packageSocket, err := startPodProxy(proxyCtx, stateDir, "package", pkgProxy)
+	if err != nil {
+		return err
+	}
+	slog.Info("pod proxies ready", "network", networkSocket, "package", packageSocket)
+	// A forge runner is live only when an operator supplies a builder image.
+	// The image owns the package proxy client, SBOM/CVE/signing, and image
+	// store; the Core only mounts the context and the package socket.
+	if forgeImage := os.Getenv("ATHANOR_FORGE_IMAGE"); forgeImage != "" {
+		forgeRoot := filepath.Join(stateDir, "scratch", "forge")
+		if err := os.MkdirAll(forgeRoot, 0o700); err != nil {
+			return fmt.Errorf("creating forge work root: %w", err)
+		}
+		forgeRunner := NewForgePodRunner(podMgr, forgeImage, packageSocket)
+		externalAPI.SetRecipeForge(recipe.NewForge(recipeStore, &recipe.PodBuilder{
+			Runner: forgeRunner, WorkRoot: forgeRoot, MemoryMB: 2048, CPUs: 2,
+		}))
+	}
+	// The browser runner is constructed only with an image; a future chat
+	// `/browse` command consumes it. Log it so an operator can see the wiring
+	// state without a hidden feature.
+	if browserImage := os.Getenv("ATHANOR_BROWSER_IMAGE"); browserImage != "" {
+		_ = NewBrowserPodRunner(podMgr, browserImage, networkSocket)
+		slog.Info("browser pod runner configured", "image", browserImage)
+	}
 	if cfg.JobPod.Image == "" {
 		fmt.Fprintln(os.Stderr, "athanor: warning: job_pod.image is empty — Job Pod tool execution "+
 			"(execute_code / run_tests / lint) will refuse until an image is configured "+

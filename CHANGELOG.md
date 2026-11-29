@@ -10,6 +10,17 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Pod proxy sockets and runner wiring (2026-11-28)
+
+- **The Core now starts two restricted Unix-socket forward proxies** under
+  `<state>/run/proxy`: `network` (the gateway policy, for browser traffic) and
+  `package` (the official registry allowlist, for forge installs). Sockets are
+  0600 in a 0700 directory. `ATHANOR_FORGE_IMAGE` wires the forge Pod runner
+  and builder; `ATHANOR_BROWSER_IMAGE` configures the browser Pod runner for a
+  future `/browse` surface. Both pods remain `--network=none` and receive only
+  the socket mount. A configured forge runs the real plan/consent/build path;
+  no host networking or host build fallback exists.
+
 ### Package proxy policy and remaining chat commands (2026-11-28)
 
 - **The forge package proxy has an explicit official-registry allowlist.**

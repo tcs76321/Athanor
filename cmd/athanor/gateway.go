@@ -19,6 +19,9 @@ import (
 type GatewayParts struct {
 	Client gateway.Client
 	Reader gateway.Reader
+	// Policy is the same evaluated policy used by Client/Reader. The pod
+	// forward proxy reuses it so browser/forge traffic cannot diverge.
+	Policy *gateway.Policy
 	// NewClientWithCap returns a Client sharing this bundle's
 	// Policy/Resolver/events but with the given response-size cap
 	// (M4-T7, ADR-0019 §6): the truncated-re-fetch seam. Nil is
@@ -114,6 +117,7 @@ func startGateway(stateDir string, st *store.Store, netCfg config.Network, readS
 	return GatewayParts{
 		Client: client,
 		Reader: reader,
+		Policy: policy,
 		NewClientWithCap: func(capBytes int64) (gateway.Client, error) {
 			if capBytes <= 0 {
 				capBytes = 1 // fail-closed floor; a zero/negative cap is a caller bug
