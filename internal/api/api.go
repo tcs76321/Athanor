@@ -410,6 +410,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /recipes", a.handleRecipes)
 	mux.HandleFunc("POST /recipes", a.handleRecipePropose)
 	mux.HandleFunc("GET /recipes/{id}/{version}", a.handleRecipeGet)
+	mux.HandleFunc("GET /recipes/{id}/{version}/plan", a.handleRecipePlan)
 	mux.HandleFunc("POST /recipes/{id}/{version}/decision", a.handleRecipeDecision)
 	mux.HandleFunc("POST /recipes/{id}/{version}/build", a.handleRecipeBuild)
 	mux.HandleFunc("POST /recipes/{id}/{version}/forge", a.handleRecipeForge)

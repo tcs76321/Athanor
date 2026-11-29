@@ -94,6 +94,24 @@ func (a *API) handleRecipeGet(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *API) handleRecipePlan(w http.ResponseWriter, r *http.Request) {
+	if a.recipes == nil {
+		writeError(w, http.StatusServiceUnavailable, "recipe ledger is not wired on this daemon")
+		return
+	}
+	rec, err := a.recipes.Get(r.Context(), r.PathValue("id"), r.PathValue("version"))
+	if err != nil {
+		writeError(w, recipeHTTPStatus(err), err.Error())
+		return
+	}
+	plan, err := recipe.ForgePlan(rec.Manifest)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, plan)
+}
+
 func (a *API) handleRecipeDecision(w http.ResponseWriter, r *http.Request) {
 	if a.recipes == nil {
 		writeError(w, http.StatusServiceUnavailable, "recipe ledger is not wired on this daemon")

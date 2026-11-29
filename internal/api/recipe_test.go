@@ -120,6 +120,12 @@ func TestRecipeRoutes(t *testing.T) {
 		t.Fatalf("get: %d %s", rec.Code, rec.Body.String())
 	}
 
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/recipes/python-base/3.12.7/plan", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "pip install") {
+		t.Fatalf("plan: %d %s", rec.Code, rec.Body.String())
+	}
+
 	dec := `{"stage":"build","decision":"approved","scope":"global","evidence_hash":"e","review_hash":"r"}`
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/recipes/python-base/3.12.7/decision", strings.NewReader(dec)))

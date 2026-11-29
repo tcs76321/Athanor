@@ -8,6 +8,13 @@ import (
 	"github.com/tcs76321/athanor/internal/recipe"
 )
 
+func planErrString(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
 var (
 	errRecipesUnwired = errors.New("recipe ledger is not wired")
 	errRecipeStage    = errors.New("stage must be build or use")
@@ -55,10 +62,13 @@ func (u *UI) renderRecipe(w http.ResponseWriter, r *http.Request, id, version, a
 		u.fail(w, err)
 		return
 	}
+	plan, planErr := recipe.ForgePlan(rec.Manifest)
 	u.render(w, "Recipe "+id+"@"+version, recipeBody, map[string]any{
 		"Recipe":      rec,
 		"Consents":    consents,
 		"Events":      events,
+		"Plan":        plan,
+		"PlanError":   planErrString(planErr),
 		"ActionError": actionError,
 	})
 }

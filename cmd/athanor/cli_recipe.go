@@ -130,19 +130,30 @@ func runRecipePropose(args []string) error {
 
 func runRecipePlan(args []string) error {
 	fs := flag.NewFlagSet("recipe plan", flag.ContinueOnError)
-	manifestPath := fs.String("manifest", "", "manifest YAML/JSON file")
+	addr := fs.String("addr", defaultAddr, "daemon address")
+	manifestPath := fs.String("manifest", "", "manifest YAML/JSON file (or use -id/-version)")
+	id := fs.String("id", "", "stored recipe id")
+	version := fs.String("version", "", "stored recipe version")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *manifestPath == "" {
-		return fmt.Errorf("recipe plan: -manifest is required")
+	if *manifestPath != "" {
+		var m recipe.Manifest
+		if err := decodeFile(*manifestPath, &m); err != nil {
+			return err
+		}
+		plan, err := recipe.ForgePlan(m)
+		if err != nil {
+			return err
+		}
+		fmt.Print(plan.Containerfile)
+		return nil
 	}
-	var m recipe.Manifest
-	if err := decodeFile(*manifestPath, &m); err != nil {
-		return err
+	if *id == "" || *version == "" {
+		return fmt.Errorf("recipe plan: -manifest or -id and -version are required")
 	}
-	plan, err := recipe.ForgePlan(m)
-	if err != nil {
+	var plan recipe.Plan
+	if err := apiCall("GET", *addr+"/recipes/"+*id+"/"+*version+"/plan", nil, &plan); err != nil {
 		return err
 	}
 	fmt.Print(plan.Containerfile)

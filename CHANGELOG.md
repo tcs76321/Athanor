@@ -10,6 +10,14 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Reviewable forge plan (2026-11-28)
+
+- **The exact Containerfile plan is visible before any build.** The recipe
+  page renders the generated plan (or its validation error), and
+  `GET /recipes/{id}/{version}/plan` plus `athanor recipe plan -id ... -version
+  ...` return it. The local `-manifest` form still works for a file. Nothing is
+  executed.
+
 ### Forge orchestration seam (2026-11-28)
 
 - **The build path is now an explicit seam.** `recipe.Forge` loads a

@@ -256,6 +256,12 @@ const recipeBody = `
   </div>
 </div>
 
+<div class="card">
+  <h2>Forge plan</h2>
+  {{if .PlanError}}<div class="banner bad">{{.PlanError}}</div>{{else}}<pre class="mono wrap">{{.Plan.Containerfile}}</pre>{{end}}
+  <p class="muted small">This is the generated Containerfile. It is not executed by the current binary; the forge builder is wired separately.</p>
+</div>
+
 <details class="card">
   <summary>Evidence bundle</summary>
   <pre class="mono wrap">{{.Recipe.EvidenceJSON}}</pre>
