@@ -245,10 +245,15 @@ const recipeBody = `
   </div>
   <div class="card">
     <h2>Model review (advisory)</h2>
-    <pre class="mono wrap">{{tojson .Recipe.ReviewJSON}}</pre>
+    <pre class="mono wrap">{{.Recipe.ReviewJSON}}</pre>
     <p class="muted small">The model advises; the engine gate and your consent decide. Evidence <span class="mono">{{.Recipe.EvidenceHash}}</span> · review <span class="mono">{{.Recipe.ReviewHash}}</span>.</p>
   </div>
 </div>
+
+<details class="card">
+  <summary>Evidence bundle</summary>
+  <pre class="mono wrap">{{.Recipe.EvidenceJSON}}</pre>
+</details>
 
 <h2>Consent history</h2>
 {{if .Consents}}
