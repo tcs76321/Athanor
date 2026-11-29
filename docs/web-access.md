@@ -31,7 +31,9 @@ for prompt injection. Chat `/fetch` and research tasks use this path.
 The production `Runner` will exec a fixed driver inside a `--network=none`
 Browser Pod. The only egress is a Unix-socket proxy to the gateway; Chromium
 cannot reach Ollama, the Podman socket, the host filesystem, or the open
-internet directly. A nil Runner fails closed. The pod and proxy are not
+internet directly. A nil Runner fails closed. The proxy itself now exists
+(`gateway.Proxy`, ADR-0160): absolute-form HTTP plus `CONNECT`, same policy and
+pinned IPs, no MITM, no cache, audited. The Browser Pod and its driver are not
 implemented yet; the package currently proves the policy, allowlist, bounds,
 and cleanup behavior with a fake runner.
 

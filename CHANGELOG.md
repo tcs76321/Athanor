@@ -10,6 +10,15 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Shared pod egress proxy (2026-11-28)
+
+- **One policy-enforcing forward proxy now serves the isolated pods.**
+  `gateway.Proxy` handles absolute-form HTTP and `CONNECT`, evaluates the same
+  policy/resolver as `Client.Fetch`, pins the resolved IPs, strips hop-by-hop
+  headers, caps each response (64 MiB default), and audits every decision as a
+  `network` event. The intended transport is a restricted Unix socket into a
+  `--network=none` pod; the proxy does not MITM TLS or cache. ADR-0160.
+
 ### Browser extraction and forge pod seams (2026-11-28)
 
 - **`internal/browser` defines the minimal web-extraction contract.** A closed

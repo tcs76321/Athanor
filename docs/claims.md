@@ -257,6 +257,7 @@ demo. A claim without a proof is either removed or marked as a target.
 | The exact forge plan is reviewable without executing it | ADR-0157 | `GET /recipes/{id}/{version}/plan`; `athanor recipe plan`; recipe page plan card; `TestRecipeRoutes` | proven |
 | A browser session has a closed action protocol, host policy, bounds, and always closes | ADR-0158 | `internal/browser`; `TestPolicyURL`, `TestActionAllowlist`, `TestRunActionsAndCloses`, `TestRunClosesAfterActionFailure`, `TestRunBoundsActionsAndOutput` | proven |
 | A forge pod build is network-none by default, uses a private context, and requires a complete SBOM + digest | ADR-0159 | `recipe.PodBuilder`; `TestPodBuilderWritesContextAndDelegates`, `TestPodBuilderFailsClosed`, `TestPodBuilderRejectsIncompleteResult` | proven |
+| Pod HTTP(S) egress goes through the policy-enforcing proxy with pinned IPs | ADR-0160 | `gateway.Proxy`; `TestProxyHTTP`, `TestProxyDeniesOffList`, `TestProxyConnectTLS` | proven |
 
 ## Rule
 
