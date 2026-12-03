@@ -38,6 +38,7 @@ import (
 	"github.com/tcs76321/athanor/internal/doctor"
 	"github.com/tcs76321/athanor/internal/engine"
 	"github.com/tcs76321/athanor/internal/evaluation"
+	"github.com/tcs76321/athanor/internal/experience"
 	"github.com/tcs76321/athanor/internal/firstuse"
 	"github.com/tcs76321/athanor/internal/gateway"
 	"github.com/tcs76321/athanor/internal/hitl"
@@ -488,6 +489,8 @@ func run(configPath, addr, stateDir string, container bool) error {
 	strategyRepo := strategy.NewRepo(st)
 	eng.SetStrategySink(strategyRepo)
 	eng.SetStrategyInsightSource(strategyRepo)
+	// Learning substrate: one structured experience per terminal job.
+	eng.SetExperienceSink(experience.NewRepo(st))
 	// F4 (ADR-0044): the compute/model-selection policy. "adaptive" lowers
 	// compute on easy or familiar tasks within the configured ceilings;
 	// "default" reproduces pre-F4 behavior. The strategy repo also supplies

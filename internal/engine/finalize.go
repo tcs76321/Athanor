@@ -54,6 +54,9 @@ func (e *Engine) finalizeTerminal(ctx context.Context, jobID string, j job.Job) 
 	// M6-T10 (§13.3): capture the immutable outcome before any teardown that
 	// can block and before the scratch clear removes the reflection counter.
 	e.captureOutcome(ctx, jobID)
+	// Learning substrate: snapshot the job after the strategy outcome exists,
+	// so candidates/operations/cost are all available in one record.
+	e.captureExperience(ctx, jobID)
 	// M5-T5 (ADR-0023 §5): a finished job's evictions are history, not state.
 	// Clearing here (and only here) keeps `system_state` bounded while a
 	// paused job keeps its suppression for the resume.

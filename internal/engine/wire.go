@@ -40,6 +40,9 @@ func (e *Engine) SetInterruptionStore(s InterruptionStore) { e.interruptions = s
 // capture.
 func (e *Engine) SetStrategySink(s StrategySink) { e.strategy = s }
 
+// SetExperienceSink wires durable experience capture. A nil sink disables it.
+func (e *Engine) SetExperienceSink(s ExperienceSink) { e.experience = s }
+
 // SetStrategyInsightSource wires the §13.4 prompt channel (M6-T11). A nil
 // source disables strategy notes.
 func (e *Engine) SetStrategyInsightSource(s StrategyInsightSource) { e.insights = s }

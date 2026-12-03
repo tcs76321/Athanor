@@ -121,6 +121,8 @@ type Engine struct {
 	interruptions InterruptionStore
 	// strategy is the §13.3 capture seam (M6-T10). nil disables capture.
 	strategy StrategySink
+	// experience is the durable learning-record seam. nil disables capture.
+	experience ExperienceSink
 	// insights is the §13.4 prompt channel (M6-T11). nil disables notes.
 	insights StrategyInsightSource
 	// policy is the F4-T1 compute/model-selection seam (ADR-0044). nil uses

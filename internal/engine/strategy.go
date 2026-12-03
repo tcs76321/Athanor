@@ -23,6 +23,12 @@ type StrategySink interface {
 	CreateOutcome(ctx context.Context, o strategy.Outcome) (strategy.Outcome, error)
 }
 
+// ExperienceSink is the durable learning-record seam. It captures one
+// structured TaskExperience per terminal job; a nil sink disables capture.
+type ExperienceSink interface {
+	RecordExperience(ctx context.Context, jobID string) error
+}
+
 // StrategyProfileFeatures is the optional update seam for task features that
 // became known after planning (the difficulty hint). A sink that does not
 // implement it keeps the start-of-job classification.
@@ -194,6 +200,17 @@ func (e *Engine) captureOutcome(ctx context.Context, jobID string) {
 	o.Operations = e.trajectory(ctx, jobID)
 	if _, err := e.strategy.CreateOutcome(ctx, o); err != nil {
 		slog.Error("engine: capturing strategy outcome", "job", jobID, "err", err)
+	}
+}
+
+// captureExperience snapshots the terminal job for the learning loop. It is
+// best-effort: a capture failure is logged and never changes the job outcome.
+func (e *Engine) captureExperience(ctx context.Context, jobID string) {
+	if e.experience == nil {
+		return
+	}
+	if err := e.experience.RecordExperience(ctx, jobID); err != nil {
+		slog.Error("engine: capturing task experience", "job", jobID, "err", err)
 	}
 }
 
