@@ -20,6 +20,17 @@ import (
 // the artifact is accepted in SQLite; there is simply no undo point. The
 // alternative (failing the job after acceptance) would leave a rejected job
 // with an accepted artifact, which is worse.
+// explicitCodeTree reports whether the candidate names repository paths. Raw
+// source uses CandidateFiles' historical solution.py shorthand; that must
+// stay in the managed artifact namespace rather than writing a stray file.
+func explicitCodeTree(content string) bool {
+	if toolenvelope.IsTreeManifest([]byte(content)) {
+		return true
+	}
+	files, err := toolenvelope.ParseFileMarkers(content)
+	return err == nil && len(files) > 0
+}
+
 func (e *Engine) recordGitCommit(ctx context.Context, p project.Project, art artifact.Artifact) {
 	if e.git == nil {
 		return
@@ -85,7 +96,7 @@ func (e *Engine) recordGitCommit(ctx context.Context, p project.Project, art art
 	// contain file markers must stay in the managed blob namespace rather than
 	// writing repository paths.
 	if art.Kind == artifact.KindCode {
-		if files, ferr := toolenvelope.CandidateFiles(string(content)); ferr == nil {
+		if files, ferr := toolenvelope.CandidateFiles(string(content)); ferr == nil && explicitCodeTree(string(content)) {
 			implementation, harnessFiles := toolenvelope.SplitHarnessFiles(files)
 			if len(harnessFiles) > 0 {
 				for _, f := range harnessFiles {
@@ -102,7 +113,7 @@ func (e *Engine) recordGitCommit(ctx context.Context, p project.Project, art art
 				})
 				return
 			}
-			if len(implementation) > 1 || len(harnessFiles) > 0 {
+			if len(implementation) > 0 {
 				sha, cerr := e.git.CommitTree(ctx, p.RepositoryPath, branch, implementation, message)
 				if cerr != nil {
 					e.auditCat(ctx, art.JobID, "jobs", map[string]any{

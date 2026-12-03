@@ -147,6 +147,39 @@ func TestRecordGitCommitIgnoresHarnessFiles(t *testing.T) {
 	}
 }
 
+// TestRecordGitCommitTreeForSingleFile proves a one-file patch lands at its
+// real repository path, not in the managed blob namespace. A greenfield
+// project's first fix is often a single file; the user must be able to merge
+// it as code, not extract it from .athanor/artifacts.
+func TestRecordGitCommitTreeForSingleFile(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	p, _, err := e.projects.Create(ctx, "git-one-"+t.Name(), "code",
+		"fix one file in a real repository", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	art, err := e.artifacts.CreateDraft(ctx, p.ID, artifact.KindCode,
+		[]byte("=== FILE: src/app.py ===\nprint('fixed')\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range []artifact.Status{artifact.StatusCandidate, artifact.StatusAccepted} {
+		if err := e.artifacts.SetStatus(ctx, art.ID, st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := &fakeGit{sha: "onefile"}
+	e.eng.SetGitCommitter(f)
+	e.eng.recordGitCommit(ctx, project.Project{ID: p.ID, RepositoryPath: "/repo"}, art)
+	if f.treeCalls != 1 || f.calls != 0 {
+		t.Fatalf("treeCalls=%d calls=%d, want the tree path", f.treeCalls, f.calls)
+	}
+	if len(f.files) != 1 || f.files[0].Path != "src/app.py" {
+		t.Fatalf("files = %+v, want src/app.py", f.files)
+	}
+}
+
 func TestRecordGitCommitTreeForMultiFile(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
