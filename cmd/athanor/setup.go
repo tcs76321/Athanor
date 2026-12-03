@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tcs76321/athanor/internal/config"
+	"github.com/tcs76321/athanor/internal/contract"
 	"github.com/tcs76321/athanor/internal/environment"
 	"github.com/tcs76321/athanor/internal/ids"
 	"github.com/tcs76321/athanor/internal/jobpod"
@@ -29,13 +30,15 @@ type setupService struct {
 	pods          setupPods
 	cfg           *config.Config
 	projects      *project.Repo
+	contracts     *contract.Store
 	stateDir      string
 	scratchHost   string
 	proxyHostPath string
 }
 
-func newSetupService(pods setupPods, cfg *config.Config, projects *project.Repo, stateDir, scratchHost, proxyHostPath string) *setupService {
-	return &setupService{pods: pods, cfg: cfg, projects: projects, stateDir: stateDir, scratchHost: scratchHost, proxyHostPath: proxyHostPath}
+func newSetupService(pods setupPods, cfg *config.Config, projects *project.Repo, contracts *contract.Store, stateDir, scratchHost, proxyHostPath string) *setupService {
+	return &setupService{pods: pods, cfg: cfg, projects: projects, contracts: contracts,
+		stateDir: stateDir, scratchHost: scratchHost, proxyHostPath: proxyHostPath}
 }
 
 // Setup installs the detected dependencies into <state>/scratch/env/<project>.
@@ -54,6 +57,25 @@ func (s *setupService) Setup(ctx context.Context, projectID string) (environment
 	}
 	if !spec.NeedsSetup() {
 		return spec, nil
+	}
+	// Dependency installation is a capability, not an implicit side effect.
+	// The project must have a fully approved contract before the setup pod
+	// runs; this is the same gate a job start uses.
+	if s.contracts == nil {
+		return environment.Spec{}, errors.New("task contract store is not configured; refusing dependency setup")
+	}
+	c, cerr := s.contracts.LatestForProject(ctx, projectID)
+	if errors.Is(cerr, contract.ErrNotFound) {
+		return environment.Spec{}, errors.New("no task contract for this project; create and approve one before installing dependencies")
+	}
+	if cerr != nil {
+		return environment.Spec{}, fmt.Errorf("loading task contract: %w", cerr)
+	}
+	if pending := c.PendingScopes(); len(pending) > 0 {
+		return environment.Spec{}, fmt.Errorf("task contract %s needs approval: %s", c.ID, strings.Join(pending, ", "))
+	}
+	if c.Workspace.Path != "" && filepath.Clean(c.Workspace.Path) != filepath.Clean(p.RepositoryPath) {
+		return environment.Spec{}, fmt.Errorf("task contract workspace %q does not match project repository %q", c.Workspace.Path, p.RepositoryPath)
 	}
 	if s.proxyHostPath == "" {
 		return environment.Spec{}, errors.New("package proxy is not configured; cannot install dependencies")

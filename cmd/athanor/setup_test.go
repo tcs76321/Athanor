@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/tcs76321/athanor/internal/config"
+	"github.com/tcs76321/athanor/internal/contract"
 	"github.com/tcs76321/athanor/internal/jobpod"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/store"
@@ -36,7 +37,7 @@ func (f *fakeSetupPods) Stop(_ context.Context, _ string) error {
 	return nil
 }
 
-func setupFixture(t *testing.T) (*setupService, string) {
+func setupFixture(t *testing.T, approved bool) (*setupService, string) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "setup.db"))
 	if err != nil {
@@ -60,11 +61,32 @@ func setupFixture(t *testing.T) (*setupService, string) {
 	cfg.JobPod.Image = "athanor-jobpod:latest"
 	state := t.TempDir()
 	scratch := t.TempDir()
-	return newSetupService(&fakeSetupPods{}, cfg, projects, state, scratch, "/host/package.sock"), p.ID
+	contracts := contract.NewStore(st)
+	c, err := contracts.Create(context.Background(), contract.Contract{
+		ProjectID: p.ID, Goal: "Build a small service with dependencies.",
+		Workspace: contract.Workspace{
+			Mode: contract.ModeExisting, Path: repo,
+			Language: "python", TestCommand: "pytest -q",
+		},
+		Deliverables: []contract.Deliverable{{Path: "src/", Kind: "code"}},
+		Commands:     []contract.Command{{Argv: []string{"pytest", "-q"}}},
+		Acceptance:   []string{"pytest exits 0"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if approved {
+		for _, scope := range c.RequiredScopes() {
+			if _, err := contracts.Approve(context.Background(), c.ID, scope, "reviewed"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return newSetupService(&fakeSetupPods{}, cfg, projects, contracts, state, scratch, "/host/package.sock"), p.ID
 }
 
 func TestSetupServiceInstallsThroughProxy(t *testing.T) {
-	svc, projectID := setupFixture(t)
+	svc, projectID := setupFixture(t, true)
 	fake := svc.pods.(*fakeSetupPods)
 	spec, err := svc.Setup(context.Background(), projectID)
 	if err != nil {
@@ -88,8 +110,19 @@ func TestSetupServiceInstallsThroughProxy(t *testing.T) {
 	}
 }
 
+func TestSetupServiceRefusesUnapprovedContract(t *testing.T) {
+	svc, projectID := setupFixture(t, false)
+	fake := svc.pods.(*fakeSetupPods)
+	if _, err := svc.Setup(context.Background(), projectID); err == nil {
+		t.Fatal("unapproved contract installed dependencies")
+	}
+	if fake.start != 0 {
+		t.Fatalf("setup pod started without approval: %+v", fake.spec)
+	}
+}
+
 func TestSetupServiceRemovesFailedEnvironment(t *testing.T) {
-	svc, projectID := setupFixture(t)
+	svc, projectID := setupFixture(t, true)
 	fake := svc.pods.(*fakeSetupPods)
 	fake.res = jobpod.ExecResult{ExitCode: 1, Stderr: "no index"}
 	if _, err := svc.Setup(context.Background(), projectID); err == nil {

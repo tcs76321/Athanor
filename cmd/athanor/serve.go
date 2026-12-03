@@ -770,9 +770,10 @@ func run(configPath, addr, stateDir string, container bool) error {
 		return err
 	}
 	slog.Info("pod proxies ready", "network", networkSocket, "package", packageSocket)
-	externalAPI.SetContracts(contract.NewStore(st))
+	contractStore := contract.NewStore(st)
+	externalAPI.SetContracts(contractStore)
 	externalAPI.SetLearning(learning.NewService(experience.NewRepo(st), learning.NewRepo(st)))
-	externalAPI.SetEnvironmentSetup(newSetupService(podMgr, cfg, projectRepo, stateDir,
+	externalAPI.SetEnvironmentSetup(newSetupService(podMgr, cfg, projectRepo, contractStore, stateDir,
 		cfg.JobPod.ScratchHostDir, packageHostSocket))
 	// A forge runner is live only when an operator supplies a builder image.
 	// The image owns the package proxy client, SBOM/CVE/signing, and image
