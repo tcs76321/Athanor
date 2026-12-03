@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tcs76321/athanor/internal/contract"
 	"github.com/tcs76321/athanor/internal/coverage"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
@@ -95,6 +96,9 @@ func StartTaskJob(ctx context.Context, st *store.Store, projects *project.Repo, 
 	if st == nil || projects == nil || jobs == nil {
 		return "", errors.New("firstuse: start job requires the store, project repo, and job repo")
 	}
+	if err := contractGate(ctx, st, taskID, projectID); err != nil {
+		return "", err
+	}
 	tx, err := st.DB().BeginTx(ctx, nil)
 	if err != nil {
 		return "", fmt.Errorf("beginning job start: %w", err)
@@ -114,6 +118,39 @@ func StartTaskJob(ctx context.Context, st *store.Store, projects *project.Repo, 
 		engine.Enqueue(jobID)
 	}
 	return jobID, nil
+}
+
+// ContractApprovalError reports a task whose contract still needs human
+// approvals. The caller should show the pending scopes; the job is not
+// created and nothing is enqueued.
+type ContractApprovalError struct {
+	ContractID string
+	Pending    []string
+}
+
+func (e *ContractApprovalError) Error() string {
+	return "task contract " + e.ContractID + " needs approval: " + strings.Join(e.Pending, ", ")
+}
+
+// contractGate refuses a task whose latest contract is not fully approved.
+// A task or project without a contract keeps the existing behavior; the gate
+// is opt-in by creating a contract, so it never blocks legacy projects.
+func contractGate(ctx context.Context, st *store.Store, taskID, projectID string) error {
+	contracts := contract.NewStore(st)
+	c, err := contracts.LatestForTask(ctx, taskID)
+	if errors.Is(err, contract.ErrNotFound) {
+		c, err = contracts.LatestForProject(ctx, projectID)
+	}
+	if errors.Is(err, contract.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("loading task contract: %w", err)
+	}
+	if pending := c.PendingScopes(); len(pending) > 0 {
+		return &ContractApprovalError{ContractID: c.ID, Pending: pending}
+	}
+	return nil
 }
 
 // Result is the created project/task plus the optional pre-index outcome.

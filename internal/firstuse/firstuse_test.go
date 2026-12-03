@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/tcs76321/athanor/internal/contract"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/project"
 	"github.com/tcs76321/athanor/internal/store"
@@ -93,6 +94,55 @@ func TestStartTaskJobRefusesWhenFrozen(t *testing.T) {
 	}
 	if len(jobs) != 0 || len(eng.ids) != 0 {
 		t.Fatalf("frozen start created work: jobs=%v enqueued=%v", jobs, eng.ids)
+	}
+}
+
+func TestStartTaskJobRequiresContractApproval(t *testing.T) {
+	deps, eng := newDeps(t, nil, frozen(false))
+	ctx := context.Background()
+	p, task, err := deps.Projects.Create(ctx, "contracted", project.CapabilityCode,
+		"Build a small parser with tests.", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contracts := contract.NewStore(deps.Events)
+	c, err := contracts.Create(ctx, contract.Contract{
+		ProjectID: p.ID, TaskID: task.ID,
+		Goal: "Build a small parser with tests.",
+		Workspace: contract.Workspace{
+			Mode: contract.ModeExisting, Path: t.TempDir(),
+			Language: "python", TestCommand: "pytest -q",
+		},
+		Deliverables: []contract.Deliverable{{Path: "src/", Kind: "code"}},
+		Network:      contract.Network{Hosts: []contract.Host{{Host: "docs.python.org", Methods: []string{"GET"}}}},
+		Commands:     []contract.Command{{Argv: []string{"pytest", "-q"}}},
+		Acceptance:   []string{"pytest exits 0"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := StartTaskJob(ctx, deps.Events, deps.Projects, deps.Jobs, deps.Engine, frozen(false), task.ID, p.ID); err == nil {
+		t.Fatal("unapproved contract started a job")
+	} else {
+		var approval *ContractApprovalError
+		if !errors.As(err, &approval) || len(approval.Pending) == 0 {
+			t.Fatalf("error = %v, want ContractApprovalError", err)
+		}
+	}
+	if jobs, _ := deps.Jobs.ByTask(ctx, task.ID); len(jobs) != 0 || len(eng.ids) != 0 {
+		t.Fatalf("unapproved contract created work: jobs=%v enqueued=%v", jobs, eng.ids)
+	}
+	for _, scope := range c.RequiredScopes() {
+		if _, err := contracts.Approve(ctx, c.ID, scope, "reviewed"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jobID, err := StartTaskJob(ctx, deps.Events, deps.Projects, deps.Jobs, deps.Engine, frozen(false), task.ID, p.ID)
+	if err != nil || jobID == "" {
+		t.Fatalf("approved contract did not start: job=%q err=%v", jobID, err)
+	}
+	if len(eng.ids) != 1 || eng.ids[0] != jobID {
+		t.Fatalf("enqueued = %v, want %s", eng.ids, jobID)
 	}
 }
 
