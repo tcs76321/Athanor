@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tcs76321/athanor/internal/artifact"
+	"github.com/tcs76321/athanor/internal/contract"
 	"github.com/tcs76321/athanor/internal/corrections"
 	"github.com/tcs76321/athanor/internal/coverage"
 	"github.com/tcs76321/athanor/internal/firstuse"
@@ -216,9 +217,16 @@ func (u *UI) handleProject(w http.ResponseWriter, r *http.Request) {
 			pinnedRecipe = &pin
 		}
 	}
+	var latestContract *contract.Contract
+	if u.deps.Contracts != nil {
+		if c, cerr := u.deps.Contracts.LatestForProject(ctx, p.ID); cerr == nil {
+			latestContract = &c
+		}
+	}
 	u.render(w, "Project "+p.Name, projectBody, map[string]any{
 		"Project": p, "Artifacts": arts, "Corrections": corr, "Work": work,
 		"PinnedRecipe":   pinnedRecipe,
+		"Contract":       latestContract,
 		"ArtifactsTotal": artsTotal, "CorrectionsTotal": corrTotal,
 		"ArtifactFilter": artFilter,
 		"CanPush":        u.deps.Pusher != nil, "PushRequested": r.URL.Query().Get("push") == "requested",

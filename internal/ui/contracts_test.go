@@ -21,6 +21,9 @@ type fakeContracts struct {
 func (f *fakeContracts) List(_ context.Context, _ string, _ int) ([]contract.Contract, error) {
 	return []contract.Contract{f.c}, nil
 }
+func (f *fakeContracts) LatestForProject(_ context.Context, _ string) (contract.Contract, error) {
+	return f.c, nil
+}
 func (f *fakeContracts) Get(_ context.Context, _ string) (contract.Contract, error) {
 	return f.c, nil
 }

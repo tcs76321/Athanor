@@ -11,6 +11,7 @@ import (
 // ContractLedger is the UI's view of the Task Contract store.
 type ContractLedger interface {
 	List(ctx context.Context, projectID string, limit int) ([]contract.Contract, error)
+	LatestForProject(ctx context.Context, projectID string) (contract.Contract, error)
 	Get(ctx context.Context, id string) (contract.Contract, error)
 	Approve(ctx context.Context, id, scope, note string) (contract.Contract, error)
 	Reject(ctx context.Context, id, scope, note string) (contract.Contract, error)
