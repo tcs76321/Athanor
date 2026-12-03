@@ -49,6 +49,12 @@ New entries are appended at the top. Do not rewrite history.
 - **Repair can search the repository.** `reposearch` provides a contained,
   symlink-safe search shared by chat and the engine's observation loop; the
   model can ask for a literal search before reading a file.
+- **Project environments are prepared once through the package proxy.**
+  `athanor env detect|setup` detects Python dependency manifests, installs into
+  a host-visible `/env` directory through a `--network=none` setup pod and a
+  loopback `socat` bridge to the policy-enforcing package proxy, and mounts the
+  result read-only into later Job Pods with `PYTHONPATH=/env`. A failed setup
+  removes the partial environment. `docs/environment.md` covers the flow.
 - **Interactive defaults.** `one_shot_first` is on by default and the repair
   observation loop reads up to four files instead of one.
 
