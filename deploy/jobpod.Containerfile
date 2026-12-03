@@ -6,7 +6,7 @@
 FROM python:3.12-slim
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git build-essential \
+ && apt-get install -y --no-install-recommends git build-essential socat \
  && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir pytest ruff

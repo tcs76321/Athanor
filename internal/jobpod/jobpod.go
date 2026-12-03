@@ -52,10 +52,21 @@ type Spec struct {
 	// cannot see the Core container's internal path.
 	RepoMountDir string
 	// ProxySocket is an optional Unix-socket path mounted read-only at
-	// /run/athanor-proxy. It is the only egress for a browser/forge pod; the
-	// pod itself stays --network=none. The path is Core-generated and must be
-	// absolute.
+	// /run/athanor-proxy. It is the only egress for a browser/forge/setup
+	// pod; the pod itself stays --network=none. The path is Core-generated
+	// and must be absolute.
 	ProxySocket string
+	// ProxyMountDir is the machine-visible source for ProxySocket. The Core
+	// Pod sets it to the host path behind the scratch bind; the host binary
+	// can leave it empty.
+	ProxyMountDir string
+	// EnvDir is an optional prepared environment directory mounted at /env.
+	// A Job Pod mounts it read-only; a setup pod mounts it writable.
+	EnvDir string
+	// EnvMountDir is the machine-visible source for EnvDir.
+	EnvMountDir string
+	// EnvReadOnly defaults to true. A setup pod sets it false once.
+	EnvReadOnly bool
 	// ResourceLimits is the pids/memory/cpus set applied to the pod.
 	ResourceLimits Limits
 	// Env is the pod's environment. Empty in M2-T2; the token never
@@ -85,6 +96,10 @@ type ExecSpec struct {
 	// execute_code pipes source this way so it never appears in argv or
 	// the host process table (ADR-0024 §3).
 	Stdin []byte
+	// Env adds KEY=VALUE pairs to one exec. It is used for the setup pod's
+	// bounded package-proxy bridge; it grants no mount, capability, or
+	// namespace. Values are rejected if they contain NUL or a newline.
+	Env []string
 }
 
 // ExecResult is the outcome of one Exec. ExitCode is the command's exit

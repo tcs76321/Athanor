@@ -121,6 +121,8 @@ func main() {
 		err = runLessons(args[1:])
 	case "learn":
 		err = runLearn(args[1:])
+	case "env":
+		err = runEnv(args[1:])
 	case "digest":
 		err = runDigest(args[1:])
 	case "metrics":
@@ -190,6 +192,7 @@ commands:
   contract           create|get|pending|approve|reject|events a task contract
   lessons            list deterministic lessons mined from task experiences
   learn              mine lessons for a project -project <id> (minimum 3 samples)
+  env                detect -repo PATH or setup -project ID (python dependencies through the package proxy)
   digest             print the Morning Digest [-hours 12] (§27.2)
   metrics            print cost and quality telemetry [-hours 24] (ADR-0149)
   experiments        print the arm/experiment ledger [-limit 50] (ADR-0150)

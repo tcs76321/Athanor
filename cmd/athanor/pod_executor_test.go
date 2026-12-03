@@ -48,7 +48,7 @@ func TestPodExecutor_RunCode_MaterializesFileViaStdin(t *testing.T) {
 	if res.Stdout != "1\n" {
 		t.Errorf("stdout = %q, want %q", res.Stdout, "1\n")
 	}
-	want := []string{"sh", "-c", resetWorkDir() + " && cat > /tmp/work/solution.py && python /tmp/work/solution.py"}
+	want := []string{"sh", "-c", resetWorkDir() + " && " + workDirEnv() + "cat > /tmp/work/solution.py && python /tmp/work/solution.py"}
 	if len(f.got.Command) != len(want) {
 		t.Fatalf("command = %v, want %v", f.got.Command, want)
 	}

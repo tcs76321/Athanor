@@ -12,10 +12,13 @@ package jobpod
 // the command's stdin so execute_code can pipe source without putting it
 // in argv (ADR-0024 §3). A future change that wants an exec-time option
 // must add it here and face Gate G2's exec-argv arm.
-func buildExecArgs(podID string, stdin bool, command []string) []string {
+func buildExecArgs(podID string, stdin bool, env []string, command []string) []string {
 	args := []string{"exec"}
 	if stdin {
 		args = append(args, "-i")
+	}
+	for _, pair := range env {
+		args = append(args, "-e", pair)
 	}
 	args = append(args, podID)
 	args = append(args, command...)

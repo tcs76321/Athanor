@@ -126,13 +126,35 @@ func (m *manager) validateSpec(spec Spec) error {
 		}
 	}
 	if spec.ProxySocket != "" {
-		if !filepath.IsAbs(spec.ProxySocket) {
-			return fmt.Errorf("%w: ProxySocket must be absolute, got %q", ErrInvalidSpec, spec.ProxySocket)
+		if err := validateMountPath("ProxySocket", spec.ProxySocket); err != nil {
+			return err
 		}
-		for _, part := range strings.Split(spec.ProxySocket, string(filepath.Separator)) {
-			if part == ".." {
-				return fmt.Errorf("%w: ProxySocket must not traverse, got %q", ErrInvalidSpec, spec.ProxySocket)
-			}
+	}
+	if spec.ProxyMountDir != "" {
+		if err := validateMountPath("ProxyMountDir", spec.ProxyMountDir); err != nil {
+			return err
+		}
+	}
+	if spec.EnvDir != "" {
+		if err := validateMountPath("EnvDir", spec.EnvDir); err != nil {
+			return err
+		}
+	}
+	if spec.EnvMountDir != "" {
+		if err := validateMountPath("EnvMountDir", spec.EnvMountDir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateMountPath(name, value string) error {
+	if !filepath.IsAbs(value) {
+		return fmt.Errorf("%w: %s must be absolute, got %q", ErrInvalidSpec, name, value)
+	}
+	for _, part := range strings.Split(value, string(filepath.Separator)) {
+		if part == ".." {
+			return fmt.Errorf("%w: %s must not traverse, got %q", ErrInvalidSpec, name, value)
 		}
 	}
 	return nil
@@ -293,7 +315,12 @@ func (m *manager) Exec(ctx context.Context, jobID string, spec ExecSpec) (ExecRe
 		return ExecResult{}, fmt.Errorf("%w: pod %s is %s", ErrNotRunning, jobID, state)
 	}
 
-	args := buildExecArgs(podName(jobID), len(spec.Stdin) > 0, spec.Command)
+	for _, pair := range spec.Env {
+		if strings.ContainsAny(pair, "\x00\r\n") || !strings.Contains(pair, "=") {
+			return ExecResult{}, fmt.Errorf("%w: invalid exec env %q", ErrInvalidSpec, pair)
+		}
+	}
+	args := buildExecArgs(podName(jobID), len(spec.Stdin) > 0, spec.Env, spec.Command)
 	start := time.Now()
 	stdout, stderr, err := m.client.RunStdin(ctx, spec.Stdin, args...)
 	res := ExecResult{

@@ -28,9 +28,12 @@ func TestStartPodProxyCreatesPrivateSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	socket, err := startPodProxy(ctx, dir, "network", proxy)
+	socket, hostSocket, err := startPodProxy(ctx, dir, "", "network", proxy)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if hostSocket != socket {
+		t.Fatalf("host socket = %q, want %q in host mode", hostSocket, socket)
 	}
 	info, err := os.Stat(socket)
 	if err != nil {

@@ -750,7 +750,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 	if err != nil {
 		return fmt.Errorf("starting network pod proxy: %w", err)
 	}
-	networkSocket, err := startPodProxy(proxyCtx, stateDir, "network", netProxy)
+	networkSocket, networkHostSocket, err := startPodProxy(proxyCtx, stateDir, cfg.JobPod.ScratchHostDir, "network", netProxy)
 	if err != nil {
 		return err
 	}
@@ -765,11 +765,15 @@ func run(configPath, addr, stateDir string, container bool) error {
 	if err != nil {
 		return fmt.Errorf("starting package pod proxy: %w", err)
 	}
-	packageSocket, err := startPodProxy(proxyCtx, stateDir, "package", pkgProxy)
+	packageSocket, packageHostSocket, err := startPodProxy(proxyCtx, stateDir, cfg.JobPod.ScratchHostDir, "package", pkgProxy)
 	if err != nil {
 		return err
 	}
 	slog.Info("pod proxies ready", "network", networkSocket, "package", packageSocket)
+	externalAPI.SetContracts(contract.NewStore(st))
+	externalAPI.SetLearning(learning.NewService(experience.NewRepo(st), learning.NewRepo(st)))
+	externalAPI.SetEnvironmentSetup(newSetupService(podMgr, cfg, projectRepo, stateDir,
+		cfg.JobPod.ScratchHostDir, packageHostSocket))
 	// A forge runner is live only when an operator supplies a builder image.
 	// The image owns the package proxy client, SBOM/CVE/signing, and image
 	// store; the Core only mounts the context and the package socket.
@@ -778,9 +782,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		if err := os.MkdirAll(forgeRoot, 0o700); err != nil {
 			return fmt.Errorf("creating forge work root: %w", err)
 		}
-		forgeRunner := NewForgePodRunner(podMgr, forgeImage, packageSocket)
-		externalAPI.SetContracts(contract.NewStore(st))
-		externalAPI.SetLearning(learning.NewService(experience.NewRepo(st), learning.NewRepo(st)))
+		forgeRunner := NewForgePodRunner(podMgr, forgeImage, packageHostSocket)
 		externalAPI.SetRecipeForge(recipe.NewForge(recipeStore, &recipe.PodBuilder{
 			Runner: forgeRunner, WorkRoot: forgeRoot, MemoryMB: 2048, CPUs: 2,
 		}))
@@ -794,7 +796,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		// project-scoped grant is a later proxy feature; without an allowlist
 		// entry the policy denies the URL.
 		browserPolicy.AllowedHostSuffixes = append([]string(nil), cfg.Network.AllowList...)
-		chatSvc.SetBrowser(browser.New(NewBrowserPodRunner(podMgr, browserImage, networkSocket), browserPolicy))
+		chatSvc.SetBrowser(browser.New(NewBrowserPodRunner(podMgr, browserImage, networkHostSocket), browserPolicy))
 		slog.Info("browser pod runner configured", "image", browserImage)
 	}
 	if cfg.JobPod.Image == "" {

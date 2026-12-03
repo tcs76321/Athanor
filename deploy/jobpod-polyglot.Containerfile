@@ -18,7 +18,7 @@ FROM python:3.12-slim
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      git build-essential ca-certificates \
+      git build-essential ca-certificates socat \
       golang-go nodejs npm cargo \
       openjdk-17-jdk-headless maven gradle \
       ruby-full php-cli composer \

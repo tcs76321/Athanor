@@ -196,12 +196,16 @@ func (a *podLifecycleAdapter) Ensure(ctx context.Context, jobID, projectID strin
 			limits.CPUs = limits.CPUs / 2
 		}
 	}
+	envDir, envMountDir := a.environmentMount(projectID)
 	_, err = a.pods.Start(ctx, jobpod.Spec{
 		ID:             jobID,
 		Image:          image,
 		Command:        []string{"sleep", "infinity"},
 		RepoDir:        repoDir,
 		RepoMountDir:   repoMountDir,
+		EnvDir:         envDir,
+		EnvMountDir:    envMountDir,
+		EnvReadOnly:    true,
 		ResourceLimits: limits,
 	})
 	if err != nil && !errors.Is(err, jobpod.ErrAlreadyExists) {
@@ -221,6 +225,22 @@ func (a *podLifecycleAdapter) Ensure(ctx context.Context, jobID, projectID strin
 // machine can see. A repository-backed job whose snapshot cannot be staged
 // fails loudly: running its tests against a tree without the repository would
 // be a false verification, not a degraded success.
+// environmentMount returns the prepared environment directory and its
+// machine-visible source. An unset/absent environment is not an error; the
+// pod simply runs with the base image.
+func (a *podLifecycleAdapter) environmentMount(projectID string) (string, string) {
+	core := filepath.Join(a.stateDir, "scratch", "env", projectID)
+	info, err := os.Stat(core)
+	if err != nil || !info.IsDir() {
+		return "", ""
+	}
+	host := core
+	if a.scratchHostDir != "" {
+		host = filepath.Join(a.scratchHostDir, "env", projectID)
+	}
+	return core, host
+}
+
 func (a *podLifecycleAdapter) stageRepo(ctx context.Context, jobID, projectID string) (string, string, error) {
 	if a.projects == nil || a.stateDir == "" {
 		return "", "", fmt.Errorf("%w: project lookup or state directory is unavailable", engine.ErrRepositorySnapshot)

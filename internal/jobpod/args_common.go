@@ -41,9 +41,24 @@ func buildArgs(spec Spec) []string {
 		args = append(args, "--mount", "type=bind,source="+repoMount+",target=/workspace/repo,ro")
 	}
 	if spec.ProxySocket != "" {
-		// A browser/forge pod's only egress is this Unix socket. It stays
-		// --network=none; the socket is the policy-enforcing gateway proxy.
-		args = append(args, "--mount", "type=bind,source="+spec.ProxySocket+",target=/run/athanor-proxy,ro")
+		// A browser/forge/setup pod's only egress is this Unix socket. It
+		// stays --network=none; the socket is the policy-enforcing proxy.
+		proxySource := spec.ProxyMountDir
+		if proxySource == "" {
+			proxySource = spec.ProxySocket
+		}
+		args = append(args, "--mount", "type=bind,source="+proxySource+",target=/run/athanor-proxy,ro")
+	}
+	if spec.EnvDir != "" {
+		envSource := spec.EnvMountDir
+		if envSource == "" {
+			envSource = spec.EnvDir
+		}
+		mode := "ro"
+		if !spec.EnvReadOnly {
+			mode = "rw"
+		}
+		args = append(args, "--mount", "type=bind,source="+envSource+",target=/env,"+mode)
 	}
 	// known-issues L11: `--` ends option parsing so the image is always the
 	// first positional argument, even if it begins with '-'.

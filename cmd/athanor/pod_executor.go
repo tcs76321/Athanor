@@ -113,12 +113,12 @@ func (a *podExecutorAdapter) RunCode(ctx context.Context, jobID string, req tool
 			return toolenvelope.ExecuteResult{}, fmt.Errorf("encoding candidate file tree: %w", err)
 		}
 		return a.exec(ctx, jobID, jobpod.ExecSpec{
-			Command: []string{"sh", "-c", resetWorkDir() + " && cd " + podWork + " && python -c '" + treeUnpacker + "'"},
+			Command: []string{"sh", "-c", resetWorkDir() + " && " + workDirEnv() + "cd " + podWork + " && python -c '" + treeUnpacker + "'"},
 			Stdin:   manifest,
 		})
 	}
 	return a.exec(ctx, jobID, jobpod.ExecSpec{
-		Command: []string{"sh", "-c", resetWorkDir() + " && cat > " + candidateFile + " && python " + candidateFile},
+		Command: []string{"sh", "-c", resetWorkDir() + " && " + workDirEnv() + "cat > " + candidateFile + " && python " + candidateFile},
 		Stdin:   []byte(req.Code),
 	})
 }
@@ -128,7 +128,9 @@ func (a *podExecutorAdapter) RunCode(ctx context.Context, jobID string, req tool
 // expands an unset variable, which happens to no-op in some shells and fails
 // in others. The value is the same tree RunTests already uses as its cwd.
 func workDirEnv() string {
-	return "export REPO=" + podWork + "; "
+	// A prepared environment is mounted at /env. It may be absent, in which
+	// case the path is simply ignored by Python.
+	return "export REPO=" + podWork + "; export PYTHONPATH=/env:${PYTHONPATH:-}; "
 }
 
 // RunTests runs the task's configured test command through `sh -c` in the
