@@ -146,8 +146,16 @@ func (a *podLifecycleAdapter) takeStarted(jobID string) time.Duration {
 // and the pod starts without the mount: the job can still run against a
 // self-contained candidate, and the reason is visible in the log.
 func (a *podLifecycleAdapter) Ensure(ctx context.Context, jobID, projectID string) error {
-	if _, err := a.pods.Get(jobID); err == nil {
-		return nil
+	if pod, err := a.pods.Get(jobID); err == nil {
+		// A pending or running entry is live. A stopped/failed entry is a
+		// dead container: remove it and re-stage below rather than handing a
+		// stale in-memory state to the next exec.
+		if pod.State == jobpod.StatePending || pod.State == jobpod.StateRunning {
+			return nil
+		}
+		if serr := a.pods.Stop(ctx, jobID); serr != nil && !errors.Is(serr, jobpod.ErrNotFound) {
+			return fmt.Errorf("removing dead pod %s: %w", jobID, serr)
+		}
 	} else if !errors.Is(err, jobpod.ErrNotFound) {
 		return err
 	}

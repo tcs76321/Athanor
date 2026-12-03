@@ -13,8 +13,10 @@ import (
 )
 
 type fakePodManager struct {
-	specs []jobpod.Spec
-	stops []string
+	specs  []jobpod.Spec
+	stops  []string
+	getPod *jobpod.Pod
+	getErr error
 }
 
 func (f *fakePodManager) Start(_ context.Context, spec jobpod.Spec) (*jobpod.Pod, error) {
@@ -26,6 +28,12 @@ func (f *fakePodManager) Stop(_ context.Context, id string) error {
 	return nil
 }
 func (f *fakePodManager) Get(_ string) (*jobpod.Pod, error) {
+	if f.getPod != nil {
+		return f.getPod, nil
+	}
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
 	return nil, jobpod.ErrNotFound
 }
 
@@ -98,6 +106,21 @@ func TestPodLifecycleStagesRepoAndCleansUp(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Dir(wantDest)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("scratch dir still present after Stop: %v", err)
+	}
+}
+
+func TestPodLifecycleRestagesDeadPod(t *testing.T) {
+	pods := &fakePodManager{getPod: &jobpod.Pod{ID: "job-dead", State: jobpod.StateFailed}}
+	adapter := newPodLifecycle(pods, testLifecycleConfig(),
+		fakeProjectGetter{project: project.Project{}}, t.TempDir(), "", &fakeSnapshotter{})
+	if err := adapter.Ensure(context.Background(), "job-dead", "proj-1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(pods.stops) != 1 || pods.stops[0] != "job-dead" {
+		t.Fatalf("dead pod was not stopped: %v", pods.stops)
+	}
+	if len(pods.specs) != 1 || pods.specs[0].ID != "job-dead" {
+		t.Fatalf("dead pod was not re-staged: %+v", pods.specs)
 	}
 }
 

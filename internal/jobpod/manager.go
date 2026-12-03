@@ -237,7 +237,11 @@ func (m *manager) Start(ctx context.Context, spec Spec) (*Pod, error) {
 		return nil, fmt.Errorf("podman run: %w: %s", err, strings.TrimSpace(string(stderr)))
 	}
 
-	sctx, cancel := context.WithCancel(ctx)
+	// The supervisor owns the pod's lifetime, not the caller's phase context.
+	// A caller cancels its context when one tool call finishes; tying the
+	// supervisor to it left a live container unsupervised and made a dead pod
+	// look alive forever. Stop/Shutdown cancel this context explicitly.
+	sctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	pod := &Pod{ID: spec.ID, State: StatePending}
 	entry := &podEntry{
 		pod:      pod,
@@ -252,9 +256,11 @@ func (m *manager) Start(ctx context.Context, spec Spec) (*Pod, error) {
 
 	go m.supervise(sctx, spec.ID, entry)
 	// Return a snapshot, not the live entry.pod: the supervisor mutates the
-	// stored Pod under the manager lock, so handing the pointer to a caller
-	// would let it read State concurrently with setState.
-	return &Pod{ID: pod.ID, State: pod.State}, nil
+	// stored Pod under the manager lock, so read State under that lock too.
+	m.mu.RLock()
+	state := pod.State
+	m.mu.RUnlock()
+	return &Pod{ID: pod.ID, State: state}, nil
 }
 
 // Exec runs one command inside a live pod (ADR-0024 §2).

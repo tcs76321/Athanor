@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -112,6 +113,37 @@ func TestContainerNameIsPrefixedEverywhere(t *testing.T) {
 	}
 	if !stopOK {
 		t.Errorf("no `rm -f %s` among %v", podName(goodID), client.Calls())
+	}
+}
+
+// TestSupervisorOutlivesCallerContext pins the pod-lifetime contract: a
+// caller's phase/tool context may end while the container is still alive; the
+// supervisor must keep polling and noticing its state. Tying the supervisor
+// to the caller left live pods unsupervised and dead pods looking alive.
+func TestSupervisorOutlivesCallerContext(t *testing.T) {
+	var inspects int64
+	client := &fakeClient{responder: func(args []string) ([]byte, []byte, error) {
+		if len(args) > 0 && args[0] == "inspect" {
+			atomic.AddInt64(&inspects, 1)
+			return []byte("running 0"), nil, nil
+		}
+		return nil, nil, nil
+	}}
+	m := New(client, &stubFreezer{}, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	if _, err := m.Start(ctx, validSpec()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	cancel()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && atomic.LoadInt64(&inspects) == 0 {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if atomic.LoadInt64(&inspects) == 0 {
+		t.Fatal("supervisor stopped when the caller context was cancelled")
+	}
+	if err := m.Stop(context.Background(), goodID); err != nil {
+		t.Fatalf("Stop: %v", err)
 	}
 }
 
