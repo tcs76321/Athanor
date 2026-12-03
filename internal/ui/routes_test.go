@@ -32,6 +32,7 @@ GET /ui/recipes/{id}/{version}
 GET /ui/contracts
 GET /ui/contracts/{id}
 POST /ui/contracts/{id}/decision
+POST /ui/projects/{id}/setup
 GET /ui/assets/
 GET /ui/compare
 GET /ui/corrections

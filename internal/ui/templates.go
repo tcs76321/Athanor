@@ -658,6 +658,7 @@ const projectBody = `
   <a class="btn secondary" href="/ui/projects/{{.Project.ID}}/canvas">Canvas</a>
   <a class="btn secondary" href="/ui/projects/{{.Project.ID}}/cycles/new">New cycle</a>
   <a class="btn" href="/ui/projects/{{.Project.ID}}/onboarding">Onboarding / explore</a>
+  {{if .Project.RepositoryPath}}<form method="post" action="/ui/projects/{{.Project.ID}}/setup" class="inline-form"><button class="secondary" data-confirm="Install this project's dependencies in the isolated setup pod? This requires an approved task contract.">Prepare environment</button></form>{{end}}
   <a class="btn secondary" href="#submit-goal">Submit a goal</a>
   {{if and .Project.RepositoryPath .CanPush}}
   <form method="post" action="/ui/projects/{{.Project.ID}}/push">

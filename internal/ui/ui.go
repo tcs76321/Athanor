@@ -220,6 +220,9 @@ type Deps struct {
 	Recipes RecipeLedger
 	// Contracts is the task-contract ledger. nil hides the Contracts page.
 	Contracts ContractLedger
+	// Setup prepares a project's dependency environment. nil hides the
+	// "Prepare environment" action.
+	Setup EnvironmentSetup
 	// DefaultTTL is applied to defer decisions made without an explicit
 	// duration.
 	DefaultTTL time.Duration

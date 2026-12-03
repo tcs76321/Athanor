@@ -774,8 +774,10 @@ func run(configPath, addr, stateDir string, container bool) error {
 	contractStore := contract.NewStore(st)
 	externalAPI.SetContracts(contractStore)
 	externalAPI.SetLearning(learning.NewService(experience.NewRepo(st), learning.NewRepo(st)))
-	externalAPI.SetEnvironmentSetup(newSetupService(podMgr, cfg, projectRepo, contractStore, stateDir,
-		cfg.JobPod.ScratchHostDir, packageHostSocket))
+	setupSvc := newSetupService(podMgr, cfg, projectRepo, contractStore, stateDir,
+		cfg.JobPod.ScratchHostDir, packageHostSocket)
+	externalAPI.SetEnvironmentSetup(setupSvc)
+	webUI.SetEnvironmentSetup(setupSvc)
 	// A forge runner is live only when an operator supplies a builder image.
 	// The image owns the package proxy client, SBOM/CVE/signing, and image
 	// store; the Core only mounts the context and the package socket.
