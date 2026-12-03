@@ -41,6 +41,14 @@ New entries are appended at the top. Do not rewrite history.
 - **Chat containment and approval scope.** Repository search skips symlinks and
   uses the airlock path library; `/approve` is project-scoped and cannot approve
   another project's request or an external action from the global surface.
+- **Deterministic lessons from real work.** `internal/learning` mines
+  project-scoped lessons from `task_experiences` (minimum three samples),
+  persists them as `proposed`, and exposes `athanor learn|lessons` and
+  `GET /lessons`. Lessons are observations, not automatic policy changes;
+  `docs/learning.md` explains the boundary.
+- **Repair can search the repository.** `reposearch` provides a contained,
+  symlink-safe search shared by chat and the engine's observation loop; the
+  model can ask for a literal search before reading a file.
 - **Interactive defaults.** `one_shot_first` is on by default and the repair
   observation loop reads up to four files instead of one.
 
