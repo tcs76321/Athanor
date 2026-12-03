@@ -229,6 +229,7 @@ type API struct {
 	recipes     RecipeLedger
 	recipeForge RecipeForge
 	contracts   ContractLedger
+	learning    Learning
 	// intake is the guided project-intake service. It is optional so the
 	// existing direct API surface keeps working without a UI wiring.
 	intake *intake.Service
@@ -423,6 +424,9 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /contracts/{id}/events", a.handleContractGet)
 	mux.HandleFunc("POST /contracts/{id}/approve", a.handleContractApprove)
 	mux.HandleFunc("POST /contracts/{id}/reject", a.handleContractReject)
+	// Deterministic lessons mined from captured experiences (no auto-apply).
+	mux.HandleFunc("GET /lessons", a.handleLessons)
+	mux.HandleFunc("POST /learning/mine", a.handleLearningMine)
 	mux.HandleFunc("GET /projects/{id}/recipe", a.handleProjectRecipe)
 	mux.HandleFunc("POST /projects/{id}/recipe", a.handleProjectRecipePin)
 	mux.HandleFunc("DELETE /projects/{id}/recipe", a.handleProjectRecipeUnpin)

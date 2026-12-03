@@ -117,6 +117,10 @@ func main() {
 		err = runContracts(args[1:])
 	case "contract":
 		err = runContract(args[1:])
+	case "lessons":
+		err = runLessons(args[1:])
+	case "learn":
+		err = runLearn(args[1:])
 	case "digest":
 		err = runDigest(args[1:])
 	case "metrics":
@@ -184,6 +188,8 @@ commands:
   recipe             propose|plan|get|approve|reject|forge|build|revoke|pin|unpin|pinned a recipe version
   contracts          list task contracts
   contract           create|get|pending|approve|reject|events a task contract
+  lessons            list deterministic lessons mined from task experiences
+  learn              mine lessons for a project -project <id> (minimum 3 samples)
   digest             print the Morning Digest [-hours 12] (§27.2)
   metrics            print cost and quality telemetry [-hours 24] (ADR-0149)
   experiments        print the arm/experiment ledger [-limit 50] (ADR-0150)

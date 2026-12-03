@@ -49,6 +49,7 @@ import (
 	"github.com/tcs76321/athanor/internal/interruptions"
 	"github.com/tcs76321/athanor/internal/job"
 	"github.com/tcs76321/athanor/internal/jobpod"
+	"github.com/tcs76321/athanor/internal/learning"
 	"github.com/tcs76321/athanor/internal/llm"
 	"github.com/tcs76321/athanor/internal/logging"
 	"github.com/tcs76321/athanor/internal/netgrant"
@@ -779,6 +780,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		}
 		forgeRunner := NewForgePodRunner(podMgr, forgeImage, packageSocket)
 		externalAPI.SetContracts(contract.NewStore(st))
+		externalAPI.SetLearning(learning.NewService(experience.NewRepo(st), learning.NewRepo(st)))
 		externalAPI.SetRecipeForge(recipe.NewForge(recipeStore, &recipe.PodBuilder{
 			Runner: forgeRunner, WorkRoot: forgeRoot, MemoryMB: 2048, CPUs: 2,
 		}))
