@@ -642,6 +642,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 		HITLRepo:      hitlRepo,
 		Reviews:       review.NewRepo(st),
 		Eval:          evaluation.NewRepo(st),
+		Contracts:     contract.NewStore(st),
 		Config:        cfg,
 		Runtime:       runtimeLabel,
 		Version:       version,

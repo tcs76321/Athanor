@@ -44,6 +44,7 @@ var surfaces = []surface{
 	{"Insights", "Security", "/ui/events?category=security", "Scanner and containment decisions"},
 	{"Insights", "Daydream", "/ui/daydream", "Idle-cycle drafts and memory consolidation"},
 	{"System", "Setup", "/ui/setup", "Models, personas, qualification, routing"},
+	{"System", "Contracts", "/ui/contracts", "Task capability manifests and scope approvals"},
 	{"System", "Recipes", "/ui/recipes", "Capability manifests, model reviews, and build/use consents"},
 	{"System", "Settings", "/ui/settings", "Appearance, density, effective configuration"},
 	{"System", "Runtime", "/ui/runtime", "Effective runtime, personas, budget, alarms"},

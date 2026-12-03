@@ -218,6 +218,8 @@ type Deps struct {
 	Chat Chat
 	// Recipes is the ADR-0157 consent ledger. nil hides the Recipes page.
 	Recipes RecipeLedger
+	// Contracts is the task-contract ledger. nil hides the Contracts page.
+	Contracts ContractLedger
 	// DefaultTTL is applied to defer decisions made without an explicit
 	// duration.
 	DefaultTTL time.Duration

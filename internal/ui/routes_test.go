@@ -29,6 +29,9 @@ GET /ui/workshop
 GET /ui/projects/{id}/chat
 GET /ui/recipes
 GET /ui/recipes/{id}/{version}
+GET /ui/contracts
+GET /ui/contracts/{id}
+POST /ui/contracts/{id}/decision
 GET /ui/assets/
 GET /ui/compare
 GET /ui/corrections
