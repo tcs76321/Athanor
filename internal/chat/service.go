@@ -806,6 +806,12 @@ func (s *Service) searchProject(root, query string, maxHits int) (string, int, e
 	needle := strings.ToLower(query)
 	var hits []string
 	files := 0
+	totalBytes := 0
+	const (
+		maxFiles     = 2000
+		maxFileBytes = 1 << 20
+		maxScanBytes = 16 << 20
+	)
 	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -817,23 +823,36 @@ func (s *Service) searchProject(root, query string, maxHits int) (string, int, e
 			}
 			return nil
 		}
-		if files >= 2000 || len(hits) >= maxHits {
+		// WalkDir does not follow directory symlinks, but a file symlink is
+		// still a dirent. Skip it: search must have the same containment as
+		// /read. Otherwise a repository can point at /etc/passwd and have it
+		// quoted back in chat.
+		if d.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if files >= maxFiles || len(hits) >= maxHits || totalBytes >= maxScanBytes {
 			return filepath.SkipAll
 		}
-		info, err := d.Info()
-		if err != nil || info.Size() > 1<<20 {
-			return nil
-		}
 		files++
-		data, err := os.ReadFile(path)
-		if err != nil || len(data) == 0 {
-			return nil
-		}
-		if bytes.IndexByte(data[:min(len(data), 512)], 0) >= 0 {
+		info, err := d.Info()
+		if err != nil || info.Size() > maxFileBytes {
 			return nil
 		}
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
+			return nil
+		}
+		f, err := paths.OpenNoFollow(root, filepath.ToSlash(rel))
+		if err != nil {
+			return nil
+		}
+		data, rerr := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+		_ = f.Close()
+		if rerr != nil || len(data) == 0 || len(data) > maxFileBytes {
+			return nil
+		}
+		totalBytes += len(data)
+		if bytes.IndexByte(data[:min(len(data), 512)], 0) >= 0 {
 			return nil
 		}
 		lines := strings.Split(string(data), "\n")
