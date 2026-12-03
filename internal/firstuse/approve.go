@@ -132,6 +132,9 @@ func CreateDraft(ctx context.Context, deps Deps, cycles *cycle.Repo, in ApproveI
 // StartDraft compiles the draft graph and starts its ready leaves. The
 // existing scheduler is the only executor; this function does not run work.
 func StartDraft(ctx context.Context, deps Deps, cycles *cycle.Repo, starter Starter, cycleID string) (ApproveResult, error) {
+	if deps.Freezer != nil && deps.Freezer.Frozen() {
+		return ApproveResult{}, ErrFrozen
+	}
 	if cycles == nil {
 		return ApproveResult{}, fmt.Errorf("firstuse: cycle repository is required")
 	}

@@ -64,7 +64,7 @@ func (a *API) handleGoalSubmit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
-	jobID, err := firstuse.StartTaskJob(r.Context(), a.db, a.projects, a.jobs, a.engine, task.ID, task.ProjectID)
+	jobID, err := firstuse.StartTaskJob(r.Context(), a.db, a.projects, a.jobs, a.engine, a.freezer, task.ID, task.ProjectID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

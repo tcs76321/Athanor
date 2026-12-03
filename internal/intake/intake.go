@@ -80,6 +80,9 @@ type Deps struct {
 	Scheduler Scheduler
 	Enqueuer  Enqueuer
 	Events    *store.Store
+	// Freezer reports the kill-switch state. A frozen daemon accepts no new
+	// cycle or job; nil means the test path is never frozen.
+	Freezer   firstuse.Freezer
 	DAGLimits dag.Limits
 	// SourceAllowList is the gateway allowlist. Nil means no filtering
 	// (tests); production always supplies it, including an empty list.
@@ -505,7 +508,7 @@ func (s *Service) Approve(ctx context.Context, projectID, candidateID string) (A
 		}
 		res.JobIDs = jobs
 	} else if len(tasks) > 0 && s.deps.Enqueuer != nil {
-		jobID, jerr := firstuse.StartTaskJob(ctx, s.deps.Events, s.deps.Projects, s.deps.Jobs, s.deps.Enqueuer, tasks[0].ID, projectID)
+		jobID, jerr := firstuse.StartTaskJob(ctx, s.deps.Events, s.deps.Projects, s.deps.Jobs, s.deps.Enqueuer, s.deps.Freezer, tasks[0].ID, projectID)
 		if jerr != nil {
 			// A nil job repository is not usable here; the caller should
 			// wire a scheduler. Keep the approved graph and report the

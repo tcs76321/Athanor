@@ -252,7 +252,7 @@ func (u *UI) handleControl(w http.ResponseWriter, r *http.Request) {
 			u.fail(w, fmt.Errorf("job %s is not terminal", id))
 			return
 		}
-		next, err := firstuse.StartTaskJob(ctx, u.deps.Store, u.deps.Projects, u.deps.Jobs, u.deps.Engine, j.TaskID, j.ProjectID)
+		next, err := firstuse.StartTaskJob(ctx, u.deps.Store, u.deps.Projects, u.deps.Jobs, u.deps.Engine, u.deps.Freezer, j.TaskID, j.ProjectID)
 		if err != nil {
 			u.fail(w, err)
 			return

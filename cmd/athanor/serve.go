@@ -624,7 +624,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 	intakeSvc := intake.New(intake.Deps{
 		Projects: projectRepo, Jobs: job.NewRepository(st),
 		Discovery: discoverySvc, Planning: planningSvc,
-		Scheduler: sched, Enqueuer: eng, Events: st,
+		Scheduler: sched, Enqueuer: eng, Events: st, Freezer: killSwitch,
 		SourceAllowList: append([]string{}, cfg.Network.AllowList...),
 		SourceGrants:    netgrantRepo,
 		DAGLimits: dag.Limits{

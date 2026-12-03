@@ -77,6 +77,25 @@ func TestCreateRunsPreindexThenStartsTheJob(t *testing.T) {
 	}
 }
 
+func TestStartTaskJobRefusesWhenFrozen(t *testing.T) {
+	deps, eng := newDeps(t, nil, frozen(true))
+	ctx := context.Background()
+	p, task, err := deps.Projects.Create(ctx, "frozen", project.CapabilityText, "Write a short brief.", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := StartTaskJob(ctx, deps.Events, deps.Projects, deps.Jobs, deps.Engine, frozen(true), task.ID, p.ID); !errors.Is(err, ErrFrozen) {
+		t.Fatalf("StartTaskJob = %v, want ErrFrozen", err)
+	}
+	jobs, err := deps.Jobs.ByTask(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 0 || len(eng.ids) != 0 {
+		t.Fatalf("frozen start created work: jobs=%v enqueued=%v", jobs, eng.ids)
+	}
+}
+
 // TestCreateInfersCapabilities proves the no-archetype product path: the
 // project's capability set and first task kind come from the goal, not a form
 // field (ADR-0093).

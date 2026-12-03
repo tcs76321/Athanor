@@ -252,6 +252,10 @@ func (u *UI) handleTaskReset(w http.ResponseWriter, r *http.Request) {
 }
 
 func (u *UI) handleGoalCreate(w http.ResponseWriter, r *http.Request) {
+	if u.deps.Freezer != nil && u.deps.Freezer.Frozen() {
+		u.fail(w, firstuse.ErrFrozen)
+		return
+	}
 	if err := r.ParseForm(); err != nil {
 		u.fail(w, fmt.Errorf("invalid form: %w", err))
 		return
@@ -268,7 +272,7 @@ func (u *UI) handleGoalCreate(w http.ResponseWriter, r *http.Request) {
 		u.fail(w, err)
 		return
 	}
-	jobID, err := firstuse.StartTaskJob(r.Context(), u.deps.Store, u.deps.Projects, u.deps.Jobs, u.deps.Engine, task.ID, projectID)
+	jobID, err := firstuse.StartTaskJob(r.Context(), u.deps.Store, u.deps.Projects, u.deps.Jobs, u.deps.Engine, u.deps.Freezer, task.ID, projectID)
 	if err != nil {
 		u.fail(w, err)
 		return

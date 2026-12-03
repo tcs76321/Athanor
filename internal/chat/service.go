@@ -279,7 +279,7 @@ func (s *Service) Ask(ctx context.Context, in AskInput) (AskResult, error) {
 			return s.finishEngineOnly(ctx, result, "I could not create the goal: "+err.Error())
 		}
 		jobID, err := firstuse.StartTaskJob(ctx, s.deps.Store, s.deps.Projects, s.deps.Jobs,
-			s.deps.Engine, task.ID, p.ID)
+			s.deps.Engine, s.deps.Freezer, task.ID, p.ID)
 		if err != nil {
 			return s.finishEngineOnly(ctx, result, "I could not start the job: "+err.Error())
 		}

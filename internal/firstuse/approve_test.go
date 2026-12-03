@@ -73,6 +73,32 @@ func TestCreateDraftThenStart(t *testing.T) {
 	}
 }
 
+func TestStartDraftRefusesWhenFrozen(t *testing.T) {
+	deps, _ := newDeps(t, &fakeIndexer{}, frozen(false))
+	cycles := cycle.NewRepo(deps.Events)
+	draft, err := CreateDraft(context.Background(), deps, cycles, ApproveInput{
+		Frame: buildFrame(t), Graph: buildGraph(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps.Freezer = frozen(true)
+	starter := &fakeStarter{jobs: []string{"job-1"}}
+	if _, err := StartDraft(context.Background(), deps, cycles, starter, draft.Cycle.ID); !errors.Is(err, ErrFrozen) {
+		t.Fatalf("StartDraft = %v, want ErrFrozen", err)
+	}
+	if starter.goalID != "" {
+		t.Fatalf("frozen cycle started: goal=%q", starter.goalID)
+	}
+	var tasks int
+	if err := deps.Events.DB().QueryRow(`SELECT COUNT(*) FROM tasks WHERE project_id = ?`, draft.Project.ID).Scan(&tasks); err != nil {
+		t.Fatal(err)
+	}
+	if tasks != 0 {
+		t.Fatalf("frozen start created %d tasks", tasks)
+	}
+}
+
 func TestStartDraftRejectsInvalidEditedGraph(t *testing.T) {
 	deps, _ := newDeps(t, &fakeIndexer{}, frozen(false))
 	cycles := cycle.NewRepo(deps.Events)

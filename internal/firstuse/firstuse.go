@@ -88,7 +88,10 @@ type Input struct {
 // handoff so a completed job can never leave its task pending for the boot
 // reconciler to run again. A retry of a terminal task keeps the task's status;
 // the new job is a new attempt, not a new lifecycle.
-func StartTaskJob(ctx context.Context, st *store.Store, projects *project.Repo, jobs *job.Repository, engine Enqueuer, taskID, projectID string) (string, error) {
+func StartTaskJob(ctx context.Context, st *store.Store, projects *project.Repo, jobs *job.Repository, engine Enqueuer, freezer Freezer, taskID, projectID string) (string, error) {
+	if freezer != nil && freezer.Frozen() {
+		return "", ErrFrozen
+	}
 	if st == nil || projects == nil || jobs == nil {
 		return "", errors.New("firstuse: start job requires the store, project repo, and job repo")
 	}
@@ -238,7 +241,7 @@ func Create(ctx context.Context, deps Deps, in Input) (Result, error) {
 	}
 
 	if start {
-		jobID, err := StartTaskJob(ctx, deps.Events, deps.Projects, deps.Jobs, deps.Engine, task.ID, task.ProjectID)
+		jobID, err := StartTaskJob(ctx, deps.Events, deps.Projects, deps.Jobs, deps.Engine, deps.Freezer, task.ID, task.ProjectID)
 		if err != nil {
 			return Result{}, fmt.Errorf("creating first job: %w", err)
 		}
