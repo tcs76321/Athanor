@@ -270,12 +270,22 @@ func applyDefaults(c *Config) {
 	setTrue(&c.Execution.Policy.LearnedSelection)
 	setTrue(&c.Execution.Policy.ObservationTools)
 	if c.Execution.Policy.ObservationSteps == nil {
-		n := 1
+		// A real repository repair usually needs the failing test, the
+		// implementation, and a nearby module. Four bounded reads reach that
+		// without turning the loop into an unbounded crawl.
+		n := 4
 		c.Execution.Policy.ObservationSteps = &n
 	}
 	if c.Execution.Policy.PairwiseJudge == nil {
 		off := false
 		c.Execution.Policy.PairwiseJudge = &off
+	}
+	if c.Execution.Policy.OneShotFirst == nil {
+		// Interactive work starts with one candidate and escalates only on
+		// failure. The measured cascade arm kept quality at materially lower
+		// cost; the full panel remains available explicitly.
+		on := true
+		c.Execution.Policy.OneShotFirst = &on
 	}
 	if c.Execution.Policy.Clarifications == nil {
 		off := false

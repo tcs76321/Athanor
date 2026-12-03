@@ -317,6 +317,11 @@ func newEnvWithCfg(t *testing.T, mutate func(*config.Config)) *testEnv {
 	gate := false
 	cfg.Execution.RequireTestsForCode = &gate
 	cfg.Execution.RequireDocumentationForCode = &gate
+	// Interactive defaults start one-shot and escalate. Most engine tests
+	// exercise the full dialectical chain and count three candidates; they
+	// opt out here, and the one-shot-specific tests turn it back on.
+	oneShot := false
+	cfg.Execution.Policy.OneShotFirst = &oneShot
 	// M3-T1: the evaluating and comparing phases use the `security`
 	// persona, whose default `ContextTarget` is 8192 — too small for
 	// the default 32768 coding floor. Bump it so the §12.6 feasibility

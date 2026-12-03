@@ -545,10 +545,11 @@ type PolicyConfig struct {
 	// before rewriting (ADR-0113). It is a single bounded LLM call and a
 	// read-only tool; default true.
 	ObservationTools *bool `yaml:"observation_tools"`
-	// ObservationSteps bounds the read-only observation loop. The default 1
-	// preserves the single-read ADR-0113 behavior; 0 disables reads and 2..8
-	// lets a repair inspect a small set of files one at a time. The engine
-	// executes every read; the model never receives a write/exec surface.
+	// ObservationSteps bounds the read-only observation loop. The default 4
+	// lets a repair inspect the failing test, the implementation, and nearby
+	// modules; 0 disables reads and 1 restores the single-read ADR-0113
+	// behavior. The engine executes every read; the model never receives a
+	// write/exec surface.
 	ObservationSteps *int `yaml:"observation_steps"`
 	// OneShotFirst starts a job with one candidate and escalates to the full
 	// candidate count only after the first attempt fails (ADR-0118). It is the
@@ -656,11 +657,11 @@ func (e *Execution) ObservationToolsEnabled() bool {
 	return Val(e.Policy.ObservationTools, true)
 }
 
-// ObservationStepsValue resolves observation_steps (default 1). The engine
-// clamps to the closed 0..8 range; 1 preserves the single-read behavior.
+// ObservationStepsValue resolves observation_steps (default 4). The engine
+// clamps to the closed 0..8 range; 1 restores the single-read behavior.
 func (e *Execution) ObservationStepsValue() int {
 	if e.Policy.ObservationSteps == nil {
-		return 1
+		return 4
 	}
 	n := *e.Policy.ObservationSteps
 	if n < 0 {
@@ -681,7 +682,7 @@ func (e *Execution) ClarificationsEnabled() bool {
 // OneShotFirstEnabled resolves one_shot_first (default false; the benchmark's
 // `full` arm is the unconditional control, the `cascade` arm enables it).
 func (e *Execution) OneShotFirstEnabled() bool {
-	return Val(e.Policy.OneShotFirst, false)
+	return Val(e.Policy.OneShotFirst, true)
 }
 
 // QualityTieMarginValue resolves quality_tie_margin (default 0.02).
