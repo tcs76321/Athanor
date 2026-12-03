@@ -85,6 +85,20 @@ func TestInstructions(t *testing.T) {
 	}
 }
 
+func TestParseObservationRequestSearch(t *testing.T) {
+	req, requested, err := ParseObservationRequest(`{"search":"undefined symbol"}`)
+	if err != nil || !requested || req.Search == nil || *req.Search != "undefined symbol" {
+		t.Fatalf("search = %+v requested=%v err=%v", req, requested, err)
+	}
+	req, requested, err = ParseObservationRequest(`{"read_file":null}`)
+	if err != nil || requested || req.ReadFile != nil || req.Search != nil {
+		t.Fatalf("null = %+v requested=%v err=%v", req, requested, err)
+	}
+	if _, _, err := ParseObservationRequest(`{"search":"  "}`); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestParseObservation(t *testing.T) {
 	path, requested, err := ParseObservation(`{"read_file":"internal/foo.go"}`)
 	if err != nil || !requested || path != "internal/foo.go" {

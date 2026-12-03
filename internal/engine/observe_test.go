@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -44,6 +46,45 @@ func TestObserveForRepairReadsOneFileIntoNotebook(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("observation missing from notebook: %+v", entries)
+	}
+}
+
+func TestObserveForRepairSearchesRepository(t *testing.T) {
+	e := newEnv(t)
+	nb := notebook.New(e.db)
+	e.eng.SetNotebook(nb)
+	e.ollama.setGeneric(`{"search":"needle"}`)
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "app.py"), []byte("first\nneedle here\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	projectID, taskID, jobID := e.createProjectTask(t, "code",
+		"Fix the failing Python module in the repository.")
+	if err := e.projects.SetRepositoryPath(context.Background(), projectID, repo); err != nil {
+		t.Fatal(err)
+	}
+	j, _ := e.jobs.Get(context.Background(), jobID)
+	p, _ := e.projects.Get(context.Background(), projectID)
+	task, _ := e.projects.Task(context.Background(), taskID)
+
+	e.eng.phaseDeps.ObserveForRepair(context.Background(), j, p, task, "main")
+	for _, call := range e.runner.Calls() {
+		if call.Tool == "ReadFile" {
+			t.Fatalf("search request dispatched a read: %+v", call)
+		}
+	}
+	entries, err := nb.Recent(context.Background(), jobID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, entry := range entries {
+		if entry.Kind == notebook.KindObservation && strings.Contains(entry.Content, "app.py:2") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("search observation missing: %+v", entries)
 	}
 }
 

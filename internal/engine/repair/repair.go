@@ -87,27 +87,47 @@ func Instructions(rec evaluation.Record, capability, language string) string {
 	return b.String()
 }
 
-// ObservationRequest is the one-file observation the model may ask for before
-// a repair. The engine executes the read; the model never gets a general tool
-// loop (ADR-0113).
+// ObservationRequest is the bounded inspection the model may ask for before a
+// repair. It is either one repository-relative read or one contained search.
+// The engine executes it; the model never gets a general tool loop (ADR-0113).
 type ObservationRequest struct {
-	ReadFile *string `json:"read_file"`
+	ReadFile *string `json:"read_file,omitempty"`
+	Search   *string `json:"search,omitempty"`
 }
 
-// ParseObservation extracts a requested path from the model's observation
-// response. requested is false for an explicit null; a malformed response is an
-// error the caller audits and ignores.
-func ParseObservation(content string) (path string, requested bool, err error) {
-	req, err := acceptance.ParseVerdict[ObservationRequest](content)
+// ParseObservationRequest extracts the requested operation. requested is false
+// for an explicit null; a malformed response is an error the caller audits and
+// ignores.
+func ParseObservationRequest(content string) (req ObservationRequest, requested bool, err error) {
+	req, err = acceptance.ParseVerdict[ObservationRequest](content)
 	if err != nil {
+		return ObservationRequest{}, false, err
+	}
+	if req.ReadFile != nil {
+		path := strings.TrimSpace(*req.ReadFile)
+		if path == "" {
+			req.ReadFile = nil
+		} else {
+			req.ReadFile = &path
+		}
+	}
+	if req.Search != nil {
+		q := strings.TrimSpace(*req.Search)
+		if q == "" {
+			req.Search = nil
+		} else {
+			req.Search = &q
+		}
+	}
+	return req, req.ReadFile != nil || req.Search != nil, nil
+}
+
+// ParseObservation extracts a requested read path. It is retained for callers
+// that only understand the read operation.
+func ParseObservation(content string) (path string, requested bool, err error) {
+	req, ok, err := ParseObservationRequest(content)
+	if err != nil || !ok || req.ReadFile == nil {
 		return "", false, err
 	}
-	if req.ReadFile == nil {
-		return "", false, nil
-	}
-	path = strings.TrimSpace(*req.ReadFile)
-	if path == "" {
-		return "", false, nil
-	}
-	return path, true, nil
+	return *req.ReadFile, true, nil
 }

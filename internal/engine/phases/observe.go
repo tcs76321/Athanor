@@ -13,18 +13,21 @@ import (
 	"github.com/tcs76321/athanor/internal/llm"
 	"github.com/tcs76321/athanor/internal/notebook"
 	"github.com/tcs76321/athanor/internal/project"
+	"github.com/tcs76321/athanor/internal/reposearch"
 	"github.com/tcs76321/athanor/internal/toolenvelope"
 )
 
 // observationInstructions asks the model for one optional file read at a time.
 // The engine executes the read; the model never gets a general tool loop or a
 // write/exec surface (ADR-0113, ADR-0154).
-const observationInstructions = `Before repairing the candidate, you may inspect repository files.
-Choose the file most likely to contain the code or test the failure points at.
-Reply with one JSON object only:
-{"read_file":"relative/path"} or {"read_file":null}
-Do not request absolute paths or directories. Request one file at a time; stop
-with null when you have enough context.`
+const observationInstructions = `Before repairing the candidate, you may inspect the repository.
+Choose one operation per reply:
+{"search":"literal text"} to find paths and matching lines, or
+{"read_file":"relative/path"} to read one file, or
+{"read_file":null} when you have enough context.
+A search is contained, read-only, and returns path:line matches. Prefer a
+search when you do not know which file contains the failure. Do not request
+absolute paths or directories. Stop with null when you have enough context.`
 
 // observationInstructionsFor adds the bounded-loop state to the prompt. The
 // single-read case keeps the original wording byte-for-byte.
@@ -65,6 +68,7 @@ func (d *Deps) observeForRepair(ctx context.Context, j job.Job, p project.Projec
 	}
 	read := make([]string, 0, max)
 	seen := make(map[string]bool, max)
+	searches := make(map[string]bool, max)
 	for step := 1; step <= max; step++ {
 		resp, err := d.call(ctx, j, p, t, llm.PhaseRefining, role,
 			observationInstructionsFor(step, max, read), nil)
@@ -72,7 +76,7 @@ func (d *Deps) observeForRepair(ctx context.Context, j job.Job, p project.Projec
 			d.audit(ctx, j.ID, map[string]any{"event": "observation_request_failed", "step": step, "error": err.Error()})
 			return
 		}
-		path, requested, perr := repair.ParseObservation(resp.Content)
+		request, requested, perr := repair.ParseObservationRequest(resp.Content)
 		if perr != nil {
 			d.audit(ctx, j.ID, map[string]any{"event": "observation_request_unparsed", "step": step})
 			return
@@ -83,7 +87,21 @@ func (d *Deps) observeForRepair(ctx context.Context, j job.Job, p project.Projec
 			}
 			return
 		}
-		path = strings.TrimSpace(path)
+		if request.Search != nil {
+			query := strings.TrimSpace(*request.Search)
+			if query == "" || searches[query] {
+				d.audit(ctx, j.ID, map[string]any{"event": "observation_redundant", "search": query, "step": step})
+				return
+			}
+			searches[query] = true
+			d.observeSearch(ctx, j, p, query, step, max)
+			continue
+		}
+		if request.ReadFile == nil {
+			d.audit(ctx, j.ID, map[string]any{"event": "observation_request_unparsed", "step": step})
+			return
+		}
+		path := strings.TrimSpace(*request.ReadFile)
 		if path == "" || seen[path] {
 			d.audit(ctx, j.ID, map[string]any{"event": "observation_redundant", "path": path, "step": step})
 			return
@@ -142,4 +160,40 @@ func (d *Deps) observeForRepair(ctx context.Context, j job.Job, p project.Projec
 		slog.Debug("engine: observation read", "job", j.ID, "path", res.Path, "step", step)
 	}
 	d.audit(ctx, j.ID, map[string]any{"event": "observation_budget_exhausted", "steps": max})
+}
+
+// observeSearch runs one contained repository search for the repair loop. The
+// Core reads the repository; the Job Pod stays network-none and receives no
+// new tool. Symlinks are skipped by reposearch, matching /read and chat search.
+func (d *Deps) observeSearch(ctx context.Context, j job.Job, p project.Project, query string, step, max int) {
+	if strings.TrimSpace(p.RepositoryPath) == "" {
+		d.audit(ctx, j.ID, map[string]any{
+			"event": "observation_search_unavailable", "reason": "no repository path", "step": step,
+		})
+		return
+	}
+	hits, err := reposearch.Search(p.RepositoryPath, query, reposearch.DefaultOptions())
+	if err != nil {
+		d.audit(ctx, j.ID, map[string]any{
+			"event": "observation_search_failed", "query": query, "step": step, "error": err.Error(),
+		})
+		return
+	}
+	var b strings.Builder
+	for _, h := range hits {
+		fmt.Fprintf(&b, "%s:%d: %s\n", h.Path, h.Line, h.Text)
+	}
+	text := b.String()
+	if len(text) > 6<<10 {
+		text = text[:6<<10] + "\n… (search output truncated)"
+	}
+	if text == "" {
+		text = "no matches"
+	}
+	d.note(ctx, j.ID, p.ID, notebook.KindObservation, "observing",
+		fmt.Sprintf("search %q (%d hits):\n%s", query, len(hits), text))
+	d.audit(ctx, j.ID, map[string]any{
+		"event": "observation_search", "query": query, "hits": len(hits),
+		"step": step, "max_steps": max,
+	})
 }
