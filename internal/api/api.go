@@ -228,6 +228,7 @@ type API struct {
 	chat        Chat
 	recipes     RecipeLedger
 	recipeForge RecipeForge
+	contracts   ContractLedger
 	// intake is the guided project-intake service. It is optional so the
 	// existing direct API surface keeps working without a UI wiring.
 	intake *intake.Service
@@ -415,6 +416,13 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /recipes/{id}/{version}/build", a.handleRecipeBuild)
 	mux.HandleFunc("POST /recipes/{id}/{version}/forge", a.handleRecipeForge)
 	mux.HandleFunc("POST /recipes/{id}/{version}/revoke", a.handleRecipeRevoke)
+	// Task contracts: the capability manifest a task must show and approve.
+	mux.HandleFunc("POST /contracts", a.handleContractCreate)
+	mux.HandleFunc("GET /contracts", a.handleContracts)
+	mux.HandleFunc("GET /contracts/{id}", a.handleContractGet)
+	mux.HandleFunc("GET /contracts/{id}/events", a.handleContractGet)
+	mux.HandleFunc("POST /contracts/{id}/approve", a.handleContractApprove)
+	mux.HandleFunc("POST /contracts/{id}/reject", a.handleContractReject)
 	mux.HandleFunc("GET /projects/{id}/recipe", a.handleProjectRecipe)
 	mux.HandleFunc("POST /projects/{id}/recipe", a.handleProjectRecipePin)
 	mux.HandleFunc("DELETE /projects/{id}/recipe", a.handleProjectRecipeUnpin)

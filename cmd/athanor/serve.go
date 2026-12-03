@@ -28,6 +28,7 @@ import (
 	"github.com/tcs76321/athanor/internal/chat"
 	"github.com/tcs76321/athanor/internal/composition"
 	"github.com/tcs76321/athanor/internal/config"
+	"github.com/tcs76321/athanor/internal/contract"
 	"github.com/tcs76321/athanor/internal/control"
 	"github.com/tcs76321/athanor/internal/corrections"
 	"github.com/tcs76321/athanor/internal/coverage"
@@ -777,6 +778,7 @@ func run(configPath, addr, stateDir string, container bool) error {
 			return fmt.Errorf("creating forge work root: %w", err)
 		}
 		forgeRunner := NewForgePodRunner(podMgr, forgeImage, packageSocket)
+		externalAPI.SetContracts(contract.NewStore(st))
 		externalAPI.SetRecipeForge(recipe.NewForge(recipeStore, &recipe.PodBuilder{
 			Runner: forgeRunner, WorkRoot: forgeRoot, MemoryMB: 2048, CPUs: 2,
 		}))

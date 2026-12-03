@@ -113,6 +113,10 @@ func main() {
 		err = runRecipes(args[1:])
 	case "recipe":
 		err = runRecipe(args[1:])
+	case "contracts":
+		err = runContracts(args[1:])
+	case "contract":
+		err = runContract(args[1:])
 	case "digest":
 		err = runDigest(args[1:])
 	case "metrics":
@@ -178,6 +182,8 @@ commands:
   chat               ask the engine-routed chat [-project <id>] [-conversation <id>] -message "..." (ADR-0156)
   recipes            list the recipe consent ledger (ADR-0157)
   recipe             propose|plan|get|approve|reject|forge|build|revoke|pin|unpin|pinned a recipe version
+  contracts          list task contracts
+  contract           create|get|pending|approve|reject|events a task contract
   digest             print the Morning Digest [-hours 12] (§27.2)
   metrics            print cost and quality telemetry [-hours 24] (ADR-0149)
   experiments        print the arm/experiment ledger [-limit 50] (ADR-0150)
