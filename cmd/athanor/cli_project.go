@@ -1,12 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/tcs76321/athanor/internal/workspace"
 )
 
 type projectCreateResult struct {
@@ -20,10 +25,12 @@ type projectCreateResult struct {
 
 func runProject(args []string) error {
 	if len(args) == 0 || args[0] != "create" {
-		return fmt.Errorf("usage: athanor project create -goal \"...\" [-guided] [-repo PATH]")
+		return fmt.Errorf("usage: athanor project create -goal \"...\" [-new [-language python] [-repo PATH]] [-guided]")
 	}
 	fs := flag.NewFlagSet("project create", flag.ContinueOnError)
 	name := fs.String("name", "", "project name (optional; derived from the goal)")
+	newRepo := fs.Bool("new", false, "create and scaffold a new repository before the project")
+	language := fs.String("language", "python", "new-repository language (python)")
 	archetype := fs.String("archetype", "", "deprecated compatibility override; normally inferred (code|data|document|text|media)")
 	goal := fs.String("goal", "", "project goal, 3-500 characters (required)")
 	priority := fs.String("priority", "", "project priority: critical|high|medium|low (default medium)")
@@ -46,6 +53,34 @@ func runProject(args []string) error {
 	}
 	if *goal == "" {
 		return fmt.Errorf("-goal is required")
+	}
+	if *newRepo {
+		if strings.TrimSpace(*repo) == "" {
+			base := strings.TrimSpace(*name)
+			if base == "" {
+				base = *goal
+			}
+			repos := defaultReposDir()
+			if repos == "" {
+				return fmt.Errorf("-new could not resolve the repositories directory; pass -repo with an absolute path")
+			}
+			*repo = filepath.Join(repos, workspace.Slug(base))
+		}
+		if err := os.MkdirAll(filepath.Dir(*repo), 0o755); err != nil {
+			return fmt.Errorf("creating the repositories directory: %w", err)
+		}
+		res, err := workspace.Create(context.Background(), gitClient{}, workspace.Options{
+			Path: *repo, Name: *name, Goal: *goal,
+			Language: *language, TestCommand: *testCmd,
+		})
+		if err != nil {
+			return err
+		}
+		*repo = res.Path
+		if *testCmd == "" {
+			*testCmd = res.TestCommand
+		}
+		fmt.Printf("created %s repository at %s (baseline: %s)\n", res.Language, res.Path, res.TestCommand)
 	}
 	body := map[string]any{
 		"name": *name, "goal": *goal,

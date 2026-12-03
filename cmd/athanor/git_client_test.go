@@ -40,6 +40,34 @@ func initTestRepo(t *testing.T) string {
 	return dir
 }
 
+func TestGitClientInitAndCommitAll(t *testing.T) {
+	requireGit(t)
+	dir := filepath.Join(t.TempDir(), "fresh")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	client := gitClient{}
+	if err := client.Init(ctx, dir); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# fresh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.CommitAll(ctx, dir, "chore: scaffold fresh"); err != nil {
+		t.Fatalf("CommitAll: %v", err)
+	}
+	if got := gitTestOutput(t, dir, "rev-parse", "--abbrev-ref", "HEAD"); got != "main" {
+		t.Errorf("branch = %q, want main", got)
+	}
+	if got := gitTestOutput(t, dir, "log", "--format=%s", "-1"); got != "chore: scaffold fresh" {
+		t.Errorf("subject = %q", got)
+	}
+	if got := gitTestOutput(t, dir, "status", "--porcelain"); got != "" {
+		t.Errorf("worktree dirty after commit: %q", got)
+	}
+}
+
 func TestGitClientCommitCreatesBranchAndCommit(t *testing.T) {
 	requireGit(t)
 	repo := initTestRepo(t)

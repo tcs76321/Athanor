@@ -48,6 +48,35 @@ type gitClient struct {
 	push func(ctx context.Context, repo string, args ...string) error
 }
 
+// Init initializes a greenfield repository for workspace creation. The
+// default branch is main so later agent branches have a stable parent. It
+// never rewrites history and only runs on a directory the caller just created.
+func (gitClient) Init(ctx context.Context, dir string) error {
+	if dir == "" {
+		return errors.New("git: init needs a directory")
+	}
+	if err := gitRun(ctx, dir, "init", "-q"); err != nil {
+		return err
+	}
+	return gitRun(ctx, dir, "symbolic-ref", "HEAD", "refs/heads/main")
+}
+
+// CommitAll stages every scaffolded file and creates the initial commit. The
+// identity is supplied per command so a fresh host without a global git
+// identity can still create the baseline; it is not persisted in the repo.
+func (gitClient) CommitAll(ctx context.Context, dir, message string) error {
+	if dir == "" || message == "" {
+		return errors.New("git: commit needs a directory and message")
+	}
+	if err := gitRun(ctx, dir, "add", "-A"); err != nil {
+		return err
+	}
+	return gitRun(ctx, dir,
+		"-c", "user.name=Athanor",
+		"-c", "user.email=athanor@localhost",
+		"commit", "--no-gpg-sign", "-q", "-m", message)
+}
+
 // Push pushes branch to remote (M6-T5, ADR-0036). It is only ever called
 // from an approved HITL request; rejection and expiry never reach it.
 func (g gitClient) Push(ctx context.Context, repoPath, remote, branch string) error {
