@@ -21,7 +21,10 @@ New entries are appended at the top. Do not rewrite history.
 - **Greenfield repositories are scaffolded before the first job.** `project
   create -new` creates a Git repository on `main`, writes a deterministic
   Python baseline with a passing smoke test, and commits it, so a code task has
-  a real test command instead of falling back to the judge.
+  a real test command instead of falling back to the judge. A guided
+  repo-backed create also drafts a Task Contract from the goal, detected test
+  command, capabilities, and sources; it stays pending until approved in the
+  browser (`/ui/contracts`) or CLI.
 - **Every terminal job leaves a learning record.** `task_experiences` captures
   capability, language, outcome, tests, candidates, repairs, cost, model roles,
   and operations; the engine writes it after the strategy outcome and before

@@ -37,8 +37,10 @@ its first job.
 
 ## Fresh-project flow
 
-Use `-guided` so project creation stops before the first job. That leaves room
-to write and approve the contract first:
+Use `-guided` so project creation stops before the first job. A guided
+repo-backed project drafts a contract automatically from its goal, repository,
+capabilities, detected test command, and declared sources. Review and approve
+it in the browser (`/ui/contracts`) or the CLI:
 
 ```bash
 ./bin/athanor project create -new -guided -language python \
@@ -46,8 +48,7 @@ to write and approve the contract first:
   -goal "Build a self-hosted Topic Radar with cited daily briefs and tests."
 # prints the project id
 
-# write contract.yaml with that project_id, then:
-./bin/athanor contract create -file contract.yaml
+./bin/athanor contracts -project <project-id>
 ./bin/athanor contract pending -id <contract-id>
 ./bin/athanor contract approve -id <contract-id> -scope plan
 # approve each remaining scope
@@ -59,7 +60,9 @@ to write and approve the contract first:
 
 `goal submit` reaches `StartTaskJob`, which refuses until the project-level
 contract has no pending scopes. A task-specific contract takes precedence over
-the project-level one.
+the project-level one. To replace the draft with a hand-written one, use
+`athanor contract create -file contract.yaml`; the newest contract for the
+project is the gate.
 
 ## Write a contract
 
