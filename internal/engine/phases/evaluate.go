@@ -219,9 +219,13 @@ func (d *Deps) evaluateCandidate(ctx context.Context, j job.Job, p project.Proje
 
 	deterministic := "Deterministic checks: not applicable (no parser could decide)."
 	switch {
+	case ver.AcceptDecisive():
+		deterministic = fmt.Sprintf(
+			"Completion checks (authoritative; do not contradict): passed=%v score=%.2f verifiers=%v reasons=%v.",
+			ver.AcceptPassed, ver.Score, ver.Verifiers, ver.Reasons)
 	case ver.HardDecisive():
 		deterministic = fmt.Sprintf(
-			"Deterministic checks (authoritative; do not contradict): passed=%v score=%.2f verifiers=%v reasons=%v.",
+			"Hygiene checks (a failure is disqualifying, but a pass is not sufficient to accept; judge the deliverable): passed=%v score=%.2f verifiers=%v reasons=%v.",
 			ver.HardPassed, ver.Score, ver.Verifiers, ver.Reasons)
 	case ver.Decisive():
 		deterministic = fmt.Sprintf(
@@ -260,47 +264,45 @@ func (d *Deps) evaluateCandidate(ctx context.Context, j job.Job, p project.Proje
 		})
 	}
 
-	// F4-T3: objective deterministic evidence is authoritative. When a hard
-	// verifier applied (code tests/lint, declared checks), its pass/fail
-	// decides acceptance; the model may still add missing_criteria as advisory
-	// quality notes, but must not veto a candidate the deterministic verifier
-	// passed. A hard security finding still blocks. A heuristic verifier (text
-	// structure) advises via the prompt but does not override.
-	if ver.HardDecisive() {
-		if ver.HardPassed {
-			// The judge's prose objections are advisory once a hard verifier
-			// passed. Keep them in the audit trail, but do not let them leak
-			// into the record fields that downstream acceptance/repair code
-			// treats as blockers. This includes LLM security opinions: the
-			// task's deterministic test/check is the safety gate; an
-			// ungrounded judge claim must not override it.
-			if len(verdict.MissingCriteria) > 0 {
-				d.audit(ctx, j.ID, map[string]any{
-					"event": "judge_criteria_advisory", "artifact_id": cand.ID,
-					"missing_criteria": verdict.MissingCriteria,
-				})
-			}
-			if len(verdict.SecurityIssues) > 0 {
-				d.audit(ctx, j.ID, map[string]any{
-					"event": "judge_security_advisory", "artifact_id": cand.ID,
-					"security_issues": verdict.SecurityIssues,
-				})
-			}
-			verdict.MissingCriteria = nil
-			verdict.SecurityIssues = nil
-			verdict.Passed = true
-			verdict.FailedTests = nil
+	// F4-T3/F5: objective deterministic evidence is authoritative, but only a
+	// completion verifier may *accept* a candidate. A hygiene verifier
+	// (documentation presence, data format) may reject; it must never turn a
+	// documented stub or a syntactically valid JSON object into an accepted
+	// deliverable. Tests, schemas, and declared checks are completion
+	// verifiers.
+	if ver.HardDecisive() && !ver.HardPassed {
+		verdict.Passed = false
+		// M9-T1: keep the real failure output so the repair loop can fix
+		// it; the judge still only sees the short reason in MissingCriteria.
+		if out := strings.TrimSpace(vin.TestOutput); out != "" {
+			verdict.FailedTests = []string{out}
 		} else {
-			verdict.Passed = false
-			// M9-T1: keep the real failure output so the repair loop can fix
-			// it; the judge still only sees the short reason in MissingCriteria.
-			if out := strings.TrimSpace(vin.TestOutput); out != "" {
-				verdict.FailedTests = []string{out}
-			} else {
-				verdict.FailedTests = nil
-			}
-			verdict.MissingCriteria = append(verdict.MissingCriteria, ver.Reasons...)
+			verdict.FailedTests = nil
 		}
+		verdict.MissingCriteria = append(verdict.MissingCriteria, ver.Reasons...)
+	} else if ver.AcceptDecisive() && ver.AcceptPassed {
+		// The judge's prose objections are advisory once a completion
+		// verifier passed. Keep them in the audit trail, but do not let them
+		// leak into the record fields that downstream acceptance/repair code
+		// treats as blockers. This includes LLM security opinions: the task's
+		// deterministic test/check is the safety gate; an ungrounded judge
+		// claim must not override it.
+		if len(verdict.MissingCriteria) > 0 {
+			d.audit(ctx, j.ID, map[string]any{
+				"event": "judge_criteria_advisory", "artifact_id": cand.ID,
+				"missing_criteria": verdict.MissingCriteria,
+			})
+		}
+		if len(verdict.SecurityIssues) > 0 {
+			d.audit(ctx, j.ID, map[string]any{
+				"event": "judge_security_advisory", "artifact_id": cand.ID,
+				"security_issues": verdict.SecurityIssues,
+			})
+		}
+		verdict.MissingCriteria = nil
+		verdict.SecurityIssues = nil
+		verdict.Passed = true
+		verdict.FailedTests = nil
 	}
 
 	rec := evaluation.NewRecord(j.ID, cand.ID)

@@ -84,7 +84,24 @@ func TestVerifyCandidate_RequireDocsWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !res.HardDecisive() || !res.HardPassed {
-		t.Errorf("docs required, present: got %+v, want pass", res)
+		t.Errorf("docs required, present: got %+v, want hard pass", res)
+	}
+	if res.AcceptDecisive() {
+		t.Errorf("docs-only pass must not be acceptance-decisive: %+v", res)
+	}
+
+	// A code candidate with no test command and only a docstring must fall to
+	// the judge, not be accepted on documentation presence.
+	noRunner := &Engine{cfg: gateConfig(t, false, true)}
+	noRunner.phaseDeps = &phases.Deps{Cfg: noRunner.cfg}
+	res, _, err = noRunner.phaseDeps.VerifyCandidate(ctx, job.Job{},
+		project.Project{Capabilities: []string{project.CapabilityCode}},
+		project.Task{}, documented, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.AcceptDecisive() {
+		t.Errorf("code with no test command accepted on docs alone: %+v", res)
 	}
 
 	off := gateEngine(gateConfig(t, false, false))

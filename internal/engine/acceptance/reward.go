@@ -45,11 +45,11 @@ func FinalRecord(j job.Job, final artifact.Artifact, previousID string,
 	if !ver.Passed {
 		rec.MissingCriteria = ver.Reasons
 	}
-	if previousID != "" && previousAvgScore > 0 && ver.HardDecisive() &&
-		ver.HardPassed && rec.Score >= previousAvgScore {
+	if previousID != "" && previousAvgScore > 0 && ver.AcceptDecisive() &&
+		ver.AcceptPassed && rec.Score >= previousAvgScore {
 		rec.BetterThanPrevious = true
 	}
-	if ver.HardDecisive() {
+	if ver.AcceptDecisive() {
 		rec.Confidence = 1
 	}
 	rec.Summary = "deterministic verifier on the synthesized final artifact"

@@ -68,9 +68,15 @@ type Verdict struct {
 	Verifier string
 	Applied  bool
 	Hard     bool
-	Pass     bool
-	Score    float64
-	Reasons  []string
+	// Accept marks a completion verifier: one whose pass may decide that the
+	// deliverable is finished. Tests, schemas, and declared checks are
+	// completion verifiers. Hygiene gates (documentation presence, format)
+	// are Hard for rejection but never Accept: a stub with a docstring must
+	// not be accepted merely because it is documented.
+	Accept  bool
+	Pass    bool
+	Score   float64
+	Reasons []string
 }
 
 // Verifier applies one deterministic check.
@@ -138,9 +144,13 @@ type Result struct {
 	Verifiers []string
 	Reasons   []string
 	// HardApplied/HardPassed track the objective subset (code tests/lint),
-	// which may decide acceptance on its own.
-	HardApplied int
-	HardPassed  bool
+	// which may reject a candidate. AcceptApplied/AcceptPassed track the
+	// completion subset (tests, schemas, declared checks), which may accept
+	// one. A hygiene gate is Hard but not Accept.
+	HardApplied   int
+	HardPassed    bool
+	AcceptApplied int
+	AcceptPassed  bool
 }
 
 // Decisive reports whether at least one verifier could decide. A
@@ -148,9 +158,14 @@ type Result struct {
 func (r Result) Decisive() bool { return r.Applied > 0 }
 
 // HardDecisive reports whether an objective verifier applied, so the result
-// may decide acceptance (not merely advise). HardPassed is meaningful only
+// may reject a candidate (not merely advise). HardPassed is meaningful only
 // when HardDecisive is true.
 func (r Result) HardDecisive() bool { return r.HardApplied > 0 }
+
+// AcceptDecisive reports whether a completion verifier applied, so the result
+// may accept a candidate on its own. AcceptPassed is meaningful only when
+// AcceptDecisive is true.
+func (r Result) AcceptDecisive() bool { return r.AcceptApplied > 0 }
 
 // For returns the verifiers registered for a capability (legacy name:
 // archetype; the values are the same closed set).
@@ -167,6 +182,7 @@ func (r *Registry) For(capability string) []Verifier {
 func (r *Registry) Run(in Input) Result {
 	var out Result
 	out.HardPassed = true
+	out.AcceptPassed = true
 	var sum float64
 	passed := true
 	for _, v := range r.For(in.Capability) {
@@ -185,6 +201,12 @@ func (r *Registry) Run(in Input) Result {
 			out.HardApplied++
 			if !vd.Pass {
 				out.HardPassed = false
+			}
+		}
+		if vd.Accept {
+			out.AcceptApplied++
+			if !vd.Pass {
+				out.AcceptPassed = false
 			}
 		}
 	}
@@ -212,16 +234,16 @@ func (testsVerifier) Verify(in Input) Verdict {
 		// LLM judge. Without the requirement, a missing run stays
 		// non-decisive (the pre-F5 behavior).
 		if in.RequireTests {
-			return Verdict{Verifier: "tests", Applied: true, Hard: true, Pass: false, Score: 0,
+			return Verdict{Verifier: "tests", Applied: true, Hard: true, Accept: true, Pass: false, Score: 0,
 				Reasons: []string{"tests required for code but no test run occurred"}}
 		}
-		return Verdict{Verifier: "tests", Applied: false, Hard: true}
+		return Verdict{Verifier: "tests", Applied: false, Hard: true, Accept: true}
 	}
 	if in.TestsPassed {
-		return Verdict{Verifier: "tests", Applied: true, Hard: true, Pass: true, Score: 1,
+		return Verdict{Verifier: "tests", Applied: true, Hard: true, Accept: true, Pass: true, Score: 1,
 			Reasons: []string{"test command exited 0"}}
 	}
-	return Verdict{Verifier: "tests", Applied: true, Hard: true, Pass: false, Score: 0,
+	return Verdict{Verifier: "tests", Applied: true, Hard: true, Accept: true, Pass: false, Score: 0,
 		Reasons: []string{"test command failed: " + shortCommand(in.TestCommand)}}
 }
 

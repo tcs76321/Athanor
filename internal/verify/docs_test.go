@@ -43,6 +43,9 @@ func TestDocsVerifierGate(t *testing.T) {
 	if !good.HardDecisive() || !good.Passed {
 		t.Fatalf("documented code should pass: %+v", good)
 	}
+	if good.AcceptDecisive() {
+		t.Fatalf("documentation presence must not decide acceptance: %+v", good)
+	}
 }
 
 func contains(ss []string, want string) bool {

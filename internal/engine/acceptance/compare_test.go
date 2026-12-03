@@ -79,7 +79,7 @@ func TestIsUnknownWinner_TrueOnlyForTheSentinel(t *testing.T) {
 // hard verifier passes and its score is at least the previous accepted
 // artifact's known average score, the final record backs "new".
 func TestFinalRecordBacksDeterministicImprovement(t *testing.T) {
-	ver := verify.Result{Applied: 2, Passed: true, HardApplied: 1, HardPassed: true, Score: 1}
+	ver := verify.Result{Applied: 2, Passed: true, HardApplied: 1, HardPassed: true, AcceptApplied: 1, AcceptPassed: true, Score: 1}
 	rec := FinalRecord(job.Job{ID: "j1"}, artifact.Artifact{ID: "a1"}, "prev", 0.9, ver)
 
 	if !rec.BetterThanPrevious {
@@ -98,11 +98,24 @@ func TestFinalRecordBacksDeterministicImprovement(t *testing.T) {
 	}
 }
 
+// TestFinalRecordDocsOnlyDoesNotBackNew proves a hygiene pass cannot supply
+// deterministic confidence or a better-than-previous claim.
+func TestFinalRecordDocsOnlyDoesNotBackNew(t *testing.T) {
+	ver := verify.Result{Applied: 1, Passed: true, HardApplied: 1, HardPassed: true, Score: 1}
+	rec := FinalRecord(job.Job{ID: "j1"}, artifact.Artifact{ID: "a1"}, "prev", 0.9, ver)
+	if rec.BetterThanPrevious {
+		t.Error("docs-only pass must not set BetterThanPrevious")
+	}
+	if rec.Confidence == 1 {
+		t.Error("docs-only pass must not claim deterministic confidence")
+	}
+}
+
 // TestFinalRecordNoHistoryDoesNotBackNew keeps the conservative contract: a
 // previous accepted artifact with no evaluation history has no known score, so
 // the guard still downgrades an unsupported "new".
 func TestFinalRecordNoHistoryDoesNotBackNew(t *testing.T) {
-	ver := verify.Result{Applied: 1, Passed: true, HardApplied: 1, HardPassed: true, Score: 1}
+	ver := verify.Result{Applied: 1, Passed: true, HardApplied: 1, HardPassed: true, AcceptApplied: 1, AcceptPassed: true, Score: 1}
 	rec := FinalRecord(job.Job{ID: "j1"}, artifact.Artifact{ID: "a1"}, "prev", 0, ver)
 
 	if rec.BetterThanPrevious {
@@ -117,7 +130,7 @@ func TestFinalRecordNoHistoryDoesNotBackNew(t *testing.T) {
 // there is nothing to be better than, so BetterThanPrevious stays false and the
 // hard verifier supplies confidence 1.
 func TestFinalRecordDeterministicNoPrevious(t *testing.T) {
-	ver := verify.Result{Applied: 1, Passed: true, HardApplied: 1, HardPassed: true, Score: 1}
+	ver := verify.Result{Applied: 1, Passed: true, HardApplied: 1, HardPassed: true, AcceptApplied: 1, AcceptPassed: true, Score: 1}
 	rec := FinalRecord(job.Job{ID: "j1"}, artifact.Artifact{ID: "a1"}, "", 0, ver)
 
 	if rec.BetterThanPrevious {

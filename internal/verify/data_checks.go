@@ -24,20 +24,20 @@ func (dataChecksVerifier) Verify(in Input) Verdict {
 	c := in.Checks
 	if c == nil || (c.ArrayLength <= 0 && c.ArrayUniqueBy == "" &&
 		c.ArraySortedBy == "" && len(c.JSONFieldMatches) == 0) {
-		return Verdict{Verifier: "data-checks", Applied: false, Hard: true}
+		return Verdict{Verifier: "data-checks", Applied: false, Hard: true, Accept: true}
 	}
 
 	value, ok := parseJSONValue(in.Content)
 	if !ok {
 		return Verdict{
-			Verifier: "data-checks", Applied: true, Hard: true, Pass: false, Score: 0,
+			Verifier: "data-checks", Applied: true, Hard: true, Accept: true, Pass: false, Score: 0,
 			Reasons: []string{"data checks: output is not valid JSON"},
 		}
 	}
 	// A length check applies to any array; the other checks require objects.
 	arr, isArray := value.([]any)
 
-	v := Verdict{Verifier: "data-checks", Applied: true, Hard: true}
+	v := Verdict{Verifier: "data-checks", Applied: true, Hard: true, Accept: true}
 	passed, total := 0, 0
 	check := func(ok bool, reason string) {
 		total++
@@ -123,7 +123,7 @@ func (dataChecksVerifier) Verify(in Input) Verdict {
 	}
 
 	if total == 0 {
-		return Verdict{Verifier: "data-checks", Applied: false, Hard: true}
+		return Verdict{Verifier: "data-checks", Applied: false, Hard: true, Accept: true}
 	}
 	v.Pass = passed == total
 	v.Score = float64(passed) / float64(total)

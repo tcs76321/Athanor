@@ -167,29 +167,29 @@ func (d *Deps) phaseCompare(ctx context.Context, j job.Job) error {
 		judgeCalled bool
 		decided     bool
 	)
-	if plan.JudgeMode == policy.JudgeVerifier && ver.HardDecisive() {
+	if plan.JudgeMode == policy.JudgeVerifier && ver.HardDecisive() && !ver.HardPassed {
+		// A failed objective verifier cannot be overridden.
+		verdict = acceptance.Verdict{Winner: acceptance.LoserWinner(previousID != ""), Confidence: 1,
+			Reasons: append([]string{"deterministic verifier reject"}, ver.Reasons...)}
+		decided = true
+	} else if plan.JudgeMode == policy.JudgeVerifier && ver.AcceptDecisive() && ver.AcceptPassed {
 		switch {
-		case !ver.HardPassed:
-			// A failed objective verifier cannot be overridden.
-			verdict = acceptance.Verdict{Winner: acceptance.LoserWinner(previousID != ""), Confidence: 1,
-				Reasons: append([]string{"deterministic verifier reject"}, ver.Reasons...)}
-			decided = true
 		case previousID == "":
-			// Clean pass with nothing to compare against: accept.
+			// Clean completion pass with nothing to compare against: accept.
 			verdict = acceptance.Verdict{Winner: "new", Confidence: 1,
-				Reasons: []string{"deterministic verifier pass (no previous artifact)"}}
+				Reasons: []string{"deterministic completion verifier pass (no previous artifact)"}}
 			decided = true
 		case finalRecord.BetterThanPrevious:
 			// A clean pass at or above the previous accepted artifact's score
 			// is decisive. The §19.3 guard still runs below and can only
 			// confirm this record-backed verdict.
 			verdict = acceptance.Verdict{Winner: "new", Confidence: 1,
-				Reasons: []string{"deterministic verifier pass at or above the previous accepted score"}}
+				Reasons: []string{"deterministic completion verifier pass at or above the previous accepted score"}}
 			decided = true
 		}
 	}
 	if !decided && plan.JudgeMode == policy.JudgeVerifier &&
-		!crossOK && d.Cfg.Execution.RequireCrossFamilyValue() && ver.HardDecisive() && ver.HardPassed {
+		!crossOK && d.Cfg.Execution.RequireCrossFamilyValue() && ver.AcceptDecisive() && ver.AcceptPassed {
 		// No cross-family judge is available. The deterministic verifier
 		// passed, so refusing every follow-up artifact would make a
 		// single-model-family install unable to accept any code task after the
@@ -343,16 +343,18 @@ func (d *Deps) phaseCompare(ctx context.Context, j job.Job) error {
 		// A failed job whose external check passed is otherwise opaque:
 		// the report can now distinguish "the judge said no" from "the
 		// guard downgraded a supported new" without a live DB.
-		"guard_pre_winner":           preGuardWinner,
-		"guard_post_winner":          verdict.Winner,
-		"guard_threshold":            threshold,
-		"has_previous":               previousID != "",
-		"final_record_passed":        finalRecord.PassedTests,
-		"final_record_confidence":    finalRecord.Confidence,
-		"final_record_better":        finalRecord.BetterThanPrevious,
-		"final_verifier_applied":     ver.Applied,
-		"final_verifier_hard":        ver.HardDecisive(),
-		"final_verifier_hard_passed": ver.HardPassed,
+		"guard_pre_winner":             preGuardWinner,
+		"guard_post_winner":            verdict.Winner,
+		"guard_threshold":              threshold,
+		"has_previous":                 previousID != "",
+		"final_record_passed":          finalRecord.PassedTests,
+		"final_record_confidence":      finalRecord.Confidence,
+		"final_record_better":          finalRecord.BetterThanPrevious,
+		"final_verifier_applied":       ver.Applied,
+		"final_verifier_hard":          ver.HardDecisive(),
+		"final_verifier_hard_passed":   ver.HardPassed,
+		"final_verifier_accept":        ver.AcceptDecisive(),
+		"final_verifier_accept_passed": ver.AcceptPassed,
 	})
 
 	d.note(ctx, j.ID, p.ID, notebook.KindDecision, "comparing",

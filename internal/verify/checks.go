@@ -31,10 +31,10 @@ func (checksVerifier) Name() string { return "checks" }
 
 func (checksVerifier) Verify(in Input) Verdict {
 	if in.Checks == nil || in.Checks.IsZero() {
-		return Verdict{Verifier: "checks", Applied: false, Hard: true}
+		return Verdict{Verifier: "checks", Applied: false, Hard: true, Accept: true}
 	}
 	c := in.Checks
-	v := Verdict{Verifier: "checks", Applied: true, Hard: true}
+	v := Verdict{Verifier: "checks", Applied: true, Hard: true, Accept: true}
 	passed, total := 0, 0
 	check := func(ok bool, reason string) {
 		total++
@@ -138,7 +138,7 @@ func (checksVerifier) Verify(in Input) Verdict {
 	if total == 0 {
 		// The declared set held only no-op entries (e.g. a Min item with
 		// Min <= 0): nothing was checked, so carry no signal.
-		return Verdict{Verifier: "checks", Applied: false, Hard: true}
+		return Verdict{Verifier: "checks", Applied: false, Hard: true, Accept: true}
 	}
 	v.Pass = passed == total
 	v.Score = float64(passed) / float64(total)

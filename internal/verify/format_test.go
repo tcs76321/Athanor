@@ -30,6 +30,16 @@ func TestDataFormatVerifierRequiresJSON(t *testing.T) {
 	}
 }
 
+func TestDataFormatPassIsNotAcceptanceDecisive(t *testing.T) {
+	res := Default().Run(Input{Capability: project.CapabilityData, Content: `{}`})
+	if !res.HardDecisive() || !res.HardPassed {
+		t.Fatalf("format pass expected: %+v", res)
+	}
+	if res.AcceptDecisive() {
+		t.Fatalf("valid JSON alone must not accept a data deliverable: %+v", res)
+	}
+}
+
 func TestDataFormatVerifierWithSchema(t *testing.T) {
 	schema := `{"type":"object","required":["a"]}`
 	res := Default().Run(Input{

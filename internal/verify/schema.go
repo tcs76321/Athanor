@@ -26,12 +26,12 @@ func (dataVerifier) Name() string           { return "json-schema" }
 func (dataVerifier) Verify(in Input) Verdict {
 	schema := strings.TrimSpace(in.DataSchema)
 	if schema == "" {
-		return Verdict{Verifier: "json-schema", Applied: false, Hard: true}
+		return Verdict{Verifier: "json-schema", Applied: false, Hard: true, Accept: true}
 	}
 	rawErr := validateJSONSchema([]byte(schema), []byte(in.Content))
 	if rawErr == nil {
 		return Verdict{
-			Verifier: "json-schema", Applied: true, Hard: true, Pass: true, Score: 1,
+			Verifier: "json-schema", Applied: true, Hard: true, Accept: true, Pass: true, Score: 1,
 			Reasons: []string{"output validates against the declared JSON schema"},
 		}
 	}
@@ -43,13 +43,13 @@ func (dataVerifier) Verify(in Input) Verdict {
 	if extracted, ok := extractJSONValue(in.Content); ok {
 		if err := validateJSONSchema([]byte(schema), []byte(extracted)); err == nil {
 			return Verdict{
-				Verifier: "json-schema", Applied: true, Hard: true, Pass: true, Score: 1,
+				Verifier: "json-schema", Applied: true, Hard: true, Accept: true, Pass: true, Score: 1,
 				Reasons: []string{"output validates after extracting a single JSON value; wrapper prose/fence ignored"},
 			}
 		}
 	}
 	return Verdict{
-		Verifier: "json-schema", Applied: true, Hard: true, Pass: false, Score: 0,
+		Verifier: "json-schema", Applied: true, Hard: true, Accept: true, Pass: false, Score: 0,
 		Reasons: []string{"json-schema violation: " + rawErr.Error()},
 	}
 }
