@@ -10,6 +10,40 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Task contracts, greenfield workspaces, and learning capture (2026-12-03)
+
+- **Task contracts are a real approval gate.** `internal/contract` defines the
+  workspace, deliverables, environment, hosts, packages, commands, external
+  actions, budget, and acceptance checks; approvals bind to a content hash, and
+  `StartTaskJob` refuses a task whose latest contract still has pending scopes.
+  `athanor contract create|get|pending|approve|reject|events` and
+  `POST/GET /contracts` expose it. `docs/contract.md` is the operator guide.
+- **Greenfield repositories are scaffolded before the first job.** `project
+  create -new` creates a Git repository on `main`, writes a deterministic
+  Python baseline with a passing smoke test, and commits it, so a code task has
+  a real test command instead of falling back to the judge.
+- **Every terminal job leaves a learning record.** `task_experiences` captures
+  capability, language, outcome, tests, candidates, repairs, cost, model roles,
+  and operations; the engine writes it after the strategy outcome and before
+  teardown.
+- **Acceptance integrity.** Documentation and data-format passes are hygiene
+  gates: they may reject, but only a completion verifier (tests, schema,
+  declared checks) may accept. A code candidate with no test command can no
+  longer be accepted on a docstring; `{}` no longer accepts an unschema'd data
+  task.
+- **Pod lifetime and dead-pod recovery.** The Job Pod supervisor is independent
+  of the caller's phase context, and `Ensure` re-stages a stopped/failed pod.
+- **Freeze covers every start path.** Task jobs, cycle drafts, scheduled
+  templates, UI goal creation, retries, and intake all consult the kill switch.
+- **Single-file code patches land at real paths.** An explicit file tree or
+  `=== FILE: ... ===` marker commits at its repository path even when it is one
+  file; raw source keeps the managed artifact namespace.
+- **Chat containment and approval scope.** Repository search skips symlinks and
+  uses the airlock path library; `/approve` is project-scoped and cannot approve
+  another project's request or an external action from the global surface.
+- **Interactive defaults.** `one_shot_first` is on by default and the repair
+  observation loop reads up to four files instead of one.
+
 ### JS-rendered `/browse` chat command (2026-11-28)
 
 - **Chat can use the isolated Browser Pod.** `/browse <url>` runs the
