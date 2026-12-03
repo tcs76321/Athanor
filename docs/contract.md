@@ -35,6 +35,32 @@ Python scaffold (`pyproject.toml`, package, smoke test, README, `.gitignore`),
 and commits the baseline. The project therefore has a real test command before
 its first job.
 
+## Fresh-project flow
+
+Use `-guided` so project creation stops before the first job. That leaves room
+to write and approve the contract first:
+
+```bash
+./bin/athanor project create -new -guided -language python \
+  -repo "$HOME/athanor/repos/topic-radar" \
+  -goal "Build a self-hosted Topic Radar with cited daily briefs and tests."
+# prints the project id
+
+# write contract.yaml with that project_id, then:
+./bin/athanor contract create -file contract.yaml
+./bin/athanor contract pending -id <contract-id>
+./bin/athanor contract approve -id <contract-id> -scope plan
+# approve each remaining scope
+
+# only now does the first task start:
+./bin/athanor goal submit -project <project-id> \
+  -goal "Scaffold the package, the feed parser, and the cited brief with tests."
+```
+
+`goal submit` reaches `StartTaskJob`, which refuses until the project-level
+contract has no pending scopes. A task-specific contract takes precedence over
+the project-level one.
+
 ## Write a contract
 
 ```yaml
