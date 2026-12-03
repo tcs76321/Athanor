@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,6 +57,14 @@ type Deps struct {
 	// Coverage is the recurring-cycle ledger (ADR-0141). nil disables the
 	// no-repeat check injection; a cycle still runs.
 	Coverage *coverage.Repo
+	// Contracts creates the draft Task Contract for a guided repo-backed
+	// project. nil keeps the pre-contract behavior (tests and scripts).
+	Contracts ContractStore
+}
+
+// ContractStore is the subset of the Task Contract store project creation uses.
+type ContractStore interface {
+	Create(ctx context.Context, c contract.Contract) (contract.Contract, error)
 }
 
 // Input is one project create. Start false creates metadata only: the guided
@@ -160,6 +169,10 @@ type Result struct {
 	JobID        string
 	Index        *Summary
 	IndexWarning string
+	// ContractID is the draft contract created for a guided repo-backed
+	// project. ContractWarning reports a draft that could not be created.
+	ContractID      string
+	ContractWarning string
 }
 
 // normalizeRepositoryPath expands a leading ~, requires an existing absolute
@@ -194,6 +207,84 @@ func normalizeRepositoryPath(raw string) (string, error) {
 		return "", fmt.Errorf("repository path %q is not a directory", clean)
 	}
 	return clean, nil
+}
+
+// createDraftContract derives a reviewable contract from a guided project. It
+// is a draft: every scope starts pending, and StartTaskJob refuses work until
+// the operator approves them.
+func createDraftContract(ctx context.Context, store ContractStore, p project.Project, in Input) (contract.Contract, error) {
+	language := project.DetectLanguage(p.RepositoryPath, p.TestCommand())
+	if language == project.LanguageUnknown {
+		language = "text"
+	}
+	testCommand := strings.TrimSpace(p.TestCommand())
+	deliverables := make([]contract.Deliverable, 0, len(p.Capabilities))
+	seen := map[string]bool{}
+	for _, capability := range p.Capabilities {
+		var kind, dir string
+		switch capability {
+		case project.CapabilityCode:
+			kind, dir = "code", "src/"
+		case project.CapabilityData:
+			kind, dir = "data", "data/"
+		case project.CapabilityMedia:
+			kind, dir = "media", "media/"
+		default:
+			kind, dir = "document", "README.md"
+		}
+		if seen[kind+dir] {
+			continue
+		}
+		seen[kind+dir] = true
+		deliverables = append(deliverables, contract.Deliverable{Path: dir, Kind: kind})
+	}
+	if len(deliverables) == 0 {
+		deliverables = []contract.Deliverable{{Path: "README.md", Kind: "document"}}
+	}
+	hasCode := false
+	for _, d := range deliverables {
+		if d.Kind == "code" {
+			hasCode = true
+		}
+	}
+	if hasCode && testCommand == "" {
+		return contract.Contract{}, errors.New("code project has no detected test command; configure one before approving work")
+	}
+	var commands []contract.Command
+	if testCommand != "" {
+		commands = append(commands, contract.Command{Argv: strings.Fields(testCommand), Purpose: "verification"})
+	}
+	var hosts []contract.Host
+	seenHosts := map[string]bool{}
+	for _, raw := range in.Sources {
+		u, uerr := url.Parse(strings.TrimSpace(raw))
+		if uerr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			continue
+		}
+		host := strings.ToLower(u.Hostname())
+		if seenHosts[host] {
+			continue
+		}
+		seenHosts[host] = true
+		hosts = append(hosts, contract.Host{Host: host, Methods: []string{"GET"}, Purpose: "source"})
+	}
+	acceptance := append([]string(nil), in.Criteria...)
+	if len(acceptance) == 0 {
+		if testCommand != "" {
+			acceptance = []string{"the test command exits 0"}
+		} else {
+			acceptance = []string{"the deliverable meets the approved plan"}
+		}
+	}
+	return store.Create(ctx, contract.Contract{
+		ProjectID:    p.ID,
+		Goal:         p.Goal,
+		Workspace:    contract.Workspace{Mode: contract.ModeExisting, Path: p.RepositoryPath, Language: language, TestCommand: testCommand},
+		Deliverables: deliverables,
+		Network:      contract.Network{Hosts: hosts, Credentials: "none"},
+		Commands:     commands,
+		Acceptance:   acceptance,
+	})
 }
 
 // Create is the single project-create path. It is deliberately synchronous
@@ -252,6 +343,15 @@ func Create(ctx context.Context, deps Deps, in Input) (Result, error) {
 	}
 
 	res := Result{Project: p, Task: task}
+	if !start && p.RepositoryPath != "" && deps.Contracts != nil {
+		c, cerr := createDraftContract(ctx, deps.Contracts, p, in)
+		if cerr != nil {
+			res.ContractWarning = "draft task contract: " + cerr.Error()
+			slog.Warn("firstuse: creating draft task contract", "project", p.ID, "err", cerr)
+		} else {
+			res.ContractID = c.ID
+		}
+	}
 	if deps.Events != nil {
 		if _, err := deps.Events.AppendEvent(ctx, store.Event{
 			Category: "projects", ProjectID: p.ID,

@@ -15,6 +15,7 @@ import (
 	"github.com/tcs76321/athanor/internal/alarms"
 	"github.com/tcs76321/athanor/internal/artifact"
 	"github.com/tcs76321/athanor/internal/chat"
+	"github.com/tcs76321/athanor/internal/contract"
 	"github.com/tcs76321/athanor/internal/control"
 	"github.com/tcs76321/athanor/internal/corrections"
 	"github.com/tcs76321/athanor/internal/coverage"
@@ -500,18 +501,20 @@ type projectExecution struct {
 }
 
 type projectResponse struct {
-	ID             string   `json:"id"`
-	Name           string   `json:"name"`
-	Capabilities   []string `json:"capabilities,omitempty"`
-	Goal           string   `json:"goal"`
-	Priority       string   `json:"priority,omitempty"`
-	RepositoryPath string   `json:"repository_path,omitempty"`
-	Boundaries     string   `json:"boundaries,omitempty"`
-	Sources        []string `json:"sources,omitempty"`
-	OnRamp         string   `json:"onramp,omitempty"`
-	ApprovedPlanID string   `json:"approved_plan_id,omitempty"`
-	TaskID         string   `json:"task_id,omitempty"`
-	JobID          string   `json:"job_id,omitempty"`
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Capabilities    []string `json:"capabilities,omitempty"`
+	Goal            string   `json:"goal"`
+	Priority        string   `json:"priority,omitempty"`
+	RepositoryPath  string   `json:"repository_path,omitempty"`
+	Boundaries      string   `json:"boundaries,omitempty"`
+	Sources         []string `json:"sources,omitempty"`
+	OnRamp          string   `json:"onramp,omitempty"`
+	ApprovedPlanID  string   `json:"approved_plan_id,omitempty"`
+	TaskID          string   `json:"task_id,omitempty"`
+	JobID           string   `json:"job_id,omitempty"`
+	ContractID      string   `json:"contract_id,omitempty"`
+	ContractWarning string   `json:"contract_warning,omitempty"`
 	// Index is the bounded repository pass run before the first job when a
 	// repository_path was supplied. Absent when no repository was configured
 	// or the indexer does not support a bounded pass.
@@ -535,6 +538,7 @@ func (a *API) handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 	deps := firstuse.Deps{
 		Projects: a.projects, Jobs: a.jobs, Engine: a.engine,
 		Events: a.db, Freezer: a.freezer, Coverage: coverage.NewRepo(a.db),
+		Contracts: contract.NewStore(a.db),
 	}
 	if bounded, ok := a.indexer.(BoundedIndexRunner); ok {
 		deps.Indexer = firstUseIndexer{inner: bounded}
@@ -576,6 +580,7 @@ func (a *API) handleProjectCreate(w http.ResponseWriter, r *http.Request) {
 		Boundaries:     res.Project.Boundaries, Sources: res.Project.Sources,
 		OnRamp: res.Project.OnRamp, ApprovedPlanID: res.Project.ApprovedPlanID,
 		TaskID: res.Task.ID, JobID: res.JobID,
+		ContractID: res.ContractID, ContractWarning: res.ContractWarning,
 		Index: index, IndexWarning: res.IndexWarning,
 	})
 }

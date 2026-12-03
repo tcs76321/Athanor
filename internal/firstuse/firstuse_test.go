@@ -3,6 +3,7 @@ package firstuse
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -17,6 +18,19 @@ import (
 type fakeEnqueuer struct{ ids []string }
 
 func (f *fakeEnqueuer) Enqueue(id string) { f.ids = append(f.ids, id) }
+
+type fakeContracts struct {
+	calls int
+	c     contract.Contract
+}
+
+func (f *fakeContracts) Create(_ context.Context, c contract.Contract) (contract.Contract, error) {
+	f.calls++
+	c.ID = "contract-1"
+	c.Hash = "sha256:draft"
+	f.c = c
+	return c, nil
+}
 
 type fakeIndexer struct {
 	calls int
@@ -75,6 +89,34 @@ func TestCreateRunsPreindexThenStartsTheJob(t *testing.T) {
 	}
 	if task.Status != project.TaskRunning {
 		t.Errorf("task status = %q, want %q: a started job must not leave the task pending", task.Status, project.TaskRunning)
+	}
+}
+
+func TestGuidedCreateDraftsAContract(t *testing.T) {
+	deps, _ := newDeps(t, nil, frozen(false))
+	fake := &fakeContracts{}
+	deps.Contracts = fake
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "pyproject.toml"), []byte("[tool.pytest.ini_options]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Create(context.Background(), deps, Input{
+		Goal: "Build a small parser with tests.", RepositoryPath: repo, Start: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fake.calls != 1 || res.ContractID != "contract-1" {
+		t.Fatalf("contract = calls=%d id=%q", fake.calls, res.ContractID)
+	}
+	if fake.c.ProjectID != res.Project.ID || fake.c.Workspace.Path != repo {
+		t.Fatalf("draft = %+v", fake.c)
+	}
+	if fake.c.Workspace.TestCommand != "pytest -q" {
+		t.Fatalf("test command = %q", fake.c.Workspace.TestCommand)
+	}
+	if len(fake.c.RequiredScopes()) < 2 {
+		t.Fatalf("draft has no approval scopes: %+v", fake.c.RequiredScopes())
 	}
 }
 
