@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,6 +140,14 @@ type fakeApprovals struct {
 }
 
 func (f *fakeApprovals) Pending(ctx context.Context) ([]hitl.Request, error) { return f.pending, nil }
+func (f *fakeApprovals) Get(ctx context.Context, id string) (hitl.Request, error) {
+	for _, r := range f.pending {
+		if r.ID == id {
+			return r, nil
+		}
+	}
+	return hitl.Request{}, errors.New("request not found")
+}
 func (f *fakeApprovals) Decide(ctx context.Context, id, action, note string, deferFor time.Duration) (hitl.Request, error) {
 	f.decided = id
 	return hitl.Request{ID: id}, nil
@@ -455,19 +464,35 @@ func TestPlanReviewRecipeAndApproveSurfaces(t *testing.T) {
 		t.Fatalf("recipe source missing: %+v", res.Sources)
 	}
 
-	f.approvals.pending = []hitl.Request{{ID: "h1", Type: "git_push", Severity: "high"}}
-	res, err = f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/approve"})
+	f.approvals.pending = []hitl.Request{{ID: "h1", ProjectID: f.project.ID, Type: "git_push", Severity: "high", Status: hitl.StatusPending}}
+	res, err = f.svc.Ask(context.Background(), AskInput{Scope: ScopeProject, ProjectID: f.project.ID, Message: "/approve"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !res.EngineOnly || !strings.Contains(res.Assistant.Content, "h1") {
 		t.Fatalf("approval list = %q", res.Assistant.Content)
 	}
-	if _, err := f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/approve h1 looks good"}); err != nil {
+	if _, err := f.svc.Ask(context.Background(), AskInput{Scope: ScopeProject, ProjectID: f.project.ID, Message: "/approve h1 looks good"}); err != nil {
 		t.Fatal(err)
 	}
 	if f.approvals.decided != "h1" {
 		t.Fatalf("decided = %q", f.approvals.decided)
+	}
+
+	// The global surface is read-only: it must not list or approve.
+	res, err = f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/approve"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(res.Assistant.Content, "h1") || !strings.Contains(res.Assistant.Content, "project-scoped") {
+		t.Fatalf("global approval list = %q", res.Assistant.Content)
+	}
+	f.approvals.decided = ""
+	if _, err := f.svc.Ask(context.Background(), AskInput{Scope: ScopeGlobal, Message: "/approve h1"}); err != nil {
+		t.Fatal(err)
+	}
+	if f.approvals.decided != "" {
+		t.Fatalf("global chat approved %q", f.approvals.decided)
 	}
 }
 

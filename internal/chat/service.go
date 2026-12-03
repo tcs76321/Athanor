@@ -93,6 +93,7 @@ type RecipeReader interface {
 // explicit command, approve one; rejection stays in the Inbox UI.
 type Approvals interface {
 	Pending(ctx context.Context) ([]hitl.Request, error)
+	Get(ctx context.Context, id string) (hitl.Request, error)
 	Decide(ctx context.Context, id, action, note string, deferFor time.Duration) (hitl.Request, error)
 }
 
@@ -288,6 +289,13 @@ func (s *Service) Ask(ctx context.Context, in AskInput) (AskResult, error) {
 			strings.TrimSpace(route.Arg), jobID, jobID))
 	}
 	if route.Intent == IntentApprove {
+		// Approvals are a project-scoped write. The global read-only surface
+		// must not be able to approve a git push or a network grant, and a
+		// project conversation must not decide another project's request.
+		if in.Scope != ScopeProject || p.ID == "" {
+			return s.finishEngineOnly(ctx, result,
+				"Approvals are project-scoped. Open the project's Chat tab to review and decide its requests.")
+		}
 		if s.deps.Approvals == nil {
 			return s.finishEngineOnly(ctx, result, "The approval queue is not available on this daemon.")
 		}
@@ -297,13 +305,24 @@ func (s *Service) Ask(ctx context.Context, in AskInput) (AskResult, error) {
 			if err != nil {
 				return s.finishEngineOnly(ctx, result, "I could not read the approval queue: "+err.Error())
 			}
-			if len(pending) == 0 {
-				return s.finishEngineOnly(ctx, result, "No approvals are pending.")
-			}
 			var b strings.Builder
-			b.WriteString("Pending approvals:\n\n")
+			n := 0
 			for _, req := range pending {
-				fmt.Fprintf(&b, "- `%s` — %s (%s)\n", req.ID, req.Type, req.Severity)
+				if req.ProjectID != p.ID {
+					continue
+				}
+				if n == 0 {
+					b.WriteString("Pending approvals for this project:\n\n")
+				}
+				n++
+				detail := ""
+				if strings.TrimSpace(req.PayloadJSON) != "" && req.PayloadJSON != "{}" {
+					detail = " — " + truncateText(req.PayloadJSON, 240)
+				}
+				fmt.Fprintf(&b, "- `%s` — %s (%s)%s\n", req.ID, req.Type, req.Severity, detail)
+			}
+			if n == 0 {
+				return s.finishEngineOnly(ctx, result, "No approvals are pending for this project.")
 			}
 			b.WriteString("\nUse `/approve <id> [note]` for an explicit approval. Rejection stays in the Inbox.")
 			return s.finishEngineOnly(ctx, result, b.String())
@@ -311,11 +330,21 @@ func (s *Service) Ask(ctx context.Context, in AskInput) (AskResult, error) {
 		fields := strings.Fields(arg)
 		id := fields[0]
 		note := strings.Join(fields[1:], " ")
-		req, err := s.deps.Approvals.Decide(ctx, id, "approve", note, 0)
+		req, err := s.deps.Approvals.Get(ctx, id)
+		if err != nil {
+			return s.finishEngineOnly(ctx, result, "I could not load that request: "+err.Error())
+		}
+		if req.ProjectID != p.ID {
+			return s.finishEngineOnly(ctx, result, "That request belongs to another project; open that project's chat to decide it.")
+		}
+		if req.Status != hitl.StatusPending {
+			return s.finishEngineOnly(ctx, result, fmt.Sprintf("That request is already %s.", req.Status))
+		}
+		req, err = s.deps.Approvals.Decide(ctx, id, "approve", note, 0)
 		if err != nil {
 			return s.finishEngineOnly(ctx, result, "I could not approve that request: "+err.Error())
 		}
-		return s.finishEngineOnly(ctx, result, fmt.Sprintf("Approved `%s` (%s, %s).", req.ID, req.Type, req.Severity))
+		return s.finishEngineOnly(ctx, result, fmt.Sprintf("Approved `%s` (%s, %s) for this project.", req.ID, req.Type, req.Severity))
 	}
 
 	sources, engineReply, err := s.buildSources(ctx, in.Scope, p, route)
