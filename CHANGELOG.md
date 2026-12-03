@@ -53,8 +53,9 @@ New entries are appended at the top. Do not rewrite history.
   `athanor env detect|setup` detects Python dependency manifests, installs into
   a host-visible `/env` directory through a `--network=none` setup pod and a
   loopback `socat` bridge to the policy-enforcing package proxy, and mounts the
-  result read-only into later Job Pods with `PYTHONPATH=/env`. A failed setup
-  removes the partial environment. `docs/environment.md` covers the flow.
+  result read-only into later Job Pods with `PYTHONPATH=/env`. Setup requires a
+  fully approved Task Contract for the project; a failed setup removes the
+  partial environment. `docs/environment.md` covers the flow.
 - **Interactive defaults.** `one_shot_first` is on by default and the repair
   observation loop reads up to four files instead of one.
 

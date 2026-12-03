@@ -146,10 +146,10 @@ engine and the human approval surface read.
 
 ## Current limits
 
-- The engine enforces the **contract gate** at job start. Per-operation
-  enforcement of package installs, network calls, and commands is the next
-  step; today the network and package declarations are the approved plan and
-  the existing gateway/envelope checks still apply.
+- The engine enforces the **contract gate** at job start and at
+  `env setup`. Per-operation enforcement of individual network calls and
+  command executions is the next step; today the contract is the approved
+  plan and the existing gateway/envelope checks still apply.
 - The UI shows the contract through the API; a dedicated contract page is
   next.
 - A contract can be created for a project or a specific task. A project-level

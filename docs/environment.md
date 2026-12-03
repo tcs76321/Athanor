@@ -51,9 +51,10 @@ read-only at `/env`. Test and code commands run with:
 PYTHONPATH=/env:${PYTHONPATH}
 ```
 
-No project starts a setup automatically; `env setup` is an explicit operator
-action. The contract’s package list is the intended approval boundary; wiring
-the setup action to require a matching contract is the next step.
+Dependency installation is gated by the project’s Task Contract. `env setup`
+refuses when there is no contract, when any required scope is still pending,
+or when the contract workspace does not match the project repository. This is
+the same approval gate a job start uses.
 
 ## Current limits
 
