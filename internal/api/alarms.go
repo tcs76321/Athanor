@@ -15,7 +15,7 @@ func (a *API) handleAlarmList(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := a.alarms.Active(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	if list == nil {

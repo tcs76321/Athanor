@@ -638,7 +638,7 @@ func (a *API) handleProjectExecution(w http.ResponseWriter, r *http.Request) {
 	}
 	ex := executionFromRequest(&req)
 	if err := a.projects.SetExecution(r.Context(), p.ID, ex); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": p.ID})
@@ -658,7 +658,7 @@ func (a *API) handleProjectPriority(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.projects.SetPriority(r.Context(), r.PathValue("id"), req.Priority); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"priority": req.Priority})
@@ -713,7 +713,7 @@ func (a *API) handleProjectIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	sum, err := a.indexer.IndexProject(r.Context(), id, path)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, sum)
@@ -767,7 +767,7 @@ func (a *API) handleReviewList(w http.ResponseWriter, r *http.Request) {
 	}
 	reviews, err := a.reviews.ListByArtifact(r.Context(), r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"reviews": reviews})
@@ -781,7 +781,7 @@ func (a *API) handleReviewRecent(w http.ResponseWriter, r *http.Request) {
 	limit := queryLimit(r, 50)
 	reviews, err := a.reviews.ListRecent(r.Context(), limit)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"reviews": reviews})
@@ -794,7 +794,7 @@ func (a *API) handleReviewQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	ids, err := a.reviews.Queue(r.Context(), queryLimit(r, 20))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	type blindItem struct {

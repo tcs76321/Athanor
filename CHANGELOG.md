@@ -10,6 +10,12 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Internal error hygiene (2026-12-04)
+
+- **5xx responses no longer echo storage detail.** API handlers log the
+  underlying error and return a generic `the Core could not complete this
+  request`; the driver text stays in the log.
+
 ### Typed contract errors (2026-12-04)
 
 - **Contract failures map to typed statuses.** A missing contract is 404, a

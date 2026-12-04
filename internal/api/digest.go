@@ -21,7 +21,7 @@ func (a *API) handleDigest(w http.ResponseWriter, r *http.Request) {
 	since := until.Add(-time.Duration(hours) * time.Hour)
 	d, err := digest.Build(r.Context(), a.db, since, until)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)

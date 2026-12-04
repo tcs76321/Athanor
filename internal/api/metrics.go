@@ -25,7 +25,7 @@ func (a *API) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	since := until.Add(-time.Duration(hours) * time.Hour)
 	report, err := telemetry.Build(r.Context(), a.db, since, until)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, report)

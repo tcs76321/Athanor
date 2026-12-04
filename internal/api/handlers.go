@@ -66,7 +66,7 @@ func (a *API) handleGoalSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	jobID, err := firstuse.StartTaskJob(r.Context(), a.db, a.projects, a.jobs, a.engine, a.freezer, task.ID, task.ProjectID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, goalResponse{TaskID: task.ID, JobID: jobID})
@@ -83,7 +83,7 @@ func (a *API) submitDecomposedGoal(w http.ResponseWriter, r *http.Request, req g
 	}
 	jobs, err := a.scheduler.Start(r.Context(), res.GoalID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	resp := goalResponse{GoalID: res.GoalID, Persona: res.Persona, JobIDs: jobs}
@@ -165,7 +165,7 @@ func (a *API) handleProjectTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	tasks, err := a.projects.TasksByProject(r.Context(), id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tasks": toDecompositionTasks(tasks)})
@@ -186,7 +186,7 @@ func decomposeStatus(err error) int {
 func (a *API) handleArtifacts(w http.ResponseWriter, r *http.Request) {
 	list, err := a.artifacts.ListByProject(r.Context(), r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	out := make([]map[string]any, 0, len(list))
@@ -234,7 +234,7 @@ func (a *API) handleExport(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, err.Error())
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -305,7 +305,7 @@ func (a *API) handleJobEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	events, err := a.db.QueryEvents(r.Context(), f)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	out := make([]map[string]any, 0, len(events))
@@ -359,7 +359,7 @@ func (a *API) handleHITLList(w http.ResponseWriter, r *http.Request) {
 	}
 	reqs, err := a.hitl.Pending(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	out := make([]hitlResponse, 0, len(reqs))
@@ -520,7 +520,7 @@ func (a *API) handleCorrectionList(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := a.corrections.ListByProject(r.Context(), r.PathValue("id"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	out := make([]correctionResponse, 0, len(list))
@@ -654,7 +654,7 @@ func (a *API) handleInsightCreate(w http.ResponseWriter, r *http.Request) {
 		Status:    strategy.InsightActive,
 	})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, toInsightResponse(ins))
@@ -668,7 +668,7 @@ func (a *API) handleInsightList(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := a.strategy.ListInsights(r.Context(), r.URL.Query().Get("status"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	out := make([]insightResponse, 0, len(list))

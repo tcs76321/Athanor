@@ -19,7 +19,7 @@ func (a *API) handleExperiments(w http.ResponseWriter, r *http.Request) {
 	}
 	runs, err := experiment.NewRepo(a.db).List(r.Context(), limit)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

@@ -31,7 +31,7 @@ func (a *API) handleLessons(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := a.learning.List(r.Context(), strings.TrimSpace(r.URL.Query().Get("project")), limit)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"lessons": list})

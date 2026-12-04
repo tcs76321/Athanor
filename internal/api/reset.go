@@ -28,7 +28,7 @@ func (a *API) handleTaskReset(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, project.ErrNotFound):
 			writeError(w, http.StatusNotFound, err.Error())
 		default:
-			writeError(w, http.StatusInternalServerError, err.Error())
+			writeInternalError(w, err)
 		}
 		return
 	}
