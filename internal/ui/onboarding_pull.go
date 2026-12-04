@@ -11,6 +11,15 @@ import (
 	"time"
 )
 
+const (
+	// modelPullTimeout bounds one explicit model download. A pull can take
+	// many minutes on a slow link, but it must not be unbounded.
+	modelPullTimeout = 30 * time.Minute
+	// modelPullClientTimeout sits just above the context so the context is
+	// the primary bound and its error is the one reported to the operator.
+	modelPullClientTimeout = modelPullTimeout + time.Minute
+)
+
 // pullProgress is one model pull's live state.
 type pullProgress struct {
 	Status    string
@@ -45,7 +54,7 @@ func (u *UI) startPull(model string) {
 	}
 	pruneRuns(u.pulls, maxRunHistory)
 	u.pulls[model] = &pullProgress{Status: "starting", StartedAt: time.Now()}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), modelPullTimeout)
 	u.pullCancels[model] = cancel
 	u.onboardMu.Unlock()
 	go u.runPull(ctx, model)
@@ -87,7 +96,7 @@ func (u *UI) runPull(ctx context.Context, model string) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{Timeout: 0}).Do(req)
+	resp, err := (&http.Client{Timeout: modelPullClientTimeout}).Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			fail("cancelled by operator")
