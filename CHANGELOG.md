@@ -10,6 +10,14 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Strict contract authoring (2026-12-04)
+
+- **Contract YAML and JSON reject unknown keys.** `athanor contract create`
+  uses a strict decoder and `POST /contracts` uses `DisallowUnknownFields`, so
+  a typo cannot silently drop a package, host, or command from the contract
+  hash and its approval scopes. The documented example now nests packages under
+  `environment.packages`.
+
 ### Task contracts, greenfield workspaces, and learning capture (2026-12-03)
 
 - **Task contracts are a real approval gate.** `internal/contract` defines the

@@ -28,7 +28,7 @@ func (a *API) handleContractCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var c contract.Contract
-	if !decodeBody(w, r, &c) {
+	if !decodeBodyStrict(w, r, &c) {
 		return
 	}
 	created, err := a.contracts.Create(r.Context(), c)

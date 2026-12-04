@@ -83,3 +83,19 @@ func TestContractRoutes(t *testing.T) {
 		t.Fatalf("get: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestContractCreateRejectsUnknownJSONFields(t *testing.T) {
+	a := &API{contracts: &fakeContracts{}}
+	mux := http.NewServeMux()
+	a.Register(mux)
+
+	body := `{"goal":"test","packages":[]}`
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/contracts", strings.NewReader(body)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("unknown field status = %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "packages") {
+		t.Fatalf("error body = %s, want it to name the unknown packages field", rec.Body.String())
+	}
+}

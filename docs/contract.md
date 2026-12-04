@@ -92,7 +92,12 @@ network:
       methods: [GET]
       purpose: docs
   credentials: none
-packages: []
+environment:
+  toolchains: [python]
+  packages:
+    - name: feedparser
+      version: 6.0.11
+      registry: pypi
 commands:
   - argv: [pytest, -q]
   - argv: [ruff, check, .]
@@ -112,6 +117,10 @@ are the prompt-language set; package registries are `pypi|npm|go|crates|maven|
 rubygems|packagist|apt|dnf|apk`; network methods are `GET`; external actions
 are `git_push|pr|deploy|publish`; credentials must be `none` until a credential
 broker lands.
+
+Unknown keys are rejected. Packages live under `environment.packages`; a typo
+or a top-level `packages` field fails the parse instead of being silently
+dropped from the contract hash and its approval scopes.
 
 ## Record and approve it
 
@@ -153,8 +162,8 @@ engine and the human approval surface read.
   `env setup`. Per-operation enforcement of individual network calls and
   command executions is the next step; today the contract is the approved
   plan and the existing gateway/envelope checks still apply.
-- The UI shows the contract through the API; a dedicated contract page is
-  next.
+- The UI page at `/ui/contracts` lists contracts and lets the operator approve
+  or reject each pending scope; the CLI remains the scripting surface.
 - A contract can be created for a project or a specific task. A project-level
   contract is the fallback for tasks without their own.
 - Learning records are captured per terminal job (`task_experiences`). Lesson

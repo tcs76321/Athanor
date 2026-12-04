@@ -457,6 +457,20 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
+// decodeBodyStrict is decodeBody for manifests whose unknown keys would change
+// a security decision. A contract's hash and approval scopes are derived from
+// its decoded fields, so an unrecognized key must fail loudly rather than be
+// silently discarded.
+func decodeBodyStrict(w http.ResponseWriter, r *http.Request, dst any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		return false
+	}
+	return true
+}
+
 type projectRequest struct {
 	Name     string `json:"name"`
 	Goal     string `json:"goal"`

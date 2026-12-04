@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -86,9 +87,9 @@ func runContractCreate(args []string) error {
 	if err != nil {
 		return fmt.Errorf("reading contract: %w", err)
 	}
-	var c contract.Contract
-	if err := yaml.Unmarshal(raw, &c); err != nil {
-		return fmt.Errorf("parsing contract: %w", err)
+	c, err := decodeContractYAML(raw)
+	if err != nil {
+		return err
 	}
 	var created contract.Contract
 	if err := apiCall(http.MethodPost, *addr+"/contracts", c, &created); err != nil {
@@ -101,6 +102,20 @@ func runContractCreate(args []string) error {
 	}
 	printContract(created)
 	return nil
+}
+
+// decodeContractYAML decodes a hand-written contract. Unknown keys are
+// rejected outright: a typo such as a top-level "packages" field must not be
+// silently dropped, because the contract hash and its approval scopes are
+// derived from the decoded structure.
+func decodeContractYAML(raw []byte) (contract.Contract, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	var c contract.Contract
+	if err := dec.Decode(&c); err != nil {
+		return contract.Contract{}, fmt.Errorf("parsing contract: %w", err)
+	}
+	return c, nil
 }
 
 type contractView struct {
