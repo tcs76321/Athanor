@@ -15,11 +15,17 @@ import (
 )
 
 type fakeContracts struct {
-	c      contract.Contract
-	getErr error
+	c           contract.Contract
+	getErr      error
+	listErr     error
+	createErr   error
+	decisionErr error
 }
 
 func (f *fakeContracts) Create(_ context.Context, c contract.Contract) (contract.Contract, error) {
+	if f.createErr != nil {
+		return contract.Contract{}, f.createErr
+	}
 	c.ID = "c1"
 	c.Hash = "sha256:abc"
 	f.c = c
@@ -32,13 +38,22 @@ func (f *fakeContracts) Get(_ context.Context, id string) (contract.Contract, er
 	return f.c, nil
 }
 func (f *fakeContracts) List(_ context.Context, _ string, _ int) ([]contract.Contract, error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
 	return []contract.Contract{f.c}, nil
 }
 func (f *fakeContracts) Approve(_ context.Context, _, scope, _ string) (contract.Contract, error) {
+	if f.decisionErr != nil {
+		return contract.Contract{}, f.decisionErr
+	}
 	_ = f.c.Approve(scope, "", time.Now().UTC())
 	return f.c, nil
 }
 func (f *fakeContracts) Reject(_ context.Context, _, scope, note string) (contract.Contract, error) {
+	if f.decisionErr != nil {
+		return contract.Contract{}, f.decisionErr
+	}
 	_ = f.c.Reject(scope, note, time.Now().UTC())
 	return f.c, nil
 }
@@ -82,6 +97,12 @@ func TestContractRoutes(t *testing.T) {
 		strings.NewReader(`{"scope":"plan","note":"ok"}`)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("approve: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/contracts/c1/reject",
+		strings.NewReader(`{"scope":"plan","note":"no"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reject: %d %s", rec.Code, rec.Body.String())
 	}
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/contracts/c1", nil))
@@ -189,4 +210,44 @@ func TestWriteInternalErrorDoesNotLeak(t *testing.T) {
 	if body := rec.Body.String(); strings.Contains(body, "sql") {
 		t.Fatalf("body = %s, must not leak driver detail", body)
 	}
+}
+
+func TestContractHandlerErrors(t *testing.T) {
+	t.Run("create validation", func(t *testing.T) {
+		a := &API{contracts: &fakeContracts{createErr: &contract.ValidationError{Problems: []string{"goal is required"}}}}
+		mux := http.NewServeMux()
+		a.Register(mux)
+		body, _ := json.Marshal(contractFixture())
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/contracts", strings.NewReader(string(body))))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "goal is required") {
+			t.Fatalf("create validation: %d %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("list internal", func(t *testing.T) {
+		a := &API{contracts: &fakeContracts{listErr: errors.New("sql: database is locked")}}
+		mux := http.NewServeMux()
+		a.Register(mux)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/contracts", nil))
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("list internal status = %d, want 500", rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), "sql") {
+			t.Fatalf("list body = %s, must not leak driver detail", rec.Body.String())
+		}
+	})
+
+	t.Run("decision unknown scope", func(t *testing.T) {
+		a := &API{contracts: &fakeContracts{decisionErr: fmt.Errorf("%w: nope", contract.ErrScopeNotPartOfContract)}}
+		mux := http.NewServeMux()
+		a.Register(mux)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/contracts/c1/approve",
+			strings.NewReader(`{"scope":"plan","note":"ok"}`)))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("decision status = %d, want 400: %s", rec.Code, rec.Body.String())
+		}
+	})
 }
