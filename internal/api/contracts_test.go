@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,7 +15,8 @@ import (
 )
 
 type fakeContracts struct {
-	c contract.Contract
+	c      contract.Contract
+	getErr error
 }
 
 func (f *fakeContracts) Create(_ context.Context, c contract.Contract) (contract.Contract, error) {
@@ -23,6 +26,9 @@ func (f *fakeContracts) Create(_ context.Context, c contract.Contract) (contract
 	return c, nil
 }
 func (f *fakeContracts) Get(_ context.Context, id string) (contract.Contract, error) {
+	if f.getErr != nil {
+		return contract.Contract{}, f.getErr
+	}
 	return f.c, nil
 }
 func (f *fakeContracts) List(_ context.Context, _ string, _ int) ([]contract.Contract, error) {
@@ -107,5 +113,80 @@ func TestContractCreateRejectsUnknownJSONFields(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "packages") {
 		t.Fatalf("error body = %s, want it to name the unknown packages field", rec.Body.String())
+	}
+}
+
+func TestWriteContractError(t *testing.T) {
+	cases := []struct {
+		name     string
+		err      error
+		want     int
+		contains string
+		excludes string
+	}{
+		{
+			name:     "not found",
+			err:      fmt.Errorf("load: %w", contract.ErrNotFound),
+			want:     http.StatusNotFound,
+			contains: "contract not found",
+		},
+		{
+			name:     "validation",
+			err:      &contract.ValidationError{Problems: []string{"goal is required"}},
+			want:     http.StatusBadRequest,
+			contains: "goal is required",
+		},
+		{
+			name:     "unknown scope",
+			err:      fmt.Errorf("approve: %w", contract.ErrScopeNotPartOfContract),
+			want:     http.StatusBadRequest,
+			contains: "scope",
+		},
+		{
+			name:     "internal",
+			err:      errors.New("sql: database is locked"),
+			want:     http.StatusInternalServerError,
+			contains: "could not complete",
+			excludes: "sql",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			writeContractError(rec, tc.err)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, tc.want, rec.Body.String())
+			}
+			body := rec.Body.String()
+			if tc.contains != "" && !strings.Contains(body, tc.contains) {
+				t.Fatalf("body = %s, want %q", body, tc.contains)
+			}
+			if tc.excludes != "" && strings.Contains(body, tc.excludes) {
+				t.Fatalf("body = %s, must not contain %q", body, tc.excludes)
+			}
+		})
+	}
+}
+
+func TestContractGetNotFound(t *testing.T) {
+	a := &API{contracts: &fakeContracts{getErr: fmt.Errorf("%w: c1", contract.ErrNotFound)}}
+	mux := http.NewServeMux()
+	a.Register(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/contracts/c1", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestWriteInternalErrorDoesNotLeak(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeInternalError(rec, errors.New("sql: no such table: secrets"))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if body := rec.Body.String(); strings.Contains(body, "sql") {
+		t.Fatalf("body = %s, must not leak driver detail", body)
 	}
 }

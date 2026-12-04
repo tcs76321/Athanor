@@ -10,6 +10,12 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Typed contract errors (2026-12-04)
+
+- **Contract failures map to typed statuses.** A missing contract is 404, a
+  validation problem or an unknown approval scope is 400, and an internal
+  failure is a logged generic 500 instead of a substring match over error text.
+
 ### Strict contract authoring (2026-12-04)
 
 - **Contract YAML and JSON reject unknown keys.** `athanor contract create`

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -444,6 +445,13 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // writeError reports an error as JSON.
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// writeInternalError logs the underlying failure and returns a generic 500.
+// Storage and driver detail must not cross the API boundary.
+func writeInternalError(w http.ResponseWriter, err error) {
+	slog.Error("api: internal error", "err", err)
+	writeError(w, http.StatusInternalServerError, "the Core could not complete this request")
 }
 
 // decodeBody decodes a JSON request body into dst with a size guard.

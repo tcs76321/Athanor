@@ -157,6 +157,11 @@ var validActions = map[string]bool{
 	"git_push": true, "pr": true, "deploy": true, "publish": true,
 }
 
+// ErrScopeNotPartOfContract reports an approval decision for a scope the
+// contract does not declare. It is a typed sentinel so the API can answer 400
+// without matching error text.
+var ErrScopeNotPartOfContract = errors.New("contract: scope is not part of this contract")
+
 // ValidationError aggregates every problem in a contract.
 type ValidationError struct{ Problems []string }
 
@@ -408,7 +413,7 @@ func (c *Contract) Approve(scope, note string, at time.Time) error {
 		return errors.New("contract: nil contract")
 	}
 	if !contains(c.RequiredScopes(), scope) {
-		return fmt.Errorf("contract: scope %q is not part of this contract", scope)
+		return fmt.Errorf("%w: %q", ErrScopeNotPartOfContract, scope)
 	}
 	if at.IsZero() {
 		at = time.Now().UTC()
@@ -430,7 +435,7 @@ func (c *Contract) Reject(scope, note string, at time.Time) error {
 		return errors.New("contract: nil contract")
 	}
 	if !contains(c.RequiredScopes(), scope) {
-		return fmt.Errorf("contract: scope %q is not part of this contract", scope)
+		return fmt.Errorf("%w: %q", ErrScopeNotPartOfContract, scope)
 	}
 	if at.IsZero() {
 		at = time.Now().UTC()

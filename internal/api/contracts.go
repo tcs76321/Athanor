@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -33,7 +35,7 @@ func (a *API) handleContractCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	created, err := a.contracts.Create(r.Context(), c)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeContractError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, created)
@@ -52,7 +54,7 @@ func (a *API) handleContracts(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := a.contracts.List(r.Context(), strings.TrimSpace(r.URL.Query().Get("project")), limit)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"contracts": list})
@@ -66,7 +68,7 @@ func (a *API) handleContractGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	c, err := a.contracts.Get(r.Context(), id)
 	if err != nil {
-		writeError(w, contractStatus(err), err.Error())
+		writeContractError(w, err)
 		return
 	}
 	events, _ := a.contracts.Events(r.Context(), id)
@@ -104,7 +106,7 @@ func (a *API) handleContractDecision(w http.ResponseWriter, r *http.Request, app
 		c, err = a.contracts.Reject(r.Context(), id, req.Scope, req.Note)
 	}
 	if err != nil {
-		writeError(w, contractStatus(err), err.Error())
+		writeContractError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -121,20 +123,20 @@ func (a *API) handleContractReject(w http.ResponseWriter, r *http.Request) {
 	a.handleContractDecision(w, r, false)
 }
 
-func contractStatus(err error) int {
-	if err == nil {
-		return http.StatusOK
-	}
+// writeContractError maps contract-domain failures to safe responses. A
+// validation problem is a 400 with its list of problems; a missing contract is
+// a 404; anything else is an internal failure whose detail stays in the log.
+func writeContractError(w http.ResponseWriter, err error) {
+	var ve *contract.ValidationError
 	switch {
-	case strings.Contains(err.Error(), "not found"):
-		return http.StatusNotFound
-	case strings.Contains(err.Error(), "not part of this contract"),
-		strings.Contains(err.Error(), "must be"),
-		strings.Contains(err.Error(), "is required"),
-		strings.Contains(err.Error(), "unsafe"),
-		strings.Contains(err.Error(), "duplicate"):
-		return http.StatusBadRequest
+	case errors.Is(err, contract.ErrNotFound):
+		writeError(w, http.StatusNotFound, "contract not found")
+	case errors.As(err, &ve):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, contract.ErrScopeNotPartOfContract):
+		writeError(w, http.StatusBadRequest, err.Error())
 	default:
-		return http.StatusInternalServerError
+		slog.Error("api: contract request failed", "err", err)
+		writeError(w, http.StatusInternalServerError, "the Core could not complete this request")
 	}
 }

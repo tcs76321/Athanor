@@ -2,6 +2,7 @@ package contract
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -114,8 +115,8 @@ func TestApprovalsBindToHash(t *testing.T) {
 	if !c.ApprovalRequired() || len(c.PendingScopes()) != len(c.RequiredScopes()) {
 		t.Fatalf("changed contract should require all approvals again: %v", c.PendingScopes())
 	}
-	if err := c.Approve("not-a-scope", "", time.Now()); err == nil {
-		t.Fatal("unknown scope approved")
+	if err := c.Approve("not-a-scope", "", time.Now()); !errors.Is(err, ErrScopeNotPartOfContract) {
+		t.Fatalf("unknown scope error = %v, want ErrScopeNotPartOfContract", err)
 	}
 }
 
