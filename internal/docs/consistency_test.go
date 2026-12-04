@@ -455,8 +455,8 @@ func TestClaimsProofReferencesResolve(t *testing.T) {
 			// Check the path portion, not the symbol; keep real file extensions.
 			if i := strings.LastIndex(token, "."); i > strings.LastIndex(token, "/") {
 				switch filepath.Ext(token) {
-				case ".md", ".go", ".yaml", ".yml", ".sh", ".json", ".txt":
-					// keep the full path
+				case ".md", ".go", ".yaml", ".yml", ".sh", ".json", ".txt", ".sql":
+					// keep the full path; .sql is a real migration extension
 				default:
 					token = token[:i]
 				}
