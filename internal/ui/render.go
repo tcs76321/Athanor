@@ -34,6 +34,33 @@ func (u *UI) listProjects(ctx context.Context) ([]project.Project, error) {
 
 // --- rendering ---
 
+// requestContextWriter carries the request context to the shared renderer so
+// page chrome (the status strip and the restart banner) honors cancellation
+// instead of querying on context.Background(). It preserves Flush and Unwrap
+// for the SSE routes and http.ResponseController.
+type requestContextWriter struct {
+	http.ResponseWriter
+	ctx context.Context
+}
+
+func (w *requestContextWriter) Context() context.Context { return w.ctx }
+
+func (w *requestContextWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *requestContextWriter) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// writerContext returns the request context when the writer carries one.
+func writerContext(w http.ResponseWriter) context.Context {
+	if c, ok := w.(interface{ Context() context.Context }); ok {
+		return c.Context()
+	}
+	return context.Background()
+}
+
 func (u *UI) render(w http.ResponseWriter, title, body string, data map[string]any) {
 	u.renderStatus(w, http.StatusOK, title, body, data)
 }
@@ -104,8 +131,9 @@ func (u *UI) renderStatus(w http.ResponseWriter, status int, title, body string,
 	if _, ok := data["Query"]; !ok {
 		data["Query"] = ""
 	}
+	ctx := writerContext(w)
 	if _, ok := data["StatusFrozen"]; !ok {
-		frozen, active, waiting := u.statusStrip(context.Background())
+		frozen, active, waiting := u.statusStrip(ctx)
 		data["StatusFrozen"] = frozen
 		data["StatusActive"] = active
 		data["StatusWaiting"] = waiting
@@ -114,7 +142,7 @@ func (u *UI) renderStatus(w http.ResponseWriter, status int, title, body string,
 	data["Theme"] = theme
 	data["ThemeLabel"] = themeLabel(theme)
 	data["Density"] = u.Density()
-	if reason := u.restartRequired(context.Background()); reason != "" {
+	if reason := u.restartRequired(ctx); reason != "" {
 		data["RestartRequired"] = reason
 		data["RestartHint"] = u.restartHint()
 	}

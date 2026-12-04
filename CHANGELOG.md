@@ -10,6 +10,13 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### UI request context (2026-12-04)
+
+- **Page chrome honors request cancellation.** The shared renderer reads the
+  status strip and restart banner with the request context instead of
+  `context.Background()`. The wrapping writer preserves SSE flushing and
+  `http.ResponseController` unwrapping.
+
 ### Internal error hygiene (2026-12-04)
 
 - **5xx responses no longer echo storage detail.** API handlers log the

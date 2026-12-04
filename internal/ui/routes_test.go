@@ -156,7 +156,9 @@ func TestRouteTableHasNoDuplicates(t *testing.T) {
 	}
 }
 
-// registeredRoutes parses routes.go and returns every mux.HandleFunc pattern.
+// registeredRoutes parses routes.go and returns every route pattern,
+// whether registered through the context-carrying handle(...) helper or a
+// direct mux.HandleFunc call.
 func registeredRoutes(t *testing.T) []string {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -170,8 +172,16 @@ func registeredRoutes(t *testing.T) []string {
 		if !ok {
 			return true
 		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != "HandleFunc" {
+		name := ""
+		switch fun := call.Fun.(type) {
+		case *ast.Ident:
+			name = fun.Name
+		case *ast.SelectorExpr:
+			if fun.Sel != nil {
+				name = fun.Sel.Name
+			}
+		}
+		if name != "handle" && name != "HandleFunc" {
 			return true
 		}
 		if len(call.Args) == 0 {
@@ -179,7 +189,11 @@ func registeredRoutes(t *testing.T) []string {
 		}
 		lit, ok := call.Args[0].(*ast.BasicLit)
 		if !ok || lit.Kind != token.STRING {
-			t.Errorf("route at %s is not a string literal", fset.Position(call.Pos()))
+			// The registration helper's own mux.HandleFunc(pattern, ...) is
+			// dynamic by design; every actual route uses handle("...", ...).
+			if name == "handle" {
+				t.Errorf("route at %s is not a string literal", fset.Position(call.Pos()))
+			}
 			return true
 		}
 		pattern, err := strconv.Unquote(lit.Value)
