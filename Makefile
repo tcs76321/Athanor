@@ -645,7 +645,7 @@ tidy-check:
 	git diff --exit-code -- go.mod go.sum
 
 clean:
-	rm -rf state backups
+	rm -rf state backups cover.out
 
 # Install the pre-push hook so CI lint/vet failures surface locally before
 # the push lands. Bypass with: git push --no-verify
