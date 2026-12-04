@@ -82,6 +82,16 @@ func TestContractRoutes(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "pending") {
 		t.Fatalf("get: %d %s", rec.Code, rec.Body.String())
 	}
+	if !strings.Contains(rec.Body.String(), "events") {
+		t.Fatalf("get body = %s, want embedded events", rec.Body.String())
+	}
+
+	// The events are part of GET /contracts/{id}; the old alias route is gone.
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/contracts/c1/events", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("events alias status = %d, want 404", rec.Code)
+	}
 }
 
 func TestContractCreateRejectsUnknownJSONFields(t *testing.T) {

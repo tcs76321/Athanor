@@ -424,7 +424,6 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /contracts", a.handleContractCreate)
 	mux.HandleFunc("GET /contracts", a.handleContracts)
 	mux.HandleFunc("GET /contracts/{id}", a.handleContractGet)
-	mux.HandleFunc("GET /contracts/{id}/events", a.handleContractGet)
 	mux.HandleFunc("POST /contracts/{id}/approve", a.handleContractApprove)
 	mux.HandleFunc("POST /contracts/{id}/reject", a.handleContractReject)
 	// Deterministic lessons mined from captured experiences (no auto-apply).
