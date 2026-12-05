@@ -24,7 +24,9 @@ import (
 //     `interface`, `public`, `private`, `export`, `impl`, `fn`, `sub`,
 //     `@`, …);
 //   - a markdown documentation section: a line whose trimmed content starts
-//     with `## `.
+//     with `## `;
+//   - an HTML comment with real text (`<!-- ... -->`), the HTML equivalent
+//     of a documentation comment for static HTML deliverables.
 //
 // The recognized set is deliberately small and language-agnostic. It can
 // under-detect an exotic house style, so the flag can be disabled without a
@@ -54,7 +56,29 @@ const minDocstringChars = 8
 // construct (see docsVerifier). It is pure and deterministic.
 func hasDocumentation(content string) bool {
 	lines := strings.Split(content, "\n")
-	return hasDocstring(lines) || hasDocCommentBlock(lines)
+	return hasDocstring(lines) || hasDocCommentBlock(lines) || hasHTMLComment(content)
+}
+
+// hasHTMLComment detects an HTML comment carrying real text. A static HTML
+// deliverable has no docstring or declaration comment, so `<!-- ... -->` is
+// its documentation construct.
+func hasHTMLComment(content string) bool {
+	const open, close = "<!--", "-->"
+	for {
+		start := strings.Index(content, open)
+		if start < 0 {
+			return false
+		}
+		content = content[start+len(open):]
+		end := strings.Index(content, close)
+		if end < 0 {
+			return false
+		}
+		if countNonSpace(content[:end]) >= minDocCommentChars {
+			return true
+		}
+		content = content[end+len(close):]
+	}
 }
 
 // hasDocstring detects a triple-quoted block that begins a line (a Python

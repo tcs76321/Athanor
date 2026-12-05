@@ -10,6 +10,12 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### HTML documentation gate (2026-12-04)
+
+- **HTML comments count as documentation for code deliverables.** The docs
+  verifier accepts a real `<!-- ... -->` comment, so static HTML tasks no
+  longer fail the documentation gate and loop through reflection.
+
 ### UI request context (2026-12-04)
 
 - **Page chrome honors request cancellation.** The shared renderer reads the
