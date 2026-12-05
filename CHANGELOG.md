@@ -10,6 +10,18 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Failed plan visibility (2026-12-05)
+
+- **Failed plan candidates are visibly non-selectable.** The all-plans
+  switcher shows the status and error and only offers “Review this plan” for a
+  ready candidate.
+
+### Degenerate model output (2026-12-05)
+
+- **Repeated model text is stopped.** The LLM client detects a phrase repeated
+  ten times in the output tail and returns `ErrDegenerateOutput`, so a refusal
+  loop fails the phase instead of streaming to the output cap.
+
 ### Airlock scanner stdin (2026-12-05)
 
 - **YARA scans stdin through `/dev/stdin`.** YARA 4.x does not read a bare

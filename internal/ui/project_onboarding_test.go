@@ -481,3 +481,58 @@ func TestSettingsIntentUpdatesProject(t *testing.T) {
 		t.Fatalf("sources = %v", p.Sources)
 	}
 }
+
+// TestOnboardingFailedPlanIsNotReviewable pins the all-plans switcher: a
+// failed candidate stays visible with its error, but it is not offered as a
+// selectable plan. Before this guard the button rendered and the handler
+// refused the click with "candidate ... is failed, not ready".
+func TestOnboardingFailedPlanIsNotReviewable(t *testing.T) {
+	fx := setup(t)
+	p, err := fx.ui.deps.Projects.CreateGuided(context.Background(), project.Intent{
+		Goal: "Write a daily news brief from approved sources.", OnRamp: project.OnRampExplore,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	disc := &fakeDiscovery{has: true, sess: discovery.Session{
+		ID: "s1", ProjectID: p.ID, Status: "ready", SelectedID: "o1",
+		Options: []discovery.Option{{
+			ID: "o1", Title: "Daily brief", Outcome: "One coherent daily update",
+			Method: "Group by consequence", Check: "Five readers review it",
+		}},
+	}}
+	plan := &fakePlanning{has: true, sess: planning.Session{
+		ID: "ps1", ProjectID: p.ID, OptionID: "o1", Status: "ready", SelectedIndex: 0,
+		Candidates: []planning.Candidate{
+			{
+				ID: "c1", Title: "Ready slice", Summary: "A short daily brief.", Status: "ready",
+				Tasks: []planning.Task{{Key: "write", Title: "Write", Capability: "document"}},
+			},
+			{
+				ID: "c2", Title: "Failed slice", Summary: "A plan that did not expand.",
+				Status: "failed", Error: "planning: response contains no complete plan objects",
+			},
+		},
+	}}
+	fx.ui.deps.Intake = intake.New(intake.Deps{
+		Projects: fx.ui.deps.Projects, Jobs: job.NewRepository(fx.ui.deps.Store),
+		Discovery: disc, Planning: plan, Events: fx.ui.deps.Store,
+	})
+
+	resp, err := http.Get(fx.ts.URL + "/ui/projects/" + p.ID + "/onboarding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(body)
+	if !strings.Contains(page, "Failed slice") || !strings.Contains(page, "planning: response contains no complete plan objects") {
+		t.Fatalf("failed plan or its error is missing from the page")
+	}
+	if got := strings.Count(page, `value="select_plan"`); got != 1 {
+		t.Fatalf("select_plan buttons = %d, want 1 (only the ready plan)", got)
+	}
+}

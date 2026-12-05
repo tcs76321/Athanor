@@ -224,13 +224,19 @@ const projectOnboardingBody = `
     <div class="grid cols-3">
       {{range .State.Plan.Candidates}}
       <div class="option {{if eq .ID $.SelectedPlan.ID}}selected{{end}}">
-        <div class="top"><div><div class="eyebrow">{{if .Stance}}{{.Stance}}{{else}}Plan{{end}}</div><div class="title">{{.Title}}</div></div></div>
+        <div class="top">
+          <div><div class="eyebrow">{{if .Stance}}{{.Stance}}{{else}}Plan{{end}}</div><div class="title">{{.Title}}</div></div>
+          <span class="pill {{if eq .Status "ready"}}ok{{else if eq .Status "failed"}}bad{{else}}run{{end}}">{{if .Status}}{{.Status}}{{else}}seed{{end}}</span>
+        </div>
         <p class="muted">{{.Summary}}</p>
         <div class="meta"><span class="pill">{{len .Tasks}} tasks</span></div>
+        {{if .Error}}<div class="del small">{{.Error}}</div>{{end}}
+        {{if eq .Status "ready"}}
         <form method="post" action="/ui/projects/{{$.Project.ID}}/onboarding" class="actions">
           <input type="hidden" name="candidate" value="{{.ID}}">
           <button class="secondary" name="action" value="select_plan">{{if eq .ID $.SelectedPlan.ID}}Editing{{else}}Review this plan{{end}}</button>
         </form>
+        {{end}}
       </div>
       {{end}}
     </div>
