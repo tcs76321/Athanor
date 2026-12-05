@@ -10,6 +10,12 @@ New entries are appended at the top. Do not rewrite history.
 
 ## Unreleased
 
+### Airlock scanner stdin (2026-12-05)
+
+- **YARA scans stdin through `/dev/stdin`.** YARA 4.x does not read a bare
+  `-`; the adapter previously errored and marked every egress/ingress scan as
+  rejected. The scanner now passes `/dev/stdin` and has a regression test.
+
 ### HTML documentation gate (2026-12-04)
 
 - **HTML comments count as documentation for code deliverables.** The docs

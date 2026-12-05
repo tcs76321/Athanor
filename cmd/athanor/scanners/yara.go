@@ -90,10 +90,11 @@ func (y *YARA) Scan(ctx context.Context, in scanner.ScanInput) (scanner.ScanResu
 			Reason:  "scanner:yara:ruleset_empty",
 		}, nil
 	}
-	// yara -r - reads rules from `rules` and stdin is
-	// the file. The exit code is 0 on no match, 1 on
-	// match, anything else is an error. The runCommand
-	// helper maps non-zero to VerdictRejected.
+	// YARA 4.x does not treat a bare "-" as stdin (it tries to open a file
+	// literally named "-" and exits non-zero). /dev/stdin is the stdin path
+	// on Linux and macOS; runCommand feeds in.Bytes to the process stdin.
+	// The exit code is 0 on no match, 1 on match, anything else is an error;
+	// the runCommand helper maps non-zero to VerdictRejected.
 	return runCommand(ctx, y.Name(), "yara",
-		[]string{rs, "-"}, in)
+		[]string{rs, "/dev/stdin"}, in)
 }

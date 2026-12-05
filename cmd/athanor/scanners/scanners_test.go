@@ -118,6 +118,51 @@ func TestYARA_EmptyRuleSetFailsClosed(t *testing.T) {
 	}
 }
 
+// TestYARA_ScansStdinAtDevStdin pins the adapter's stdin contract. YARA 4.x
+// does not read stdin from a bare "-"; it must be given /dev/stdin. The fake
+// binary fails the clean case if the argument is wrong, so a regression is
+// caught without requiring the real YARA binary.
+func TestYARA_ScansStdinAtDevStdin(t *testing.T) {
+	dir := t.TempDir()
+	rules := filepath.Join(dir, "rules.yar")
+	if err := os.WriteFile(rules, []byte("rule any { condition: true }"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "yara")
+	script := "#!/bin/sh\n" +
+		"if [ \"$2\" != \"/dev/stdin\" ]; then\n" +
+		"  echo 'unexpected target' >&2\n" +
+		"  exit 2\n" +
+		"fi\n" +
+		"data=$(cat)\n" +
+		"case \"$data\" in\n" +
+		"  *INJECT*) echo 'athanor_test matched'; exit 0 ;;\n" +
+		"esac\n" +
+		"exit 0\n"
+	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	y := &YARA{RuleSet: rules}
+	if !y.Available() {
+		t.Fatal("YARA.Available() = false with a fake binary and rules")
+	}
+	clean, err := y.Scan(context.Background(), scanner.ScanInput{Bytes: []byte("harmless html")})
+	if err != nil {
+		t.Fatalf("clean scan: %v", err)
+	}
+	if clean.Verdict != scanner.VerdictClean {
+		t.Fatalf("clean verdict = %v, want clean (details=%v)", clean.Verdict, clean.Details)
+	}
+	hit, err := y.Scan(context.Background(), scanner.ScanInput{Bytes: []byte("INJECT")})
+	if err != nil {
+		t.Fatalf("match scan: %v", err)
+	}
+	if hit.Verdict != scanner.VerdictRejected {
+		t.Fatalf("match verdict = %v, want rejected", hit.Verdict)
+	}
+}
+
 // TestRunCommand_PropagatesVerdict: a real subprocess
 // (`true` exits 0; `false` exits 1) is mapped to
 // VerdictClean / VerdictRejected by the helper. The
