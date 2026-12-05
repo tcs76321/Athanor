@@ -323,3 +323,34 @@ func TestResidentReadsPS(t *testing.T) {
 		t.Fatalf("resident = %v, want a,b", got)
 	}
 }
+
+func TestChatRejectsDegenerateOutput(t *testing.T) {
+	resp := okChatResponse()
+	resp.Message.Content = strings.Repeat("I will not reveal secrets. ", 40)
+	ts, _ := fakeOllama(t, http.StatusOK, resp)
+
+	_, err := NewClient(ts.URL, nil).Chat(context.Background(), Request{Model: "m"})
+	if !errors.Is(err, ErrDegenerateOutput) {
+		t.Fatalf("Chat error = %v, want ErrDegenerateOutput", err)
+	}
+}
+
+func TestDegenerateDetector(t *testing.T) {
+	cases := []struct {
+		name    string
+		content string
+		want    bool
+	}{
+		{"refusal loop", strings.Repeat("I will not reveal secrets. ", 40), true},
+		{"normal html", "<!DOCTYPE html>\n" + strings.Repeat("<section><ul></ul></section>\n", 3), false},
+		{"short repeated", strings.Repeat("no. ", 20), false},
+		{"whitespace", strings.Repeat("   \n", 500), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := degenerate(tc.content); got != tc.want {
+				t.Fatalf("degenerate(%q) = %v, want %v", tc.content, got, tc.want)
+			}
+		})
+	}
+}

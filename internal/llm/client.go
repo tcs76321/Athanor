@@ -17,6 +17,69 @@ import (
 // can branch on to pause jobs rather than retry blindly).
 var ErrUnreachable = errors.New("ollama unreachable")
 
+// ErrDegenerateOutput reports a model that repeated the same phrase until the
+// output became a loop. It is a model failure, distinct from a transport
+// failure; the phase should fail and the task retry rather than stream the
+// repetition to max_output_tokens.
+var ErrDegenerateOutput = errors.New("llm: degenerate repeated output")
+
+const (
+	degenerateMinContent = 512
+	degeneratePhraseLen  = 64
+	degenerateRepeats    = 10
+	degenerateWindow     = 8192
+)
+
+// degenerate reports whether content ends in the same prose repeated enough
+// times to be a model loop. It is deliberately conservative: code comments,
+// HTML, JSON, and ordinary repeated structure must not be mistaken for a
+// refusal loop. A line is prose when it is at least 24 characters, has real
+// sentence structure, and carries no code punctuation.
+func degenerate(content string) bool {
+	if len(content) < degenerateMinContent {
+		return false
+	}
+	tail := content
+	if len(tail) > degenerateWindow {
+		tail = tail[len(tail)-degenerateWindow:]
+	}
+	// The clearest signal: the final non-empty line repeats.
+	lines := strings.Split(tail, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		if looksLikeProse(line) && strings.Count(tail, line) >= degenerateRepeats {
+			return true
+		}
+		break
+	}
+	// A model can repeat without newlines. Check the final phrase in two
+	// windows so a streamed phrase ending mid-token is still covered.
+	for _, end := range []int{len(tail), len(tail) - degeneratePhraseLen} {
+		if end < degeneratePhraseLen {
+			continue
+		}
+		phrase := tail[end-degeneratePhraseLen : end]
+		if looksLikeProse(phrase) && strings.Count(tail, phrase) >= degenerateRepeats {
+			return true
+		}
+	}
+	return false
+}
+
+func looksLikeProse(s string) bool {
+	s = strings.TrimSpace(s)
+	if len(s) < 24 {
+		return false
+	}
+	if strings.ContainsAny(s, "#{}<>;=[]()\\/|`\"") {
+		return false
+	}
+	return strings.Count(s, " ") >= 3 && strings.ContainsAny(s, ".!?")
+}
+
 // defaultTimeout bounds one non-streaming chat call. Local models on slow
 // machines can take minutes for long generations; the per-phase wall-time
 // budgets (§8.2) provide the tighter bound, this is the outer guard.
@@ -249,6 +312,9 @@ func (c *Client) Chat(ctx context.Context, req Request) (Response, error) {
 	if !cr.Done {
 		return Response{}, fmt.Errorf("llm: incomplete response (done=false) from %s", c.baseURL)
 	}
+	if degenerate(cr.Message.Content) {
+		return Response{}, ErrDegenerateOutput
+	}
 	return Response{
 		Content:          cr.Message.Content,
 		PromptTokens:     cr.PromptEvalCount,
@@ -323,6 +389,9 @@ func (c *Client) Stream(ctx context.Context, req Request, onToken func(string)) 
 			content.WriteString(cr.Message.Content)
 			if onToken != nil {
 				onToken(cr.Message.Content)
+			}
+			if degenerate(content.String()) {
+				return Response{}, ErrDegenerateOutput
 			}
 		}
 		if cr.Message.Thinking != "" {
